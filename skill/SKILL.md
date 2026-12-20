@@ -1,12 +1,38 @@
 ---
 name: clarify
-description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link) into a short standardized Markdown brief with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of this spec", or hands over a long AI-written requirement and asks what to do.
+description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link) into a short standardized Markdown brief with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of this spec", hands over a long AI-written requirement and asks what to do, or follows up on an existing brief ("Q2: ...", "answer Q3", "add to the brief ...", "add question ...").
 ---
 
 # Clarify
 
 Convert uncertain input into a compact, structured brief the user can act on. The brief is a **distillation**, not a
-rewrite: shorter than the source, every line earns its place, gaps become explicit questions.
+rewrite: shorter than the source, every line earns its place, gaps become explicit questions. The brief is a living
+document: later calls answer questions, extend scope and add questions to it.
+
+## 0. Detect mode and target
+
+Pick the mode from the request (first match wins):
+
+| Mode     | Trigger                                                                          | Example                                            |
+|----------|----------------------------------------------------------------------------------|----------------------------------------------------|
+| `answer` | starts with or contains `Q<n>:` (one or several)                                 | `Q2: offset based pagination`                      |
+| `ask`    | `add question:`, `question:`, or a question to add to the brief                  | `add question: what happens when text is empty?`   |
+| `extend` | short imperative change to scope (`add`, `also`, `remove`, `change`, `drop`...)  | `add endpoint returning total amount of words`     |
+| `create` | a source (file, ticket, link, long pasted text), or no brief exists yet          | `doc.md`, `PROJ-123`                               |
+
+If the mode is ambiguous (e.g. pasted text could be a new source or a scope change), ask.
+
+For non-`create` modes, resolve the **target brief** (first match wins):
+
+1. path given by the user;
+2. a brief written or read earlier in this conversation;
+3. the only brief in `./clarified/` (or in the ticket-notes dir for a given ticket ID);
+4. the most recently modified brief there, confirmed with the user;
+5. otherwise ask.
+
+Never create a new file in a non-`create` mode. Read the target brief fully before changing it.
+
+`create` follows steps 1–5. Other modes follow step 6.
 
 ## 1. Collect sources
 
@@ -20,7 +46,8 @@ Accept any mix of:
 | File path (docx, rtf, odt)   | Convert to text first (e.g. `pandoc`, or `textutil -convert txt` on macOS), then read                                                                                                                                |
 | Pasted text                  | use as-is                                                                                                                                                                                                            |
 
-If no source is given, ask for one. If several are given, merge them and note conflicts in **Unclear**.
+If no source is given and no brief exists to follow up on, ask for one. If several are given, merge them and note
+conflicts in **Unclear**.
 
 ## 2. Verify against reality
 
@@ -77,8 +104,8 @@ Rules:
 
 ### Unclear questions
 
-- Numbered `Q1`, `Q2`… across both subsections, so the user can answer by ID. IDs are stable: never renumber on update;
-  new questions continue from the highest existing ID.
+- Numbered `Q1`, `Q2`… across both subsections, so the user can answer by ID. IDs are stable: never renumber or reuse;
+  new questions continue from the highest ID ever used (including IDs already in Decisions).
 - Split into **Blocking** (can't start or will likely redo work) and **Non-blocking** (default is fine for now).
 - Both subsections are always present so they can be filled manually later. If empty, write exactly
   `No blocking questions.` / `No non-blocking questions.`. No other placeholders or references to Decisions.
@@ -100,19 +127,69 @@ Location (first match wins):
 3. ticket ID given → `./clarified/<ID>.md` in cwd;
 4. otherwise → `./clarified/<short-kebab-slug>.md` in cwd.
 
-Create missing directories. Don't overwrite an existing brief silently: if it exists, update it in place (preserve Q IDs
-and Decisions) and say so.
+Create missing directories. Don't overwrite an existing brief silently: if it exists, update it in place (preserve Q IDs,
+Decisions and Changes) and say so.
 
-Omit `## Decisions` on first write; add it with the first resolved question.
+Omit `## Decisions` on first write; add it with the first resolved question. Omit `## Changes` on first write; add it
+(after Decisions) with the first `extend` change.
 
 ## 5. Resolve questions (interactive)
 
 After writing, print to chat: path, Goal line, and the count of blocking/non-blocking questions. In non-interactive runs
 stop here. Otherwise offer to go through **Blocking** questions with AskUserQuestion (max 4 per call, options from the
-brief, default first). Apply answers back into the brief:
-
-- move answered item out of Unclear (leave the emptied subsection with its `No ... questions.` line),
-- fold the decision into the relevant section,
-- record it under `## Decisions` as `Q<n>: <answer>`.
+brief, default first). Apply each answer as in **Apply an answer** (step 6).
 
 Stop when the user declines or blocking questions are exhausted.
+
+## 6. Follow-up modes
+
+Every follow-up edits the target brief in place, keeps it distilled (same rules as step 3, no growing changelog prose in
+sections) and updates the date in the `Sources` line to today.
+
+### Apply an answer
+
+Used by `answer` mode and step 5.
+
+1. Find `Q<n>` in Unclear. If it doesn't exist, say so and stop. If it is already in Decisions, show the recorded
+   answer and ask before replacing it.
+2. Verify the answer against reality (step 2, scoped to what the answer touches). If it conflicts with evidence, keep
+   `Q<n>` open, note the conflict under it with evidence, and tell the user. Don't silently accept it.
+3. Move the item out of Unclear (leave an emptied subsection with its `No ... questions.` line).
+4. Fold the decision into every affected section: Goal, Entities, Flows, Implementation steps. Remove `(inferred)`
+   marks the answer confirms; rewrite parts it contradicts.
+5. Record it under `## Decisions` as `Q<n>: <answer>`.
+6. Ripple through the remaining open questions:
+    - answered by this decision → move to Decisions as `Q<m>: <answer> (derived from Q<n>)`;
+    - made moot → remove, record as `Q<m>: moot after Q<n>`;
+    - changed → rewrite in place, keep the ID;
+    - newly raised by the answer → add with the next ID.
+
+Several answers in one call (`Q2: ... Q5: ...`) are applied in order, then rippled once.
+
+### `extend` — add or change scope
+
+1. Treat the request as an additional source. Run steps 2–3 on the delta only, using the existing brief (and its
+   original sources, re-read if needed) as context.
+2. Merge into sections: new actors/entities/flows/steps, edits to existing ones. Re-check whether the Goal changes.
+3. Check existing Decisions and open questions against the change: if it contradicts a Decision, add a Blocking question
+   instead of overwriting the Decision; re-ripple open questions as in **Apply an answer** step 6.
+4. Add new questions for gaps the change introduces, continuing from the highest ID.
+5. Append one line to `## Changes`: `<YYYY-MM-DD>: <short summary of the change>`.
+6. If new Blocking questions appeared and the run is interactive, offer to resolve them as in step 5.
+
+### `ask` — add a question
+
+1. Search the brief (all sections, Decisions, Changes) and, if cheap, the evidence (code, tracker) for an answer.
+2. Then:
+    - already answered → don't add it; quote where it is answered (e.g. `Decision Q3`, `Entities: Word`) and offer to
+      add it anyway;
+    - answered by evidence but not in the brief → propose the answer with evidence and offer to fold it in as a
+      Decision instead of a question;
+    - duplicate or near-duplicate of an open question → point to it and offer to merge the wording into that ID;
+    - otherwise → add it with the next ID, classify Blocking vs Non-blocking, add options `a) b)` with a default when
+      clear.
+
+### Report
+
+After any follow-up, print to chat: path and a short summary of what changed: sections touched, questions
+added / resolved / derived / removed by ID, remaining blocking/non-blocking counts.

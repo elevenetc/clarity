@@ -62,3 +62,9 @@ sequenceDiagram
 ## Decisions
 
 - Q<n>: <answer>
+
+<!-- Add the Changes section only after the first scope change (extend mode). -->
+
+## Changes
+
+- <YYYY-MM-DD>: <short summary of the change>
