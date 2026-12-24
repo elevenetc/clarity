@@ -10,5 +10,6 @@
   },
   "devDependencies": {
     "electron": "^45.8.2"
-  }
+  },
+  "license": "MIT"
 }
