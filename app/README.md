@@ -22,9 +22,9 @@ npm test
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
    directory. Nothing is pushed.
-   With **Auto** unchecked it stops after the split and leaves the sub-tasks in `ToDo`. **Start** on a card, or **Do** in its
-   details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo` column title
-   implements all of them and switches the task to auto.
+   With **Auto** unchecked it stops after the split and leaves the sub-tasks in `ToDo`. The play icon on a card, or
+   **Do** in its details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo`
+   column title implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
