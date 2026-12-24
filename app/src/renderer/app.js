@@ -30,7 +30,7 @@ let projects = []
 let hideCompleted = false
 let selectedTaskDir = null
 let selectedProjectDir = null
-let briefText = null
+let brief = null
 let branches = null
 let pendingSwitch = null
 let switchError = null
@@ -99,6 +99,8 @@ function canResume(task) {
   return !task.subTasks.some(needsUser) && task.subTasks.some((subTask) => canContinue(task, subTask))
 }
 
+const selectedDir = () => selectedTaskDir ?? selectedProjectDir
+
 const projectInView = () =>
   projects.find(({ dir, tasks }) => dir === selectedProjectDir || tasks.some((task) => task.dir === selectedTaskDir))
 
@@ -145,18 +147,75 @@ function renderTaskState(state) {
   renderIfChanged('task-state', state, () => byId('task-state').replaceChildren(...(state ? [stateBadge(state)] : [])))
 }
 
-const renderClarify = (properties) => Object.assign(byId('clarify'), properties)
+const EMPTY_VIEW = {
+  dir: null,
+  state: null,
+  title: 'No tasks yet',
+  path: '',
+  activity: '',
+  errors: [],
+  canStop: false,
+  canResume: false,
+  clarifyButton: { hidden: true },
+  tasks: [],
+  showTaskNames: false,
+  startAllTaskDir: null,
+  isWritingBrief: false,
+}
 
-function renderProjectHeader(project) {
-  renderTaskState(null)
+function projectView(project) {
   const running = project.briefStatus === 'running'
-  byId('task-title').textContent = projectName(project)
-  byId('task-path').textContent = project.path
-  byId('task-activity').textContent = running ? `Describing project: ${project.activity ?? 'Starting'}` : ''
-  byId('task-error').textContent = [project.briefError, switchError?.message].filter(Boolean).join('\n')
-  byId('stop').hidden = !running
-  byId('resume').hidden = true
-  renderClarify({ hidden: running, className: 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' })
+  return {
+    dir: project.dir,
+    state: null,
+    title: projectName(project),
+    path: project.path,
+    activity: running ? `Describing project: ${project.activity ?? 'Starting'}` : '',
+    errors: [project.briefError],
+    canStop: running,
+    canResume: false,
+    clarifyButton: { hidden: running, className: 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' },
+    tasks: project.tasks.filter(isListed),
+    showTaskNames: true,
+    startAllTaskDir: null,
+    isWritingBrief: running,
+  }
+}
+
+function taskView(project, task) {
+  const running = task.status === 'running'
+  return {
+    dir: task.dir,
+    state: taskState(task),
+    title: task.title,
+    path: project.path,
+    activity: task.activity ?? statusBadge(task, statusLabel),
+    errors: [task.error, ...task.problems],
+    canStop: running,
+    canResume: canResume(task),
+    clarifyButton: { hidden: !canClarifyAgain(task), className: '', textContent: 'Clarify again' },
+    tasks: [task],
+    showTaskNames: false,
+    startAllTaskDir: canStartAll(task) ? task.dir : null,
+    isWritingBrief: running && !task.subTasks.length,
+  }
+}
+
+function selectedView(project) {
+  if (!project) return EMPTY_VIEW
+  if (selectedProjectDir) return projectView(project)
+  return taskView(project, project.tasks.find(({ dir }) => dir === selectedTaskDir))
+}
+
+function renderHeader(view) {
+  renderTaskState(view.state)
+  byId('task-title').textContent = view.title
+  byId('task-path').textContent = view.path
+  byId('task-activity').replaceChildren(view.activity)
+  byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
+  byId('stop').hidden = !view.canStop
+  byId('resume').hidden = !view.canResume
+  Object.assign(byId('clarify'), view.clarifyButton)
 }
 
 function branchOptions({ current, detachedAt, branches }) {
@@ -190,21 +249,15 @@ function renderBranches(project) {
   renderIfChanged('branches', [branches, running, pendingName], () => renderBranchOptions(project, running, pendingName))
 }
 
-function renderBrief(project) {
-  const view = byId('brief')
-  if (briefText !== null) view.innerHTML = markdown.parse(briefText)
-  else view.replaceChildren(element('p', { className: 'muted', textContent: project.briefStatus === 'running' ? 'Writing the brief…' : 'No brief yet' }))
-}
-
-function renderHeader(project, task) {
-  renderTaskState(task ? taskState(task) : null)
-  renderClarify({ hidden: !task || !canClarifyAgain(task), className: '', textContent: 'Clarify again' })
-  byId('task-title').textContent = task?.title ?? 'No tasks yet'
-  byId('task-path').textContent = project?.path ?? ''
-  byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task, statusLabel)] : []))
-  byId('task-error').textContent = task ? [task.error, ...task.problems, switchError?.message].filter(Boolean).join('\n') : ''
-  byId('stop').hidden = task?.status !== 'running'
-  byId('resume').hidden = !task || !canResume(task)
+function renderBrief(view) {
+  const article = byId('brief')
+  article.hidden = !view.dir
+  renderIfChanged('brief', [view.dir, brief, view.isWritingBrief], () => {
+    if (!brief) article.replaceChildren()
+    else if (brief.text !== null) article.innerHTML = markdown.parse(brief.text)
+    else article.replaceChildren(element('p', { className: 'muted', textContent: view.isWritingBrief ? 'Writing the brief…' : 'No brief yet' }))
+  })
+  renderIfChanged('brief-scroll', view.dir, () => { article.scrollTop = 0 })
 }
 
 const blockersNote = (blockers) => `After: ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
@@ -230,9 +283,9 @@ function renderCard(task, subTask, showTask) {
   return card
 }
 
-function startAllButton(task) {
+function startAllButton(taskDir) {
   const label = 'Start all'
-  const onclick = () => runAction(() => window.clarity.startAll(task.dir))
+  const onclick = () => runAction(() => window.clarity.startAll(taskDir))
   return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, iconImage('play'))
 }
 
@@ -241,24 +294,25 @@ function renderColumn(state, cards, ...actions) {
   return element('section', {}, element('h3', {}, decorativeStateIcon(state), COLUMN_NAMES[state], ...actions, count), ...cards)
 }
 
-const cardsIn = (state, task, showTask) =>
-  task.subTasks.filter((subTask) => subTask.state === state).map((subTask) => renderCard(task, subTask, showTask))
-
-function renderTaskBoard(task) {
-  byId('board').replaceChildren(
-    ...COLUMNS.map(([state]) => {
-      const actions = state === 'todo' && task && canStartAll(task) ? [startAllButton(task)] : []
-      return renderColumn(state, task ? cardsIn(state, task, false) : [], ...actions)
-    }),
+const cardsIn = (state, { tasks, showTaskNames }) =>
+  tasks.flatMap((task) =>
+    task.subTasks.filter((subTask) => subTask.state === state).map((subTask) => renderCard(task, subTask, showTaskNames)),
   )
-}
 
-function renderProjectBoard(tasks) {
-  byId('board').replaceChildren(
-    ...COLUMNS.map(([state]) => [state, tasks.flatMap((task) => cardsIn(state, task, true))])
-      .filter(([, cards]) => cards.length)
-      .map(([state, cards]) => renderColumn(state, cards)),
-  )
+const boardColumns = (view) =>
+  COLUMNS.map(([state]) => [state, cardsIn(state, view)])
+    .filter(([, cards]) => cards.length)
+    .map(([state, cards]) => {
+      const actions = state === 'todo' && view.startAllTaskDir ? [startAllButton(view.startAllTaskDir)] : []
+      return renderColumn(state, cards, ...actions)
+    })
+
+function renderBoard(view) {
+  const board = byId('board')
+  const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
+  board.hidden = !tasks.length
+  const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
+  renderIfChanged('board', [view.dir, view.startAllTaskDir, cards], () => board.replaceChildren(...boardColumns(view)))
 }
 
 // Untouched parts keep their DOM nodes, otherwise a click is lost when a refresh lands in the middle of it.
@@ -279,20 +333,11 @@ function render() {
   }))
   renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, hideCompleted, sidebar], renderSidebar)
   renderBranches(project)
-  const selectedProject = selectedProjectDir ? project : null
-  const projectTasks = selectedProject?.tasks.filter((task) => isListed(task) && task.subTasks.length) ?? []
-  byId('board').hidden = Boolean(selectedProject) && !projectTasks.length
-  byId('brief').hidden = !selectedProject
-  if (selectedProject) {
-    const cards = projectTasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-    renderIfChanged('board', [selectedProjectDir, cards], () => renderProjectBoard(projectTasks))
-    renderIfChanged('brief', [selectedProjectDir, selectedProject.briefStatus, briefText], () => renderBrief(selectedProject))
-    renderProjectHeader(selectedProject)
-    return
-  }
-  const task = project?.tasks.find(({ dir }) => dir === selectedTaskDir)
-  renderIfChanged('board', [selectedTaskDir, task?.auto, task?.subTasks], () => renderTaskBoard(task))
-  renderHeader(project, task)
+  const view = selectedView(project)
+  if (brief?.dir !== view.dir) brief = null
+  renderHeader(view)
+  renderBoard(view)
+  renderBrief(view)
 }
 
 function selectTask(taskDir) {
@@ -315,13 +360,13 @@ async function refresh() {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
-  const [taskDir, briefDir, projectDir] = [selectedTaskDir, selectedProjectDir, projectInView()?.dir]
-  const [brief, projectBranches] = await Promise.all([
-    briefDir && window.clarity.readBrief(briefDir),
+  const [dir, projectDir] = [selectedDir(), projectInView()?.dir]
+  const [text, projectBranches] = await Promise.all([
+    dir && window.clarity.readBrief(dir),
     projectDir && window.clarity.readBranches(projectDir),
   ])
-  if (taskDir !== selectedTaskDir || briefDir !== selectedProjectDir) return
-  briefText = brief
+  if (dir !== selectedDir()) return
+  brief = { dir, text }
   branches = projectBranches && { ...projectBranches, projectDir }
   render()
 }
@@ -451,7 +496,7 @@ byId('clarify').addEventListener('click', () => runAction(() => {
   return window.clarity.createProject(project.path)
 }))
 
-byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedTaskDir ?? selectedProjectDir)))
+byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedDir())))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
 
 async function poll() {

@@ -12,7 +12,7 @@ const DEFAULT_SETTINGS = { auto: true, hideCompleted: false }
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
-const briefOf = (projectDir) => path.join(projectDir, 'brief.md')
+const briefOf = (directory) => path.join(directory, 'brief.md')
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 
 function writeJson(file, value) {
@@ -33,7 +33,7 @@ function newTaskId(title, now) {
   return `${timestamp}-${slugify(title)}`
 }
 
-const readBrief = (projectDir) => (fs.existsSync(briefOf(projectDir)) ? fs.readFileSync(briefOf(projectDir), 'utf8') : null)
+const readBrief = (directory) => (fs.existsSync(briefOf(directory)) ? fs.readFileSync(briefOf(directory), 'utf8') : null)
 
 const readState = (directory) => JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
 

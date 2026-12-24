@@ -43,9 +43,10 @@ the agent runs, stopped or failed, whether the task is ready to start, or how ma
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
 
-Click the project name in the sidebar to open the project: the project board on the left, the brief on the right. The
-project board shows the sub-tasks of all tasks in the project, each with the name of its task, and leaves out empty
-columns. Cards work as on the board of a single task. The arrow next to the project name collapses the project.
+Click a task or a project name in the sidebar to open it: the board on the left, the brief on the right. The board leaves
+out empty columns, and without any cards the brief takes the full width. The board of a task shows its own sub-tasks, the
+board of a project shows the sub-tasks of all its tasks, each with the name of its task. The arrow next to the project
+name collapses the project.
 
 If the directory is in a git repository, the drop-down next to its path shows the current branch. The project view and
 the task view both have it. All tasks of a project share its directory, so they show the same branch.
