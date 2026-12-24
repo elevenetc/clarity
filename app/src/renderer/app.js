@@ -65,6 +65,7 @@ function statusText(task) {
   if (task.status === 'failed') return 'Failed'
   if (isDone(task)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
+  if (task.status === 'idle' && task.subTasks.some(needsUser)) return 'Needs you'
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
 }
 
@@ -72,8 +73,8 @@ const isListed = (task) => !settings.hideCompleted || statusText(task) !== 'Done
 
 const iconImage = (icon) => byId(`${icon}-icon`).content.cloneNode(true)
 
-function iconBadge(icon, label, ...children) {
-  return element('small', { className: `badge ${icon}`, title: label, role: 'img', ariaLabel: label }, iconImage(icon), ...children)
+function iconBadge(icon, label) {
+  return element('small', { className: `badge ${icon}`, title: label, role: 'img', ariaLabel: label }, iconImage(icon))
 }
 
 const stateBadge = (state) => iconBadge(state, COLUMN_NAMES[state])
@@ -84,15 +85,9 @@ function complexityBadge(complexity) {
   return element('small', { className: `badge complexity ${complexity}`, title: label, role: 'img', ariaLabel: label }, iconImage('complexity'))
 }
 
-const attentionBadge = (count) => iconBadge('eye', `Needs you: ${count}`, count)
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
 const statusIcon = (text) =>
-  ['Done', 'Running', 'Clarifying'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
-
-function statusBadge(task, renderStatus) {
-  const attention = task.subTasks.filter(needsUser).length
-  return attention ? attentionBadge(attention) : renderStatus(statusText(task))
-}
+  ['Done', 'Running', 'Clarifying', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const canStartAll = (task) => task.subTasks.some(isStartable)
 
@@ -127,14 +122,13 @@ function renderTask(task) {
     { className: 'task', onclick: () => selectTask(task.dir) },
     stateBadge(taskState(task)),
     element('div', { textContent: task.title }),
-    statusBadge(task, statusIcon),
+    statusIcon(statusText(task)),
   )
   button.setAttribute('aria-current', task.dir === selectedTaskDir)
   return button
 }
 
 function renderProject(project) {
-  const attention = project.tasks.flatMap(({ subTasks }) => subTasks).filter(needsUser).length
   const title = element('button', { className: 'project', textContent: projectName(project) })
   title.setAttribute('aria-current', project.dir === selectedProjectDir)
   title.addEventListener('click', (event) => {
@@ -142,8 +136,7 @@ function renderProject(project) {
     selectProject(project.dir)
   })
   const summary = element('summary', { title: project.path }, title)
-  if (attention) summary.append(attentionBadge(attention))
-  else if (isProjectRunning(project)) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
+  if (isProjectRunning(project)) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
   const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.filter(isListed).map(renderTask))
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
@@ -200,7 +193,7 @@ function taskView(project, task) {
     state: taskState(task),
     title: task.title,
     path: project.path,
-    activity: task.activity ?? statusBadge(task, statusLabel),
+    activity: task.activity ?? statusLabel(statusText(task)),
     errors: [task.error, ...task.problems],
     canStop: running,
     canResume: canResume(task),
