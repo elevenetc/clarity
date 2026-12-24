@@ -189,6 +189,24 @@ dialog label.checkbox { display: flex; align-items: center; }
 .text.note { padding: 10px; border-radius: 6px; background: var(--background); }
 #sub-task-state { display: flex; align-items: center; gap: 6px; }
 #sub-task-meta { overflow-wrap: anywhere; }
+#sub-task-description-details summary { cursor: pointer; }
+#sub-task-description-details .text { margin-top: 8px; }
+#sub-task-log { display: grid; gap: 6px; }
+.log {
+  max-height: 50vh;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: var(--background);
+  font: 12px/1.5 ui-monospace, monospace;
+  list-style: none;
+}
+.log li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.log li + li { margin-top: 4px; }
+.log .tool { color: var(--muted); }
+.log .error { color: var(--error); }
+.log .result { color: var(--accent); }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 

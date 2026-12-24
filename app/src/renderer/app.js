@@ -18,6 +18,10 @@ const STATUS_ICONS = {
   'Ready to start': 'play',
 }
 const REFRESH_INTERVAL_MS = 1000
+const LOG_TITLES = {
+  'sub-task': 'Agent log',
+  task: 'Main agent log: no subagent works on this sub-task yet',
+}
 
 const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
@@ -369,6 +373,7 @@ async function refresh() {
   brief = { dir, text }
   branches = projectBranches && { ...projectBranches, projectDir }
   render()
+  await refreshLog()
 }
 
 async function runAction(action) {
@@ -405,7 +410,15 @@ function openSubTask(task, subTask) {
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
   byId('sub-task-meta').textContent = [subTask.id, subTask.branch, subTask.worktree].filter(Boolean).join(' · ')
-  byId('sub-task-description').textContent = subTask.description ?? ''
+  const withLog = showsLog(subTask)
+  const descriptionDetails = byId('sub-task-description-details')
+  byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
+  descriptionDetails.hidden = !withLog || !subTask.description
+  descriptionDetails.open = false
+  descriptionDetails.querySelector('.text').textContent = subTask.description ?? ''
+  byId('sub-task-log').hidden = !withLog
+  byId('sub-task-log').querySelector('ol').replaceChildren()
+  delete rendered.log
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   form.elements.text.hidden = !awaited
   form.elements.text.placeholder = awaited === 'review' ? 'Comment, required to request changes' : 'Your answer'
@@ -415,6 +428,28 @@ function openSubTask(task, subTask) {
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
   subTaskDialog.showModal()
+  if (withLog) form.querySelector('[data-close]').focus()
+  refreshLog().catch((error) => { form.querySelector('.error').textContent = error.message })
+}
+
+const showsLog = (subTask) => subTask.state === 'in_progress'
+
+function renderLog({ source, entries }) {
+  const section = byId('sub-task-log')
+  const list = section.querySelector('ol')
+  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 8
+  section.querySelector('h3').textContent = LOG_TITLES[source]
+  const items = entries.map(({ kind, text }) => element('li', { className: kind, textContent: text }))
+  list.replaceChildren(...(items.length ? items : [element('li', { className: 'tool', textContent: 'No activity yet' })]))
+  if (atBottom) list.scrollTop = list.scrollHeight
+}
+
+async function refreshLog() {
+  if (!subTaskDialog.open || byId('sub-task-log').hidden) return
+  const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]
+  const log = await window.clarity.readSubTaskLog(taskDir, subTaskId)
+  if (!subTaskDialog.open || taskDir !== openTaskDir || subTaskId !== openSubTaskId) return
+  renderIfChanged('log', log, () => renderLog(log))
 }
 
 function submitWith(dialog, action) {

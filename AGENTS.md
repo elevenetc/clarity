@@ -28,6 +28,7 @@ things out.
 | `src/preload.js`      | `window.clarity`, the only API the renderer has                           |
 | `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
 | `src/git.js`          | Lists local branches of a project directory, switches between them        |
+| `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files, validation of user input             |
 | `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
@@ -40,6 +41,8 @@ things out.
   `app/README.md`.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
 - IPC channels: `main.js` and `preload.js`.
+- Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
+  sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
 - `state.json` files are written only by the app, `sub-task-*.json` and `title.txt` only by the agent.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
@@ -52,5 +55,5 @@ things out.
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exception is `brief.md`, rendered with `marked`
   with raw HTML escaped.
-- Cover changes in `store.js`, `agent.js` and `git.js` with tests.
+- Cover changes in `store.js`, `agent.js`, `git.js` and `log.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

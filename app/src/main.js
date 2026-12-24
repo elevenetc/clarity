@@ -3,6 +3,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
 const { readBranches } = require('./git')
+const { readSubTaskLog } = require('./log')
 const {
   addReply,
   createProject,
@@ -76,6 +77,7 @@ function registerHandlers() {
     return projectDir
   })
   handle('read-brief', readBrief)
+  handle('read-sub-task-log', readSubTaskLog)
   handle('read-branches', (projectDir) => readBranches(readState(projectDir).path))
   handle('switch-branch', switchProjectBranch)
   handle('reply', (taskDir, reply) => {

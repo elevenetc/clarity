@@ -26,6 +26,8 @@ npm test
    **Do** in its details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo`
    column title implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
+   Click an `InProgress` card to follow its subagent: the details show its live log, the description is folded. Before
+   a subagent works on the sub-task, the log of the main agent is shown instead.
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do
