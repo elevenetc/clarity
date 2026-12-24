@@ -104,12 +104,13 @@ const isProjectRunning = ({ briefStatus, tasks }) =>
   briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
 function renderTask(task) {
+  const state = taskState(task)
   const button = element(
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
-    stateBadge(taskState(task)),
+    stateBadge(state),
     element('div', { textContent: task.title }),
-    statusBadge(task, statusIcon),
+    statusBadge(task, (text) => (text === 'Running' && state === 'in_progress' ? '' : statusIcon(text))),
   )
   button.setAttribute('aria-current', task.dir === selectedTaskDir)
   return button
