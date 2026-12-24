@@ -1,18 +1,18 @@
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const readline = require('node:readline')
+const { childEnvironment } = require('./environment')
+const { switchBranch } = require('./git')
 const { briefOf, moveReplies, readState, sourceDirOf, startDecisions, updateState } = require('./store')
 
 const ORCHESTRATOR_PROMPT = fs.readFileSync(path.join(__dirname, 'orchestrator.md'), 'utf8')
 
-// Apps started from Finder do not inherit the shell PATH.
-const FALLBACK_PATHS = [path.join(os.homedir(), '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin']
-
 const runs = new Map()
 
 const isRunning = (taskDir) => runs.has(taskDir)
+const isProjectRunning = (projectDir) =>
+  [...runs.keys()].some((dir) => dir === projectDir || dir.startsWith(projectDir + path.sep))
 const activityOf = (taskDir) => runs.get(taskDir)?.activity ?? null
 
 function systemPrompt(taskDir, state) {
@@ -85,10 +85,7 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
 
 function runClaude(dir, { args, cwd, message, onSession, onStop, onClose }) {
   const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
-  const child = spawn('claude', args, {
-    cwd,
-    env: { ...process.env, PATH: [process.env.PATH, ...FALLBACK_PATHS].join(path.delimiter) },
-  })
+  const child = spawn('claude', args, { cwd, env: childEnvironment() })
   const run = { child, activity: 'Starting', stopped: false, onStop }
   runs.set(dir, run)
 
@@ -161,6 +158,11 @@ function clarifyProject(projectDir) {
   })
 }
 
+async function switchProjectBranch(projectDir, name) {
+  if (isProjectRunning(projectDir)) throw new Error('Cannot switch branch while an agent of this project is running')
+  await switchBranch(readState(projectDir).path, name)
+}
+
 function stopAgent(taskDir, reason = 'user') {
   const run = runs.get(taskDir)
   if (!run) return
@@ -171,4 +173,4 @@ function stopAgent(taskDir, reason = 'user') {
 
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
-module.exports = { activityOf, clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents }
+module.exports = { activityOf, clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents, switchProjectBranch }

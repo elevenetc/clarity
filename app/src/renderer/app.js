@@ -25,6 +25,7 @@ const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
+const branchSelect = byId('branch')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
@@ -32,6 +33,9 @@ let hideCompleted = false
 let selectedTaskDir = null
 let selectedProjectDir = null
 let briefText = null
+let branches = null
+let pendingSwitch = null
+let switchError = null
 let openTaskDir = null
 let openSubTaskId = null
 const rendered = {}
@@ -96,6 +100,9 @@ function canResume(task) {
   return !task.subTasks.some(needsUser) && task.subTasks.some((subTask) => canContinue(task, subTask))
 }
 
+const isProjectRunning = ({ briefStatus, tasks }) =>
+  briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
+
 function renderTask(task) {
   const button = element(
     'button',
@@ -110,7 +117,6 @@ function renderTask(task) {
 
 function renderProject(project) {
   const attention = project.tasks.flatMap(({ subTasks }) => subTasks).filter(needsUser).length
-  const running = project.briefStatus === 'running' || project.tasks.some(({ status }) => status === 'running')
   const title = element('button', { className: 'project', textContent: projectName(project) })
   title.setAttribute('aria-current', project.dir === selectedProjectDir)
   title.addEventListener('click', (event) => {
@@ -119,7 +125,7 @@ function renderProject(project) {
   })
   const summary = element('summary', { title: project.path }, title)
   if (attention) summary.append(attentionBadge(attention))
-  else if (running) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
+  else if (isProjectRunning(project)) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
   const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.filter(isListed).map(renderTask))
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
@@ -139,12 +145,37 @@ function renderProjectHeader(project) {
   const running = project.briefStatus === 'running'
   byId('task-title').textContent = projectName(project)
   byId('task-path').textContent = project.path
+  branchSelect.hidden = !branches
   byId('task-activity').textContent = running ? `Describing project: ${project.activity ?? 'Starting'}` : ''
-  byId('task-error').textContent = project.briefError ?? ''
+  byId('task-error').textContent = [project.briefError, switchError?.message].filter(Boolean).join('\n')
   byId('stop').hidden = !running
   byId('resume').hidden = true
   byId('clarify-project').hidden = running
   byId('clarify-project').textContent = project.brief ? 'Clarify again' : 'Clarify'
+}
+
+function branchOptions({ current, detachedAt, branches }) {
+  const options = branches.map(({ name, inOtherWorktree }) =>
+    element('option', {
+      value: name,
+      textContent: inOtherWorktree ? `${name} (in another worktree)` : name,
+      disabled: inOtherWorktree,
+    }),
+  )
+  if (detachedAt) return [element('option', { value: '', textContent: `Detached at ${detachedAt}` }), ...options]
+  if (branches.some(({ name }) => name === current)) return options
+  return [element('option', { value: current, textContent: current }), ...options]
+}
+
+function renderBranches(project, running, pendingName) {
+  if (!branches) return
+  branchSelect.replaceChildren(...branchOptions(branches))
+  branchSelect.value = pendingName ?? branches.current ?? ''
+  branchSelect.disabled = running || Boolean(pendingName)
+  branchSelect.title = running
+    ? 'Cannot switch branch while an agent of this project is running'
+    : branchSelect.selectedOptions[0]?.textContent ?? ''
+  branchSelect.onchange = () => switchBranch(project.dir, branchSelect.value)
 }
 
 function renderBrief(project) {
@@ -155,6 +186,7 @@ function renderBrief(project) {
 
 function renderHeader(project, task) {
   renderTaskState(task ? taskState(task) : null)
+  branchSelect.hidden = true
   byId('clarify-project').hidden = true
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
@@ -227,6 +259,7 @@ function renderIfChanged(part, data, renderPart) {
 }
 
 function render() {
+  if (switchError?.projectDir !== selectedProjectDir) switchError = null
   const sidebar = projects.map(({ activity, ...project }) => ({
     ...project,
     tasks: project.tasks.map(({ activity, ...rest }) => rest),
@@ -241,6 +274,13 @@ function render() {
     renderIfChanged('board', [selectedProjectDir, cards], () => renderProjectBoard(projectTasks))
     renderIfChanged('brief', [selectedProjectDir, selectedProject.briefStatus, briefText], () => renderBrief(selectedProject))
     renderProjectHeader(selectedProject)
+    const running = isProjectRunning(selectedProject)
+    const pendingName = pendingSwitch?.projectDir === selectedProjectDir ? pendingSwitch.name : null
+    if (!branchSelect.matches(':open')) {
+      renderIfChanged('branches', [selectedProjectDir, branches, running, pendingName], () =>
+        renderBranches(selectedProject, running, pendingName),
+      )
+    }
     return
   }
   const project = projects.find(({ tasks }) => tasks.some(({ dir }) => dir === selectedTaskDir))
@@ -258,6 +298,7 @@ function selectTask(taskDir) {
 function selectProject(projectDir) {
   selectedProjectDir = projectDir
   selectedTaskDir = null
+  branches = null
   runAction(() => {})
 }
 
@@ -268,7 +309,13 @@ async function refresh() {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
-  briefText = selectedProjectDir ? await window.clarity.readBrief(selectedProjectDir) : null
+  const projectDir = selectedProjectDir
+  const [brief, projectBranches] = projectDir
+    ? await Promise.all([window.clarity.readBrief(projectDir), window.clarity.readBranches(projectDir)])
+    : [null, null]
+  if (projectDir !== selectedProjectDir) return
+  briefText = brief
+  branches = projectBranches
   render()
 }
 
@@ -279,6 +326,20 @@ async function runAction(action) {
   } catch (error) {
     byId('task-error').textContent = error.message
   }
+}
+
+async function switchBranch(projectDir, name) {
+  pendingSwitch = { projectDir, name }
+  render()
+  try {
+    await window.clarity.switchBranch(projectDir, name)
+    switchError = null
+  } catch (error) {
+    switchError = { projectDir, message: error.message }
+  }
+  await runAction(() => {})
+  pendingSwitch = null
+  render()
 }
 
 function openSubTask(task, subTask) {

@@ -27,6 +27,8 @@ things out.
 | `src/main.js`         | Window, IPC handlers                                                      |
 | `src/preload.js`      | `window.clarity`, the only API the renderer has                           |
 | `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
+| `src/git.js`          | Lists local branches of a project directory, switches between them        |
+| `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files, validation of user input             |
 | `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
 | `src/renderer/`       | UI without a framework, polls the board every second                      |
@@ -50,5 +52,5 @@ things out.
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exception is `brief.md`, rendered with `marked`
   with raw HTML escaped.
-- Cover changes in `store.js` and `agent.js` with tests.
+- Cover changes in `store.js`, `agent.js` and `git.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

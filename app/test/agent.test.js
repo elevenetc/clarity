@@ -1,9 +1,17 @@
 const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
-const { clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents } = require('../src/agent')
+const {
+  clarifyProject,
+  isRunning,
+  startAgent,
+  stopAgent,
+  stopAllAgents,
+  switchProjectBranch,
+} = require('../src/agent')
 const store = require('../src/store')
 
 const originalPath = process.env.PATH
@@ -195,4 +203,31 @@ test('failed project clarify keeps the reason', async () => {
   await until(() => !isRunning(projectDir))
   assert.equal(store.readState(projectDir).briefStatus, 'failed')
   assert.equal(store.readState(projectDir).briefError, 'boom')
+})
+
+test('branch is not switched while a task or the brief of the project runs', async () => {
+  const projectDir = path.resolve(taskDir, '../..')
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' }
+  const git = (...args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: 'pipe' }).trim()
+  git('init', '--quiet', '--initial-branch', 'main')
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '--allow-empty', '--message', 'Initial')
+  git('branch', 'feature')
+  fakeClaude('setInterval(() => {}, 1000)')
+
+  for (const [dir, start] of [[taskDir, startAgent], [projectDir, clarifyProject]]) {
+    start(dir)
+    await assert.rejects(switchProjectBranch(projectDir, 'feature'), /while an agent of this project is running/)
+    assert.equal(git('branch', '--show-current'), 'main')
+    stopAgent(dir)
+    await until(() => !isRunning(dir))
+  }
+
+  const otherSource = path.join(root, 'other')
+  fs.mkdirSync(otherSource)
+  const otherTask = store.createTask(path.join(root, 'projects'), { description: 'Other', sourceDir: otherSource })
+  startAgent(otherTask)
+  await switchProjectBranch(projectDir, 'feature')
+  assert.equal(git('branch', '--show-current'), 'feature')
+  stopAgent(otherTask)
+  await until(() => !isRunning(otherTask))
 })

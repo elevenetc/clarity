@@ -1,7 +1,8 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron')
 const os = require('node:os')
 const path = require('node:path')
-const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents } = require('./agent')
+const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
+const { readBranches } = require('./git')
 const {
   addReply,
   createProject,
@@ -9,6 +10,7 @@ const {
   listProjects,
   readBrief,
   readSettings,
+  readState,
   recoverInterrupted,
   startAll,
   updateSettings,
@@ -73,6 +75,8 @@ function registerHandlers() {
     return projectDir
   })
   handle('read-brief', readBrief)
+  handle('read-branches', (projectDir) => readBranches(readState(projectDir).path))
+  handle('switch-branch', switchProjectBranch)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)
     startAgent(taskDir)
