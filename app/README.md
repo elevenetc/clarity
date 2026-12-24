@@ -31,6 +31,9 @@ npm test
    session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do
    later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
    delivered after its current run.
+5. **Clarify again** in the header of a task that is not running rechecks its brief and its `ToDo` and `Clarify` cards
+   against the current code, for example after a rebase. The session updates or removes outdated cards, then continues
+   as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in the task's `brief.md`.
 
 Each column has an icon, and the same icon marks that state in the sidebar, in the header of the selected task and in the
 details of a sub-task. A task shows the first of `Clarify`, `Review`, `InProgress`, `Waiting`, `ToDo`, `Done` that any of

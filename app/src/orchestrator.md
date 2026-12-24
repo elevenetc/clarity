@@ -44,10 +44,14 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 | `in_progress` | Being implemented                                      |                                                    |
 | `review`      | Implemented and committed on its branch, needs a human decision before merge | What changed, how it was verified, what to decide |
 | `waiting`     | Implemented or started, blocked by another sub-task    | Which sub-task and why                             |
-| `done`        | Merged into the base branch                            | One line with the result                           |
+| `done`        | Merged into the base branch, or nothing left to do     | One line with the result                           |
 
 The board shows only these files, so write each state change at the moment it happens, before starting the next step.
 Only you write them, subagents do not. Always write the complete, valid JSON file.
+
+To remove a sub-task, delete its worktree and branch if it has them, then its file. Drop its slug from `dependsOn` of the
+others and add a line with the reason under `## Changes` in the brief. Never reuse a removed slug, and ignore it if the
+mode still names it. If no sub-task would be left, keep the file: set `done` with the reason in `note`.
 
 ## Mode
 
@@ -99,13 +103,34 @@ If uncommitted user changes prevent a merge, set `review` and explain that in `n
 
 Finish the session when every sub-task is `done`, or the rest needs the user or is not started. Do not wait for the user.
 
+## Clarify again
+
+The message tells you when the user asks for this. The base branch stays the same, but it may have been rebased, so check
+against its current code:
+
+1. Apply `answer` and `approve` replies of the same message, but implement nothing before the recheck is finished.
+2. Call the `clarify` skill on the task description again, with the same brief path. It updates the brief in place.
+3. Go through every sub-task in `todo` and `clarify`. Leave the other states untouched.
+   - Still valid: leave the file alone.
+   - Partly outdated: update `title`, `description`, `priority`, `dependsOn` and the questions in `note`.
+   - Question answered by the code: clear `note`, set `todo`.
+   - Irrelevant: remove it.
+   - Has a branch or worktree and is irrelevant or no longer fits the base branch: never remove it here. Set `clarify`
+     and ask in `note` whether to drop or redo it.
+4. Continue with phase 2 as the mode allows.
+
+Do not add scope. Add a sub-task only if the original description cannot be met otherwise.
+
 ## User replies
 
-The app resumes this session with the user's replies. Each one names a sub-task:
+The app resumes this session with the user's replies. Each `<reply>` names a sub-task. Skip it if that sub-task has been
+removed.
 
 - `start`: the sub-task may be implemented now.
 - `answer`: update the brief and the sub-task description with it, clear `note`, set the sub-task to `todo` and continue
   with phase 2 if the mode allows it. If the sub-task already has a worktree, continue there.
+  If the answer says to drop the sub-task, remove it instead. If it says to redo it, delete its worktree and branch, and
+  start over from the current base branch.
 - `approve`: merge it.
 - `changes`: set `in_progress`, let a subagent fix it in the same worktree with a new commit, then decide again.
 

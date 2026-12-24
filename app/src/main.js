@@ -12,6 +12,7 @@ const {
   readSettings,
   readState,
   recoverInterrupted,
+  requestClarification,
   startAll,
   updateSettings,
   updateState,
@@ -83,6 +84,10 @@ function registerHandlers() {
   })
   handle('start-all', (taskDir) => {
     startAll(taskDir)
+    startAgent(taskDir)
+  })
+  handle('clarify-task', (taskDir) => {
+    requestClarification(taskDir)
     startAgent(taskDir)
   })
   handle('resume', startAgent)

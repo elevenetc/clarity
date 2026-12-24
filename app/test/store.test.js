@@ -149,6 +149,31 @@ test('start all requests every todo once and switches to auto', () => {
   assert.deepEqual(replies.map(({ subTaskId, kind }) => [subTaskId, kind]), [['a', 'start'], ['b', 'start']])
 })
 
+test('clarify again is queued once and only for a task with todo or clarify', () => {
+  const taskDir = createTask({ auto: false })
+  const queue = () => store.readState(taskDir).replies.map(({ kind, status }) => [kind, status])
+  assert.throws(() => store.requestClarification(taskDir), /No sub-task to clarify again/)
+  for (const state of ['in_progress', 'review', 'waiting', 'done']) writeSubTask(taskDir, state, { state })
+  assert.throws(() => store.requestClarification(taskDir), /No sub-task to clarify again/)
+  assert.deepEqual(queue(), [])
+
+  for (const state of ['todo', 'clarify']) {
+    store.updateState(taskDir, { replies: [] })
+    writeSubTask(taskDir, 'a', { state })
+    store.requestClarification(taskDir)
+    store.requestClarification(taskDir)
+    assert.deepEqual(queue(), [['clarify-again', 'queued']])
+  }
+
+  const { replyPending, started } = store.readTask(taskDir).subTasks.find(({ id }) => id === 'a')
+  assert.deepEqual({ replyPending, started }, { replyPending: false, started: false })
+  assert.equal(store.startDecisions(store.readState(taskDir).replies).size, 0)
+
+  store.updateState(taskDir, ({ replies }) => ({ replies: store.moveReplies(replies, 'queued', 'handled') }))
+  store.requestClarification(taskDir)
+  assert.deepEqual(queue(), [['clarify-again', 'handled'], ['clarify-again', 'queued']])
+})
+
 test('last decision of the user overrides the task mode', () => {
   const started = (auto, replies) => {
     const taskDir = createTask({ description: `x${Math.random()}`, auto })

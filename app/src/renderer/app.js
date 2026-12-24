@@ -100,6 +100,9 @@ function canResume(task) {
   return !task.subTasks.some(needsUser) && task.subTasks.some((subTask) => canContinue(task, subTask))
 }
 
+const canClarifyAgain = (task) =>
+  task.status !== 'running' && task.subTasks.some(({ state }) => ['todo', 'clarify'].includes(state))
+
 const isProjectRunning = ({ briefStatus, tasks }) =>
   briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
@@ -141,6 +144,8 @@ function renderTaskState(state) {
   renderIfChanged('task-state', state, () => byId('task-state').replaceChildren(...(state ? [stateBadge(state)] : [])))
 }
 
+const renderClarify = (properties) => Object.assign(byId('clarify'), properties)
+
 function renderProjectHeader(project) {
   renderTaskState(null)
   const running = project.briefStatus === 'running'
@@ -151,8 +156,7 @@ function renderProjectHeader(project) {
   byId('task-error').textContent = [project.briefError, switchError?.message].filter(Boolean).join('\n')
   byId('stop').hidden = !running
   byId('resume').hidden = true
-  byId('clarify-project').hidden = running
-  byId('clarify-project').textContent = project.brief ? 'Clarify again' : 'Clarify'
+  renderClarify({ hidden: running, className: 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' })
 }
 
 function branchOptions({ current, detachedAt, branches }) {
@@ -188,7 +192,7 @@ function renderBrief(project) {
 function renderHeader(project, task) {
   renderTaskState(task ? taskState(task) : null)
   branchSelect.hidden = true
-  byId('clarify-project').hidden = true
+  renderClarify({ hidden: !task || !canClarifyAgain(task), className: '', textContent: 'Clarify again' })
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
   byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task, statusLabel)] : []))
@@ -439,7 +443,8 @@ byId('new-project').addEventListener('click', () => runAction(async () => {
   selectedTaskDir = null
 }))
 
-byId('clarify-project').addEventListener('click', () => runAction(() => {
+byId('clarify').addEventListener('click', () => runAction(() => {
+  if (selectedTaskDir) return window.clarity.clarifyTask(selectedTaskDir)
   const project = projects.find(({ dir }) => dir === selectedProjectDir)
   return window.clarity.createProject(project.path)
 }))

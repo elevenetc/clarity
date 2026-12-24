@@ -5,6 +5,7 @@ const path = require('node:path')
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], review: ['approve', 'changes'] }
+const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve']
 const DEFAULT_SETTINGS = { auto: true, hideCompleted: false }
 
@@ -197,6 +198,16 @@ function startAll(taskDir) {
   return updateState(taskDir, { auto: true })
 }
 
+function requestClarification(taskDir, now = Date.now()) {
+  if (!readTask(taskDir).subTasks.some(({ state }) => RECHECKED_STATES.includes(state))) {
+    throw new Error('No sub-task to clarify again')
+  }
+  return updateState(taskDir, ({ replies }) => {
+    const queued = replies.some(({ kind, status }) => kind === 'clarify-again' && status === 'queued')
+    return queued ? {} : { replies: [...replies, { kind: 'clarify-again', at: now, status: 'queued' }] }
+  })
+}
+
 const RESUMABLE_STOP_REASONS = ['app-quit', 'crash']
 
 const moveReplies = (replies, from, to) =>
@@ -233,6 +244,7 @@ module.exports = {
   readState,
   readTask,
   recoverInterrupted,
+  requestClarification,
   sourceDirOf,
   startDecisions,
   startAll,
