@@ -165,11 +165,7 @@ header > div { flex: 1; min-width: 0; }
 .badge svg { width: 16px; height: 16px; }
 .badge:is(.eye, .clarify, .review) { color: var(--attention); }
 .badge.failed { color: var(--error); }
-.badge:is(.running, .in_progress, .play) { color: var(--accent); }
-@media (prefers-reduced-motion: no-preference) {
-  .badge.running svg { animation: spin 2s linear infinite; }
-}
-@keyframes spin { to { transform: rotate(1turn); } }
+.badge:is(.in_progress, .play) { color: var(--accent); }
 .error { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
 .error:empty, .text:empty { display: none; }
 

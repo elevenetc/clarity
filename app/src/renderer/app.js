@@ -14,8 +14,6 @@ const STOP_REASONS = {
   crash: 'Stopped: app crashed',
 }
 const STATUS_ICONS = {
-  Running: 'running',
-  Clarifying: 'running',
   Failed: 'failed',
   'Ready to start': 'play',
 }
@@ -77,7 +75,8 @@ const decorativeStateIcon = (state) => element('small', { className: `badge ${st
 
 const attentionBadge = (count) => iconBadge('eye', `Needs you: ${count}`, count)
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
-const statusIcon = (text) => (text === 'Done' ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text))
+const statusIcon = (text) =>
+  ['Done', 'Running', 'Clarifying'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 function statusBadge(task, renderStatus) {
   const attention = task.subTasks.filter(needsUser).length
@@ -110,13 +109,12 @@ const isProjectRunning = ({ briefStatus, tasks }) =>
   briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
 function renderTask(task) {
-  const state = taskState(task)
   const button = element(
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
-    stateBadge(state),
+    stateBadge(taskState(task)),
     element('div', { textContent: task.title }),
-    statusBadge(task, (text) => (text === 'Running' && state === 'in_progress' ? '' : statusIcon(text))),
+    statusBadge(task, statusIcon),
   )
   button.setAttribute('aria-current', task.dir === selectedTaskDir)
   return button
