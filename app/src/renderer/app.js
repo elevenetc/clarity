@@ -74,13 +74,27 @@ function renderTask(task) {
   return button
 }
 
+function renderBrief(project) {
+  if (project.briefStatus === 'running') {
+    return element('small', { className: 'muted', textContent: `Describing project: ${project.activity ?? 'Starting'}` })
+  }
+  if (['failed', 'interrupted'].includes(project.briefStatus)) {
+    const onclick = () => runAction(() => window.clarity.createProject(project.path))
+    const reason = element('small', { className: 'error', textContent: project.briefError ?? 'Interrupted' })
+    return element('button', { onclick }, 'Retry project brief', reason)
+  }
+  if (project.brief) return element('button', { onclick: () => runAction(() => window.clarity.openBrief(project.dir)) }, 'Project brief')
+  return null
+}
+
 function renderProject(project) {
   const attention = project.tasks.flatMap(({ subTasks }) => subTasks).filter(needsUser).length
-  const running = project.tasks.some(({ status }) => status === 'running')
+  const running = project.briefStatus === 'running' || project.tasks.some(({ status }) => status === 'running')
   const summary = element('summary', { title: project.path }, element('span', { textContent: project.path.split('/').at(-1) }))
   if (attention) summary.append(attentionBadge(attention))
   else if (running) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
-  const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.map(renderTask))
+  const brief = renderBrief(project)
+  const details = element('details', { open: !project.collapsed }, summary, ...(brief ? [brief] : []), ...project.tasks.map(renderTask))
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
     runAction(() => window.clarity.collapse(project.dir, !details.open))
@@ -245,6 +259,11 @@ byId('choose-directory').addEventListener('click', async () => {
   const directory = await window.clarity.chooseDirectory()
   if (directory) renderPaths([...new Set([directory, ...recentPaths()])])
 })
+
+byId('new-project').addEventListener('click', () => runAction(async () => {
+  const directory = await window.clarity.chooseDirectory()
+  if (directory) await window.clarity.createProject(directory)
+}))
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedTaskDir)))
 byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))

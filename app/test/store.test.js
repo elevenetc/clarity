@@ -174,3 +174,22 @@ test('recovers tasks that were running when the app died', () => {
   assert.equal(status, 'interrupted')
   assert.equal(replies[0].status, 'queued')
 })
+
+test('creates a project without tasks and finds its brief', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  assert.equal(store.createProject(projectsDir, `${sourceDir}/`), projectDir)
+  const project = () => store.listProjects(projectsDir)[0]
+  assert.equal(project().path, fs.realpathSync(sourceDir))
+  assert.deepEqual(project().tasks, [])
+  assert.equal(project().brief, null)
+  fs.writeFileSync(store.briefOf(projectDir), '# Brief')
+  assert.equal(project().brief, store.briefOf(projectDir))
+  assert.throws(() => store.createProject(projectsDir, 'relative'), /absolute/)
+})
+
+test('recovers project briefs that were running when the app died', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  store.updateState(projectDir, { briefStatus: 'running' })
+  store.recoverInterrupted(projectsDir)
+  assert.equal(store.readState(projectDir).briefStatus, 'interrupted')
+})

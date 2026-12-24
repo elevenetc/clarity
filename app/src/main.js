@@ -1,9 +1,11 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron')
 const os = require('node:os')
 const path = require('node:path')
-const { activityOf, startAgent, stopAgent, stopAllAgents } = require('./agent')
+const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents } = require('./agent')
 const {
   addReply,
+  briefOf,
+  createProject,
   createTask,
   listProjects,
   readSettings,
@@ -19,6 +21,7 @@ const projectsDir = path.join(clarityHome, 'projects')
 const readBoard = () =>
   listProjects(projectsDir).map((project) => ({
     ...project,
+    activity: activityOf(project.dir),
     tasks: project.tasks.map((task) => ({ ...task, activity: activityOf(task.dir) })),
   }))
 
@@ -55,6 +58,15 @@ function registerHandlers() {
     const taskDir = createTask(projectsDir, input)
     startAgent(taskDir)
     return taskDir
+  })
+  handle('create-project', (sourceDir) => {
+    const projectDir = createProject(projectsDir, sourceDir)
+    clarifyProject(projectDir)
+    return projectDir
+  })
+  handle('open-brief', async (projectDir) => {
+    const error = await shell.openPath(briefOf(projectDir))
+    if (error) throw new Error(error)
   })
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)

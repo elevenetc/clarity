@@ -31,6 +31,9 @@ npm test
    later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
    delivered after its current run.
 
+**New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
+existing project to `brief.md` in the project directory. **Project brief** in the sidebar opens it.
+
 **Stop** or closing the app interrupts the agents. **Resume** continues from the saved state.
 
 ## Permissions
@@ -46,6 +49,7 @@ would need a prompt is denied. Use it on code you trust.
   projects/
     <directory-name>-<path-hash>/
       state.json
+      brief.md
       tasks/
         <task-id>/
           state.json
@@ -56,10 +60,10 @@ would need a prompt is denied. Use it on code you trust.
 | File                       | Written by | Content                                               |
 |----------------------------|------------|-------------------------------------------------------|
 | Root `state.json`          | app        | Last state of the **Auto** checkbox                   |
-| Project `state.json`       | app        | Source path, collapsed in the sidebar or not          |
+| Project `state.json`       | app        | Source path, collapsed or not, project brief status   |
 | Task `state.json`          | app        | Description, auto, session, run status, replies       |
 | `sub-task-<slug>.json`     | agent      | State, priority, dependencies, branch, worktree, note |
-| `brief.md`                 | agent      | Output of `/clarify`                                  |
+| `brief.md`                 | agent      | Output of `/clarify`, in a project or a task          |
 | `worktrees/<slug>/`        | agent      | Removed after merge                                   |
 | `agent.log`                | app        | Raw output of `claude`                                |
 

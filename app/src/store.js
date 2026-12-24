@@ -11,6 +11,7 @@ const DEFAULT_SETTINGS = { auto: true }
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
+const briefOf = (projectDir) => path.join(projectDir, 'brief.md')
 
 function writeJson(file, value) {
   const temporary = `${file}.tmp`
@@ -58,15 +59,17 @@ function ensureProject(projectsDir, sourceDir) {
   const directory = path.join(projectsDir, `${slugify(path.basename(sourceDir))}-${hash}`)
   if (!fs.existsSync(stateFile(directory))) {
     fs.mkdirSync(path.join(directory, 'tasks'), { recursive: true })
-    writeJson(stateFile(directory), { path: sourceDir, collapsed: false })
+    writeJson(stateFile(directory), { path: sourceDir, collapsed: false, createdAt: new Date().toISOString() })
   }
   return directory
 }
 
+const createProject = (projectsDir, sourceDir) => ensureProject(projectsDir, resolveSourceDir(sourceDir))
+
 function createTask(projectsDir, { description, sourceDir, auto = true }, now = new Date()) {
   const text = (description ?? '').trim()
   if (!text) throw new Error('Description is empty')
-  const projectDir = ensureProject(projectsDir, resolveSourceDir(sourceDir))
+  const projectDir = createProject(projectsDir, sourceDir)
 
   const title = text.split('\n')[0].slice(0, 80)
   const id = newTaskId(title, now)
@@ -157,11 +160,12 @@ function listStateDirs(parent) {
 
 function readProject(projectDir) {
   const tasks = listStateDirs(path.join(projectDir, 'tasks')).sort().reverse().map(readTask)
-  return { ...readState(projectDir), dir: projectDir, tasks }
+  const brief = fs.existsSync(briefOf(projectDir)) ? briefOf(projectDir) : null
+  return { ...readState(projectDir), dir: projectDir, brief, tasks }
 }
 
 function listProjects(projectsDir) {
-  const lastCreatedAt = ({ tasks }) => tasks[0]?.createdAt ?? ''
+  const lastCreatedAt = ({ tasks, createdAt }) => tasks[0]?.createdAt ?? createdAt ?? ''
   return listStateDirs(projectsDir)
     .map(readProject)
     .sort((a, b) => lastCreatedAt(b).localeCompare(lastCreatedAt(a)) || a.path.localeCompare(b.path))
@@ -188,7 +192,11 @@ const moveReplies = (replies, from, to) =>
   replies.map((reply) => (reply.status === from ? { ...reply, status: to } : reply))
 
 function recoverInterrupted(projectsDir) {
-  const tasks = listProjects(projectsDir).flatMap((project) => project.tasks)
+  const projects = listProjects(projectsDir)
+  for (const { dir } of projects.filter(({ briefStatus }) => briefStatus === 'running')) {
+    updateState(dir, { briefStatus: 'interrupted' })
+  }
+  const tasks = projects.flatMap((project) => project.tasks)
   for (const { dir } of tasks.filter(({ status }) => status === 'running')) {
     updateState(dir, ({ replies }) => ({ status: 'interrupted', replies: moveReplies(replies, 'sent', 'queued') }))
   }
@@ -196,6 +204,8 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
+  briefOf,
+  createProject,
   createTask,
   listProjects,
   moveReplies,

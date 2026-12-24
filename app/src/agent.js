@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const readline = require('node:readline')
-const { moveReplies, readState, sourceDirOf, startDecisions, updateState } = require('./store')
+const { briefOf, moveReplies, readState, sourceDirOf, startDecisions, updateState } = require('./store')
 
 const ORCHESTRATOR_PROMPT = fs.readFileSync(path.join(__dirname, 'orchestrator.md'), 'utf8')
 
@@ -44,18 +44,20 @@ function buildMessage(state) {
   return `${continuation}\n\n${mode}\n\nUser replies:\n${lines.join('\n')}`
 }
 
-function buildArguments(taskDir, state) {
-  return [
-    '--print',
-    '--output-format', 'stream-json',
-    '--verbose',
-    '--permission-mode', 'auto',
-    '--permission-prompts', 'none',
-    '--add-dir', taskDir,
-    '--append-system-prompt', systemPrompt(taskDir, state),
-    ...(state.sessionId ? ['--resume', state.sessionId] : []),
-  ]
-}
+const baseArguments = (dir) => [
+  '--print',
+  '--output-format', 'stream-json',
+  '--verbose',
+  '--permission-mode', 'auto',
+  '--permission-prompts', 'none',
+  '--add-dir', dir,
+]
+
+const buildArguments = (taskDir, state) => [
+  ...baseArguments(taskDir),
+  '--append-system-prompt', systemPrompt(taskDir, state),
+  ...(state.sessionId ? ['--resume', state.sessionId] : []),
+]
 
 function describeActivity(event) {
   if (event.type !== 'assistant') return null
@@ -81,6 +83,43 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
   return null
 }
 
+function runClaude(dir, { args, cwd, message, onSession, onClose }) {
+  const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
+  const child = spawn('claude', args, {
+    cwd,
+    env: { ...process.env, PATH: [process.env.PATH, ...FALLBACK_PATHS].join(path.delimiter) },
+  })
+  const run = { child, activity: 'Starting', stopped: false }
+  runs.set(dir, run)
+
+  let result = null
+  let stderr = ''
+  let spawnError = null
+
+  child.on('error', (error) => { spawnError = error })
+  child.stdin.on('error', () => {})
+  child.stdin.end(message)
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + chunk).slice(-2000)
+    log.write(chunk)
+  })
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    log.write(line + '\n')
+    const event = parseEvent(line)
+    if (!event) return
+    if (event.type === 'system' && event.subtype === 'init') onSession?.(event.session_id)
+    if (event.type === 'result') result = event
+    run.activity = describeActivity(event) || run.activity
+  })
+
+  child.on('close', (code, signal) => {
+    runs.delete(dir)
+    log.end()
+    const error = run.stopped ? null : failureReason({ code, signal, spawnError, result, stderr })
+    onClose({ stopped: run.stopped, error })
+  })
+}
+
 function startAgent(taskDir) {
   if (isRunning(taskDir)) return
 
@@ -90,48 +129,33 @@ function startAgent(taskDir) {
     replies: moveReplies(replies, 'queued', 'sent'),
   }))
 
-  const log = fs.createWriteStream(path.join(taskDir, 'agent.log'), { flags: 'a' })
-  const child = spawn('claude', buildArguments(taskDir, state), {
+  runClaude(taskDir, {
+    args: buildArguments(taskDir, state),
     cwd: sourceDirOf(taskDir),
-    env: { ...process.env, PATH: [process.env.PATH, ...FALLBACK_PATHS].join(path.delimiter) },
+    message: buildMessage(state),
+    onSession: (sessionId) => updateState(taskDir, { sessionId }),
+    onClose: ({ stopped, error }) => {
+      const clean = !stopped && !error
+      updateState(taskDir, ({ replies }) => ({
+        status: stopped ? 'interrupted' : error ? 'failed' : 'idle',
+        error,
+        replies: moveReplies(replies, 'sent', clean ? 'handled' : 'queued'),
+      }))
+      const hasNewReplies = readState(taskDir).replies.some(({ status }) => status === 'queued')
+      if (clean && hasNewReplies) startAgent(taskDir)
+    },
   })
-  const run = { child, activity: 'Starting', stopped: false }
-  runs.set(taskDir, run)
+}
 
-  let result = null
-  let stderr = ''
-  let spawnError = null
-
-  child.on('error', (error) => { spawnError = error })
-  child.stdin.on('error', () => {})
-  child.stdin.end(buildMessage(state))
-  child.stderr.on('data', (chunk) => {
-    stderr = (stderr + chunk).slice(-2000)
-    log.write(chunk)
-  })
-  readline.createInterface({ input: child.stdout }).on('line', (line) => {
-    log.write(line + '\n')
-    const event = parseEvent(line)
-    if (!event) return
-    if (event.type === 'system' && event.subtype === 'init') {
-      updateState(taskDir, { sessionId: event.session_id })
-    }
-    if (event.type === 'result') result = event
-    run.activity = describeActivity(event) || run.activity
-  })
-
-  child.on('close', (code, signal) => {
-    runs.delete(taskDir)
-    log.end()
-    const error = run.stopped ? null : failureReason({ code, signal, spawnError, result, stderr })
-    const clean = !run.stopped && !error
-    updateState(taskDir, ({ replies }) => ({
-      status: run.stopped ? 'interrupted' : error ? 'failed' : 'idle',
-      error,
-      replies: moveReplies(replies, 'sent', clean ? 'handled' : 'queued'),
-    }))
-    const hasNewReplies = readState(taskDir).replies.some(({ status }) => status === 'queued')
-    if (clean && hasNewReplies) startAgent(taskDir)
+function clarifyProject(projectDir) {
+  if (isRunning(projectDir)) return
+  const { path: sourceDir } = updateState(projectDir, { briefStatus: 'running', briefError: null })
+  runClaude(projectDir, {
+    args: baseArguments(projectDir),
+    cwd: sourceDir,
+    message: `/clarify ${sourceDir}\n\nWrite the brief to ${briefOf(projectDir)}`,
+    onClose: ({ stopped, error }) =>
+      updateState(projectDir, { briefStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', briefError: error }),
   })
 }
 
@@ -144,4 +168,4 @@ function stopAgent(taskDir) {
 
 const stopAllAgents = () => [...runs.keys()].forEach(stopAgent)
 
-module.exports = { activityOf, isRunning, startAgent, stopAgent, stopAllAgents }
+module.exports = { activityOf, clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents }

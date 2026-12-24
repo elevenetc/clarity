@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
-const { isRunning, startAgent, stopAgent } = require('../src/agent')
+const { clarifyProject, isRunning, startAgent, stopAgent } = require('../src/agent')
 const store = require('../src/store')
 
 const originalPath = process.env.PATH
@@ -155,4 +155,29 @@ test('answer tells whether to implement the sub-task now or later', async () => 
   assert.match(await reply('b', true), /except: a\./)
   store.updateState(taskDir, { auto: false })
   assert.match(await reply('c', false), /only the started sub-tasks: b\./)
+})
+
+test('project clarify runs the skill on the source directory and writes the brief to the project', async () => {
+  const projectDir = path.resolve(taskDir, '../..')
+  fakeClaude(success)
+  clarifyProject(projectDir)
+  assert.equal(store.readState(projectDir).briefStatus, 'running')
+  await until(() => !isRunning(projectDir))
+  assert.equal(store.readState(projectDir).briefStatus, 'idle')
+  assert.equal(store.readState(projectDir).briefError, null)
+  const [call] = calls()
+  assert.equal(call.cwd, fs.realpathSync(root))
+  assert.equal(call.args[call.args.indexOf('--add-dir') + 1], projectDir)
+  assert.ok(!call.args.includes('--append-system-prompt'))
+  assert.ok(call.input.startsWith(`/clarify ${fs.realpathSync(root)}\n`))
+  assert.ok(call.input.includes(store.briefOf(projectDir)))
+})
+
+test('failed project clarify keeps the reason', async () => {
+  const projectDir = path.resolve(taskDir, '../..')
+  fakeClaude(`console.error('boom'); process.exitCode = 3`)
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  assert.equal(store.readState(projectDir).briefStatus, 'failed')
+  assert.equal(store.readState(projectDir).briefError, 'boom')
 })

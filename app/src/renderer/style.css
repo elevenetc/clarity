@@ -57,7 +57,7 @@ aside {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-aside > button { width: 100%; }
+aside > .row > button { flex: 1; }
 
 nav { display: grid; gap: 12px; margin-top: 16px; }
 nav summary { padding: 4px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
@@ -70,6 +70,8 @@ nav button {
   text-align: left;
   overflow-wrap: anywhere;
 }
+nav details > small { display: block; padding: 4px; }
+nav button small.error { display: block; }
 nav button[aria-current="true"] { background: var(--surface); border-color: var(--border); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
