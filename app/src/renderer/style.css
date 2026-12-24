@@ -152,7 +152,17 @@ header > div { flex: 1; min-width: 0; }
 }
 .card .task { font-size: 12px; }
 .card .footer { display: flex; align-items: center; padding: 0 10px 10px 4px; }
-.card .footer .complexity { margin-left: auto; }
+.card .footer { gap: 8px; }
+.card .footer > :not(.start):first-child, .card .footer > .start + * { margin-left: auto; }
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 .complexity.easy { color: var(--easy); }
 .complexity.mid { color: var(--attention); }
 .complexity.hard { color: var(--error); }

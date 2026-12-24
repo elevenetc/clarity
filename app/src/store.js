@@ -130,7 +130,8 @@ function isReplyPending(state, subTask) {
   )
 }
 
-// The user's last word on each sub-task: implement it, or leave it in todo.
+// The user's last word on each sub-task: implement it, or leave it in todo. An answer starts the sub-task once it is
+// clear, older replies may still carry `start: false`.
 function startDecisions(replies) {
   return new Map(
     replies
@@ -183,13 +184,14 @@ function listProjects(projectsDir) {
     .sort((a, b) => lastCreatedAt(b).localeCompare(lastCreatedAt(a)) || a.path.localeCompare(b.path))
 }
 
-function addReply(taskDir, { subTaskId, kind, text, start }, now = Date.now()) {
+function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
   const subTask = readTask(taskDir).subTasks.find(({ id }) => id === subTaskId)
   if (!subTask) throw new Error(`Unknown sub-task: ${subTaskId}`)
   if (!REPLY_KINDS[subTask.state]?.includes(kind)) throw new Error('Sub-task does not need this reply anymore')
   if (subTask.replyPending) throw new Error('Previous reply is not processed yet')
   const message = (text ?? '').trim()
   if (!KINDS_WITHOUT_TEXT.includes(kind) && !message) throw new Error('Reply is empty')
+  const start = kind === 'answer' ? true : undefined
   const reply = { subTaskId, kind, text: message, start, at: now, status: 'queued' }
   return updateState(taskDir, ({ replies }) => ({ replies: [...replies, reply] }))
 }

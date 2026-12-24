@@ -134,6 +134,7 @@ test('accepts only the reply that the sub-task waits for', () => {
   assert.throws(() => store.addReply(taskDir, { subTaskId: 'b', kind: 'answer', text: 'x' }), /Unknown/)
   reply('answer', 'yes')
   assert.equal(store.readTask(taskDir).subTasks[0].replyPending, true)
+  assert.equal(store.readState(taskDir).replies[0].start, true)
   assert.throws(() => reply('answer', 'again'), /not processed/)
 })
 

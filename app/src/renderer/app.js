@@ -279,6 +279,8 @@ function cardNote(subTask, blockers) {
   return subTask.note
 }
 
+const spinner = (label) => element('small', { className: 'spinner', title: label, role: 'img', ariaLabel: label })
+
 function playButton(label, onclick, disabled = false) {
   return element('button', { className: 'start', title: label, ariaLabel: label, disabled, onclick }, iconImage('play'))
 }
@@ -296,6 +298,7 @@ function renderCard(task, subTask, showTask) {
     footer.append(playButton('Start', onclick, blockers.length > 0))
   }
   if (subTask.complexity) footer.append(complexityBadge(subTask.complexity))
+  if (subTask.replyPending) footer.append(spinner('Agent is processing your reply'))
   const card = element('div', { className: 'card' }, open)
   if (footer.childElementCount) card.append(footer)
   return card
@@ -433,7 +436,7 @@ function openSubTask(task, subTask) {
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   form.elements.text.hidden = !awaited
   form.elements.text.placeholder = awaited === 'review' ? 'Comment, required to request changes' : 'Your answer'
-  form.querySelectorAll('[value=answer]').forEach((button) => { button.hidden = awaited !== 'clarify' })
+  form.querySelector('[value=answer]').hidden = awaited !== 'clarify'
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
   form.querySelector('[value=start]').disabled = blockers.length > 0
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
@@ -488,7 +491,6 @@ submitWith(subTaskDialog, (data, submitter) =>
     subTaskId: openSubTaskId,
     kind: submitter.value,
     text: data.get('text'),
-    start: submitter.value === 'answer' ? submitter.dataset.start === 'true' : undefined,
   }),
 )
 

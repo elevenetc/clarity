@@ -130,10 +130,15 @@ The app resumes this session with the user's replies. Each `<reply>` names a sub
 removed.
 
 - `start`: the sub-task may be implemented now.
-- `answer`: update the brief and the sub-task description with it, clear `note`, set the sub-task to `todo` and continue
-  with phase 2 if the mode allows it. If the sub-task already has a worktree, continue there.
-  If the answer says to drop the sub-task, remove it instead. If it says to redo it, delete its worktree and branch, and
-  start over from the current base branch.
+- `answer`: update the brief and the sub-task description with it, then decide on one outcome. The app shows the reply
+  as pending until the sub-task file changes, so always rewrite the file, even if the state stays the same.
+  - Clear and there is something to build: clear `note`, set `todo` and continue with phase 2. If the sub-task already
+    has a worktree, continue there. If the answer says to redo it, delete its worktree and branch, and start over from
+    the current base branch.
+  - Clear, but nothing is left to build: delete its worktree and branch if it has them, set `done` with the reason in
+    `note`.
+  - Still unclear: keep `clarify` and replace `note` with the remaining questions, with options and your default.
+  If the answer says to drop the sub-task, remove it instead.
 - `approve`: merge it.
 - `changes`: set `in_progress`, let a subagent fix it in the same worktree with a new commit, then decide again.
 

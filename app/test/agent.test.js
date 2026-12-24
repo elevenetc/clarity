@@ -212,19 +212,14 @@ test('every message states what may be implemented', async () => {
   assert.match(await run(), /only the started sub-tasks: a\./)
 })
 
-test('answer tells whether to implement the sub-task now or later', async () => {
+test('answer lets the sub-task be implemented once it is clear, also in manual mode', async () => {
   fakeClaude(success)
-  const reply = async (subTaskId, start) => {
-    fs.writeFileSync(path.join(taskDir, `sub-task-${subTaskId}.json`), JSON.stringify({ state: 'clarify' }))
-    store.addReply(taskDir, { subTaskId, kind: 'answer', text: 'x', start })
-    startAgent(taskDir)
-    await finished()
-    return calls().at(-1).input
-  }
-  assert.match(await reply('a', false), /Implement all sub-tasks except: a\. Leave these in todo/)
-  assert.match(await reply('b', true), /except: a\./)
   store.updateState(taskDir, { auto: false })
-  assert.match(await reply('c', false), /only the started sub-tasks: b\./)
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'clarify' }))
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'x', start: false })
+  startAgent(taskDir)
+  await finished()
+  assert.match(calls().at(-1).input, /only the started sub-tasks: a\./)
 })
 
 test('project clarify runs the skill on the source directory and writes the brief to the project', async () => {

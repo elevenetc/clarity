@@ -30,8 +30,9 @@ npm test
    a subagent works on the sub-task, the log of the main agent is shown instead.
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
-   session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do
-   later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
+   session with your answer, approval or change request. A card with a reply in flight stays in its column with a
+   spinner. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
+   build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
    delivered after its current run.
 5. **Clarify again** in the header of a task that is not running rechecks its brief and its `ToDo` and `Clarify` cards
    against the current code, for example after a rebase. The session updates or removes outdated cards, then continues
