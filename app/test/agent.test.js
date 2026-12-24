@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
-const { clarifyProject, isRunning, startAgent, stopAgent } = require('../src/agent')
+const { clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents } = require('../src/agent')
 const store = require('../src/store')
 
 const originalPath = process.env.PATH
@@ -121,6 +121,21 @@ test('stopped run is interrupted, not failed', async () => {
   await finished()
   assert.equal(state().status, 'interrupted')
   assert.equal(state().error, null)
+  assert.equal(state().stopReason, 'user')
+})
+
+test('app quit records the stop reason before the agent exits', async () => {
+  fakeClaude('setInterval(() => {}, 1000)')
+  startAgent(taskDir)
+  await until(() => state().sessionId)
+  stopAllAgents()
+  assert.equal(state().stopReason, 'app-quit')
+  await finished()
+  assert.equal(state().status, 'interrupted')
+  startAgent(taskDir)
+  assert.equal(state().stopReason, null)
+  stopAgent(taskDir)
+  await finished()
 })
 
 test('every message states what may be implemented', async () => {

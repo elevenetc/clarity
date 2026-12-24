@@ -83,13 +83,13 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
   return null
 }
 
-function runClaude(dir, { args, cwd, message, onSession, onClose }) {
+function runClaude(dir, { args, cwd, message, onSession, onStop, onClose }) {
   const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
   const child = spawn('claude', args, {
     cwd,
     env: { ...process.env, PATH: [process.env.PATH, ...FALLBACK_PATHS].join(path.delimiter) },
   })
-  const run = { child, activity: 'Starting', stopped: false }
+  const run = { child, activity: 'Starting', stopped: false, onStop }
   runs.set(dir, run)
 
   let result = null
@@ -126,6 +126,7 @@ function startAgent(taskDir) {
   const state = updateState(taskDir, ({ replies }) => ({
     status: 'running',
     error: null,
+    stopReason: null,
     replies: moveReplies(replies, 'queued', 'sent'),
   }))
 
@@ -134,6 +135,7 @@ function startAgent(taskDir) {
     cwd: sourceDirOf(taskDir),
     message: buildMessage(state),
     onSession: (sessionId) => updateState(taskDir, { sessionId }),
+    onStop: (stopReason) => updateState(taskDir, { stopReason }),
     onClose: ({ stopped, error }) => {
       const clean = !stopped && !error
       updateState(taskDir, ({ replies }) => ({
@@ -159,13 +161,14 @@ function clarifyProject(projectDir) {
   })
 }
 
-function stopAgent(taskDir) {
+function stopAgent(taskDir, reason = 'user') {
   const run = runs.get(taskDir)
   if (!run) return
   run.stopped = true
+  run.onStop?.(reason)
   run.child.kill('SIGTERM')
 }
 
-const stopAllAgents = () => [...runs.keys()].forEach(stopAgent)
+const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
 module.exports = { activityOf, clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents }

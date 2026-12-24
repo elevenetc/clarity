@@ -170,9 +170,24 @@ test('recovers tasks that were running when the app died', () => {
   const taskDir = createTask()
   store.updateState(taskDir, { status: 'running', replies: [{ subTaskId: 'a', status: 'sent' }] })
   store.recoverInterrupted(projectsDir)
-  const { status, replies } = store.readState(taskDir)
+  const { status, replies, stopReason } = store.readState(taskDir)
   assert.equal(status, 'interrupted')
+  assert.equal(stopReason, 'crash')
   assert.equal(replies[0].status, 'queued')
+})
+
+test('returns tasks to resume: stopped by app quit or crash, not by the user', () => {
+  const quit = createTask({ description: 'quit' })
+  const crashed = createTask({ description: 'crashed' })
+  const stoppedByUser = createTask({ description: 'stoppedByUser' })
+  const legacy = createTask({ description: 'legacy' })
+  store.updateState(quit, { status: 'running', stopReason: 'app-quit' })
+  store.updateState(crashed, { status: 'running' })
+  store.updateState(stoppedByUser, { status: 'interrupted', stopReason: 'user' })
+  store.updateState(legacy, { status: 'interrupted' })
+  const resumed = store.recoverInterrupted(projectsDir)
+  assert.deepEqual(resumed.sort(), [quit, crashed].sort())
+  assert.equal(store.readState(quit).stopReason, 'app-quit')
 })
 
 test('creates a project without tasks and finds its brief', () => {

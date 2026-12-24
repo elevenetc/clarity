@@ -6,6 +6,11 @@ const COLUMNS = [
   ['waiting', 'Waiting'],
   ['done', 'Done'],
 ]
+const STOP_REASONS = {
+  user: 'Stopped by you',
+  'app-quit': 'Stopped: app closed',
+  crash: 'Stopped: app crashed',
+}
 const REFRESH_INTERVAL_MS = 1000
 
 const byId = (id) => document.getElementById(id)
@@ -41,7 +46,7 @@ function statusText(task) {
   if (task.status === 'failed') return 'Failed'
   if (isDone(task)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
-  return 'Stopped'
+  return STOP_REASONS[task.stopReason] ?? 'Stopped'
 }
 
 const isListed = (task) => !hideCompleted || statusText(task) !== 'Done'

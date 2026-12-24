@@ -190,6 +190,8 @@ function startAll(taskDir) {
   return updateState(taskDir, { auto: true })
 }
 
+const RESUMABLE_STOP_REASONS = ['app-quit', 'crash']
+
 const moveReplies = (replies, from, to) =>
   replies.map((reply) => (reply.status === from ? { ...reply, status: to } : reply))
 
@@ -200,8 +202,16 @@ function recoverInterrupted(projectsDir) {
   }
   const tasks = projects.flatMap((project) => project.tasks)
   for (const { dir } of tasks.filter(({ status }) => status === 'running')) {
-    updateState(dir, ({ replies }) => ({ status: 'interrupted', replies: moveReplies(replies, 'sent', 'queued') }))
+    updateState(dir, ({ replies, stopReason }) => ({
+      status: 'interrupted',
+      stopReason: stopReason ?? 'crash',
+      replies: moveReplies(replies, 'sent', 'queued'),
+    }))
   }
+  return tasks
+    .map(({ dir }) => ({ dir, ...readState(dir) }))
+    .filter(({ status, stopReason }) => status === 'interrupted' && RESUMABLE_STOP_REASONS.includes(stopReason))
+    .map(({ dir }) => dir)
 }
 
 module.exports = {

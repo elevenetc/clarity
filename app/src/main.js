@@ -82,16 +82,17 @@ function registerHandlers() {
     startAgent(taskDir)
   })
   handle('resume', startAgent)
-  handle('stop', stopAgent)
+  handle('stop', (dir) => stopAgent(dir))
   handle('collapse', (projectDir, collapsed) => { updateState(projectDir, { collapsed }) })
 }
 
 if (app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
-    recoverInterrupted(projectsDir)
+    const interrupted = recoverInterrupted(projectsDir)
     registerHandlers()
     const window = createWindow()
     app.on('second-instance', () => window.focus())
+    interrupted.forEach(startAgent)
   })
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', stopAllAgents)
