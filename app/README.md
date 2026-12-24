@@ -33,11 +33,15 @@ npm test
    delivered after its current run.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `brief.md` in the project directory. Click the project name in the sidebar to read the brief,
-the arrow next to it collapses the project. **Clarify again** rewrites the brief.
+existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
+
+Click the project name in the sidebar to open the project: the project board on the left, the brief on the right. The
+project board shows the sub-tasks of all tasks in the project, each with the name of its task, and leaves out empty
+columns. Cards work as on the board of a single task. The arrow next to the project name collapses the project.
 
 The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
-from the sidebar. Their projects stay listed, and running or failed tasks are never hidden.
+from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
+never hidden.
 
 **Stop** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
 state. Tasks interrupted by closing the app, or by the app crashing, resume on their own at the next start.

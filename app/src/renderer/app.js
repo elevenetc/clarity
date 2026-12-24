@@ -24,6 +24,7 @@ let hideCompleted = false
 let selectedTaskDir = null
 let selectedProjectDir = null
 let briefText = null
+let openTaskDir = null
 let openSubTaskId = null
 const rendered = {}
 
@@ -148,11 +149,12 @@ function cardNote(subTask, blockers) {
   return subTask.note
 }
 
-function renderCard(task, subTask) {
+function renderCard(task, subTask, showTask) {
   const startable = isStartable(subTask)
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = cardNote(subTask, blockers)
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, subTask.title ?? subTask.id)
+  if (showTask) open.append(element('div', { className: 'task muted', textContent: task.title }))
   if (note) open.append(element('div', { className: 'note', textContent: note }))
   const card = element('div', { className: 'card' }, open)
   if (startable) {
@@ -168,15 +170,28 @@ function startAllButton(task) {
   return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, byId('play-icon').content.cloneNode(true))
 }
 
-function renderColumns(task) {
+function renderColumn(title, cards, ...actions) {
+  const count = element('span', { textContent: cards.length || '' })
+  return element('section', {}, element('h3', {}, title, ...actions, count), ...cards)
+}
+
+const cardsIn = (state, task, showTask) =>
+  task.subTasks.filter((subTask) => subTask.state === state).map((subTask) => renderCard(task, subTask, showTask))
+
+function renderTaskBoard(task) {
   byId('board').replaceChildren(
     ...COLUMNS.map(([state, title]) => {
-      const subTasks = task?.subTasks.filter((subTask) => subTask.state === state) ?? []
-      const heading = element('h3', {}, title)
-      if (state === 'todo' && task && canStartAll(task)) heading.append(startAllButton(task))
-      heading.append(element('span', { textContent: subTasks.length || '' }))
-      return element('section', {}, heading, ...subTasks.map((subTask) => renderCard(task, subTask)))
+      const actions = state === 'todo' && task && canStartAll(task) ? [startAllButton(task)] : []
+      return renderColumn(title, task ? cardsIn(state, task, false) : [], ...actions)
     }),
+  )
+}
+
+function renderProjectBoard(tasks) {
+  byId('board').replaceChildren(
+    ...COLUMNS.map(([state, title]) => [title, tasks.flatMap((task) => cardsIn(state, task, true))])
+      .filter(([, cards]) => cards.length)
+      .map(([title, cards]) => renderColumn(title, cards)),
   )
 }
 
@@ -195,16 +210,19 @@ function render() {
   }))
   renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, hideCompleted, sidebar], renderSidebar)
   const selectedProject = projects.find(({ dir }) => dir === selectedProjectDir)
-  byId('board').hidden = Boolean(selectedProject)
+  const projectTasks = selectedProject?.tasks.filter((task) => isListed(task) && task.subTasks.length) ?? []
+  byId('board').hidden = Boolean(selectedProject) && !projectTasks.length
   byId('brief').hidden = !selectedProject
   if (selectedProject) {
+    const cards = projectTasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
+    renderIfChanged('board', [selectedProjectDir, cards], () => renderProjectBoard(projectTasks))
     renderIfChanged('brief', [selectedProjectDir, selectedProject.briefStatus, briefText], () => renderBrief(selectedProject))
     renderProjectHeader(selectedProject)
     return
   }
   const project = projects.find(({ tasks }) => tasks.some(({ dir }) => dir === selectedTaskDir))
   const task = project?.tasks.find(({ dir }) => dir === selectedTaskDir)
-  renderIfChanged('columns', [selectedTaskDir, task?.auto, task?.subTasks], () => renderColumns(task))
+  renderIfChanged('board', [selectedTaskDir, task?.auto, task?.subTasks], () => renderTaskBoard(task))
   renderHeader(project, task)
 }
 
@@ -241,6 +259,7 @@ async function runAction(action) {
 }
 
 function openSubTask(task, subTask) {
+  openTaskDir = task.dir
   openSubTaskId = subTask.id
   const awaited = needsUser(subTask) ? subTask.state : null
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
@@ -282,7 +301,7 @@ submitWith(taskDialog, async (data) => {
 })
 
 submitWith(subTaskDialog, (data, submitter) =>
-  window.clarity.reply(selectedTaskDir, {
+  window.clarity.reply(openTaskDir, {
     subTaskId: openSubTaskId,
     kind: submitter.value,
     text: data.get('text'),
