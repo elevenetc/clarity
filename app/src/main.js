@@ -4,10 +4,10 @@ const path = require('node:path')
 const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents } = require('./agent')
 const {
   addReply,
-  briefOf,
   createProject,
   createTask,
   listProjects,
+  readBrief,
   readSettings,
   recoverInterrupted,
   startAll,
@@ -42,6 +42,14 @@ function createWindow() {
     title: 'Clarity',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   })
+  window.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault()
+    if (/^https?:/.test(url)) shell.openExternal(url)
+  })
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
   window.loadFile(path.join(__dirname, 'renderer/index.html'))
   return window
 }
@@ -64,10 +72,7 @@ function registerHandlers() {
     clarifyProject(projectDir)
     return projectDir
   })
-  handle('open-brief', async (projectDir) => {
-    const error = await shell.openPath(briefOf(projectDir))
-    if (error) throw new Error(error)
-  })
+  handle('read-brief', readBrief)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)
     startAgent(taskDir)

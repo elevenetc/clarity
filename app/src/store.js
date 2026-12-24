@@ -29,6 +29,8 @@ function newTaskId(title, now) {
   return `${timestamp}-${slugify(title)}`
 }
 
+const readBrief = (projectDir) => (fs.existsSync(briefOf(projectDir)) ? fs.readFileSync(briefOf(projectDir), 'utf8') : null)
+
 const readState = (directory) => JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
 
 function updateState(directory, change) {
@@ -209,6 +211,7 @@ module.exports = {
   createTask,
   listProjects,
   moveReplies,
+  readBrief,
   readSettings,
   readState,
   readTask,

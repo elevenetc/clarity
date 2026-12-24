@@ -57,7 +57,7 @@ aside {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-aside > .row > button { flex: 1; }
+aside > .row > button { flex: 1; white-space: nowrap; }
 
 nav { display: grid; gap: 12px; margin-top: 16px; }
 nav summary { padding: 4px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
@@ -70,8 +70,13 @@ nav button {
   text-align: left;
   overflow-wrap: anywhere;
 }
-nav details > small { display: block; padding: 4px; }
-nav button small.error { display: block; }
+nav summary button.project {
+  display: inline;
+  width: auto;
+  margin: 0;
+  padding: 2px 6px;
+  font-weight: 600;
+}
 nav button[aria-current="true"] { background: var(--surface); border-color: var(--border); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -140,3 +145,13 @@ dialog label.checkbox { display: flex; align-items: center; }
 #sub-task-meta { overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+#brief { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 24px; max-width: 960px; line-height: 1.5; }
+.markdown h1, .markdown h2, .markdown h3 { margin: 1.2em 0 0.4em; }
+.markdown pre, .markdown code { font-family: ui-monospace, monospace; font-size: 0.9em; background: var(--surface); border-radius: 4px; }
+.markdown code { padding: 1px 4px; }
+.markdown pre { padding: 8px 12px; overflow-x: auto; }
+.markdown pre code { padding: 0; }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+.markdown blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted); }

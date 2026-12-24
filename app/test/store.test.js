@@ -182,8 +182,10 @@ test('creates a project without tasks and finds its brief', () => {
   assert.equal(project().path, fs.realpathSync(sourceDir))
   assert.deepEqual(project().tasks, [])
   assert.equal(project().brief, null)
+  assert.equal(store.readBrief(projectDir), null)
   fs.writeFileSync(store.briefOf(projectDir), '# Brief')
   assert.equal(project().brief, store.briefOf(projectDir))
+  assert.equal(store.readBrief(projectDir), '# Brief')
   assert.throws(() => store.createProject(projectsDir, 'relative'), /absolute/)
 })
 

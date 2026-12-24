@@ -11,9 +11,12 @@ const REFRESH_INTERVAL_MS = 1000
 const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
+const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
 let selectedTaskDir = null
+let selectedProjectDir = null
+let briefText = null
 let openSubTaskId = null
 const rendered = {}
 
@@ -22,6 +25,10 @@ function element(tag, properties = {}, ...children) {
   node.append(...children)
   return node
 }
+
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
+const projectName = (project) => project.path.split('/').at(-1)
 
 const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && !subTask.replyPending
 const isStartable = (subTask) => subTask.state === 'todo' && !subTask.started && !subTask.replyPending
@@ -74,27 +81,19 @@ function renderTask(task) {
   return button
 }
 
-function renderBrief(project) {
-  if (project.briefStatus === 'running') {
-    return element('small', { className: 'muted', textContent: `Describing project: ${project.activity ?? 'Starting'}` })
-  }
-  if (['failed', 'interrupted'].includes(project.briefStatus)) {
-    const onclick = () => runAction(() => window.clarity.createProject(project.path))
-    const reason = element('small', { className: 'error', textContent: project.briefError ?? 'Interrupted' })
-    return element('button', { onclick }, 'Retry project brief', reason)
-  }
-  if (project.brief) return element('button', { onclick: () => runAction(() => window.clarity.openBrief(project.dir)) }, 'Project brief')
-  return null
-}
-
 function renderProject(project) {
   const attention = project.tasks.flatMap(({ subTasks }) => subTasks).filter(needsUser).length
   const running = project.briefStatus === 'running' || project.tasks.some(({ status }) => status === 'running')
-  const summary = element('summary', { title: project.path }, element('span', { textContent: project.path.split('/').at(-1) }))
+  const title = element('button', { className: 'project', textContent: projectName(project) })
+  title.setAttribute('aria-current', project.dir === selectedProjectDir)
+  title.addEventListener('click', (event) => {
+    event.preventDefault()
+    selectProject(project.dir)
+  })
+  const summary = element('summary', { title: project.path }, title)
   if (attention) summary.append(attentionBadge(attention))
   else if (running) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
-  const brief = renderBrief(project)
-  const details = element('details', { open: !project.collapsed }, summary, ...(brief ? [brief] : []), ...project.tasks.map(renderTask))
+  const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.map(renderTask))
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
     runAction(() => window.clarity.collapse(project.dir, !details.open))
@@ -104,7 +103,27 @@ function renderProject(project) {
 
 const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(renderProject))
 
+function renderProjectHeader(project) {
+  const running = project.briefStatus === 'running'
+  byId('task-title').textContent = projectName(project)
+  byId('task-path').textContent = project.path
+  byId('task-activity').textContent = running ? `Describing project: ${project.activity ?? 'Starting'}` : ''
+  byId('task-error').textContent = project.briefError ?? ''
+  byId('stop').hidden = !running
+  byId('start-all').hidden = true
+  byId('resume').hidden = true
+  byId('clarify-project').hidden = running
+  byId('clarify-project').textContent = project.brief ? 'Clarify again' : 'Clarify'
+}
+
+function renderBrief(project) {
+  const view = byId('brief')
+  if (briefText !== null) view.innerHTML = markdown.parse(briefText)
+  else view.replaceChildren(element('p', { className: 'muted', textContent: project.briefStatus === 'running' ? 'Writing the brief…' : 'No brief yet' }))
+}
+
 function renderHeader(project, task) {
+  byId('clarify-project').hidden = true
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
   byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task)] : []))
@@ -155,22 +174,44 @@ function renderIfChanged(part, data, renderPart) {
 }
 
 function render() {
+  const sidebar = projects.map(({ activity, ...project }) => ({
+    ...project,
+    tasks: project.tasks.map(({ activity, ...rest }) => rest),
+  }))
+  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, sidebar], renderSidebar)
+  const selectedProject = projects.find(({ dir }) => dir === selectedProjectDir)
+  byId('board').hidden = Boolean(selectedProject)
+  byId('brief').hidden = !selectedProject
+  if (selectedProject) {
+    renderIfChanged('brief', [selectedProjectDir, selectedProject.briefStatus, briefText], () => renderBrief(selectedProject))
+    renderProjectHeader(selectedProject)
+    return
+  }
   const project = projects.find(({ tasks }) => tasks.some(({ dir }) => dir === selectedTaskDir))
   const task = project?.tasks.find(({ dir }) => dir === selectedTaskDir)
-  const sidebar = projects.map((project) => ({ ...project, tasks: project.tasks.map(({ activity, ...rest }) => rest) }))
-  renderIfChanged('sidebar', [selectedTaskDir, sidebar], renderSidebar)
   renderIfChanged('columns', [selectedTaskDir, task?.auto, task?.subTasks], () => renderColumns(task))
   renderHeader(project, task)
 }
 
 function selectTask(taskDir) {
   selectedTaskDir = taskDir
+  selectedProjectDir = null
   render()
+}
+
+function selectProject(projectDir) {
+  selectedProjectDir = projectDir
+  selectedTaskDir = null
+  runAction(() => {})
 }
 
 async function refresh() {
   projects = await window.clarity.board()
-  selectedTaskDir ??= projects[0]?.tasks[0]?.dir ?? null
+  if (!selectedTaskDir && !selectedProjectDir) {
+    selectedTaskDir = projects[0]?.tasks[0]?.dir ?? null
+    selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
+  }
+  briefText = selectedProjectDir ? await window.clarity.readBrief(selectedProjectDir) : null
   render()
 }
 
@@ -220,6 +261,7 @@ function submitWith(dialog, action) {
 }
 
 submitWith(taskDialog, async (data) => {
+  selectedProjectDir = null
   selectedTaskDir = await window.clarity.createTask({ ...Object.fromEntries(data), auto: data.has('auto') })
 })
 
@@ -262,10 +304,17 @@ byId('choose-directory').addEventListener('click', async () => {
 
 byId('new-project').addEventListener('click', () => runAction(async () => {
   const directory = await window.clarity.chooseDirectory()
-  if (directory) await window.clarity.createProject(directory)
+  if (!directory) return
+  selectedProjectDir = await window.clarity.createProject(directory)
+  selectedTaskDir = null
 }))
 
-byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedTaskDir)))
+byId('clarify-project').addEventListener('click', () => runAction(() => {
+  const project = projects.find(({ dir }) => dir === selectedProjectDir)
+  return window.clarity.createProject(project.path)
+}))
+
+byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedTaskDir ?? selectedProjectDir)))
 byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
 

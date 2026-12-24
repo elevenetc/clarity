@@ -24,10 +24,12 @@
         <p id="task-error" class="error"></p>
       </div>
       <button id="stop" hidden>Stop</button>
+      <button id="clarify-project" class="primary" hidden>Clarify</button>
       <button id="start-all" class="primary" hidden>Start</button>
       <button id="resume" class="primary" hidden>Resume</button>
     </header>
     <div id="board"></div>
+    <article id="brief" class="markdown" hidden></article>
   </main>
 
   <dialog id="task-dialog">
@@ -75,6 +77,7 @@
     </svg>
   </template>
 
+  <script src="../../node_modules/marked/lib/marked.umd.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

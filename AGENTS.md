@@ -4,7 +4,7 @@ Two parts in one repository:
 
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
 - `app/`: Electron app that runs the `claude` CLI headless and shows its progress as a board. Plain CommonJS JavaScript,
-  no bundler, no runtime dependencies.
+  no bundler. The only runtime dependency is `marked`, loaded by the renderer from `node_modules`.
 
 ## Commands
 
@@ -46,7 +46,8 @@ things out.
 
 - Prefer functions over classes. Keep state in files, not in memory, unless it belongs to a running process.
 - Do not comment self-explanatory code.
-- Do not add runtime dependencies without a strong reason.
-- Render user and agent text with `textContent`, never as HTML.
+- Do not add more runtime dependencies without a strong reason.
+- Render user and agent text with `textContent`, never as HTML. The only exception is `brief.md`, rendered with `marked`
+  with raw HTML escaped.
 - Cover changes in `store.js` and `agent.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

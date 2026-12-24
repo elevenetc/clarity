@@ -32,7 +32,8 @@ npm test
    delivered after its current run.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `brief.md` in the project directory. **Project brief** in the sidebar opens it.
+existing project to `brief.md` in the project directory. Click the project name in the sidebar to read the brief,
+the arrow next to it collapses the project. **Clarify again** rewrites the brief.
 
 **Stop** or closing the app interrupts the agents. **Resume** continues from the saved state.
 

@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('clarity', {
   chooseDirectory: () => call('choose-directory'),
   createTask: (input) => call('create-task', input),
   createProject: (sourceDir) => call('create-project', sourceDir),
-  openBrief: (projectDir) => call('open-brief', projectDir),
+  readBrief: (projectDir) => call('read-brief', projectDir),
   reply: (taskDir, reply) => call('reply', taskDir, reply),
   startAll: (taskDir) => call('start-all', taskDir),
   resume: (taskDir) => call('resume', taskDir),
