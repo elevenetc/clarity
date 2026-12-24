@@ -110,7 +110,6 @@ function renderProjectHeader(project) {
   byId('task-activity').textContent = running ? `Describing project: ${project.activity ?? 'Starting'}` : ''
   byId('task-error').textContent = project.briefError ?? ''
   byId('stop').hidden = !running
-  byId('start-all').hidden = true
   byId('resume').hidden = true
   byId('clarify-project').hidden = running
   byId('clarify-project').textContent = project.brief ? 'Clarify again' : 'Clarify'
@@ -129,7 +128,6 @@ function renderHeader(project, task) {
   byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task)] : []))
   byId('task-error').textContent = task ? [task.error, ...task.problems].filter(Boolean).join('\n') : ''
   byId('stop').hidden = task?.status !== 'running'
-  byId('start-all').hidden = !task || !canStartAll(task)
   byId('resume').hidden = !task || !canResume(task)
 }
 
@@ -155,11 +153,19 @@ function renderCard(task, subTask) {
   return card
 }
 
+function startAllButton(task) {
+  const label = 'Start all'
+  const onclick = () => runAction(() => window.clarity.startAll(task.dir))
+  return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, byId('play-icon').content.cloneNode(true))
+}
+
 function renderColumns(task) {
   byId('board').replaceChildren(
     ...COLUMNS.map(([state, title]) => {
       const subTasks = task?.subTasks.filter((subTask) => subTask.state === state) ?? []
-      const heading = element('h3', {}, title, element('span', { textContent: subTasks.length || '' }))
+      const heading = element('h3', {}, title)
+      if (state === 'todo' && task && canStartAll(task)) heading.append(startAllButton(task))
+      heading.append(element('span', { textContent: subTasks.length || '' }))
       return element('section', {}, heading, ...subTasks.map((subTask) => renderCard(task, subTask)))
     }),
   )
@@ -315,7 +321,6 @@ byId('clarify-project').addEventListener('click', () => runAction(() => {
 }))
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedTaskDir ?? selectedProjectDir)))
-byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
 
 async function poll() {

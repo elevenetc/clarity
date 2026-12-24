@@ -23,8 +23,8 @@ npm test
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
    directory. Nothing is pushed.
    With **Auto** unchecked it stops after the split and leaves the sub-tasks in `ToDo`. **Start** on a card, or **Do** in its
-   details, implements that sub-task once its dependencies are done. **Start** in the top right corner implements all of them and switches the
-   task to auto.
+   details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo` column title
+   implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do

@@ -96,7 +96,10 @@ header > div { flex: 1; min-width: 0; }
   overflow: auto;
 }
 
-#board h3 { display: flex; justify-content: space-between; padding: 4px 2px 8px; color: var(--muted); }
+#board h3 { display: flex; align-items: center; gap: 4px; padding: 4px 2px 8px; color: var(--muted); }
+#board h3 span { margin-left: auto; }
+.start-all { display: flex; padding: 1px; border: none; background: none; color: var(--accent); }
+.start-all svg { width: 16px; height: 16px; }
 
 .card {
   margin-bottom: 8px;
