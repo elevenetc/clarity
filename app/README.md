@@ -26,6 +26,7 @@ npm test
    details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo` column title
    implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
+   A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do
    later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
@@ -58,6 +59,7 @@ would need a prompt is denied. Use it on code you trust.
       tasks/
         <task-id>/
           state.json
+          title.txt
           sub-task-<slug>.json
           ...
 ```
@@ -67,6 +69,7 @@ would need a prompt is denied. Use it on code you trust.
 | Root `state.json`      | app        | Settings: last state of **Auto**, **Hide completed**         |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status          |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies |
+| `title.txt`            | agent      | Short task name, replaces the first line of the description  |
 | `sub-task-<slug>.json` | agent      | State, priority, dependencies, branch, worktree, note        |
 | `brief.md`             | agent      | Output of `/clarify`, in a project or a task                 |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                          |

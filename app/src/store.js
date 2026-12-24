@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = { auto: true, hideCompleted: false }
 const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
 const briefOf = (projectDir) => path.join(projectDir, 'brief.md')
+const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 
 function writeJson(file, value) {
   const temporary = `${file}.tmp`
@@ -23,6 +24,8 @@ function slugify(text) {
   const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '')
   return slug || 'task'
 }
+
+const titleFrom = (text) => text.trim().split('\n')[0].trim().slice(0, 80)
 
 function newTaskId(title, now) {
   const timestamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
@@ -73,7 +76,7 @@ function createTask(projectsDir, { description, sourceDir, auto = true }, now = 
   if (!text) throw new Error('Description is empty')
   const projectDir = createProject(projectsDir, sourceDir)
 
-  const title = text.split('\n')[0].slice(0, 80)
+  const title = titleFrom(text)
   const id = newTaskId(title, now)
   const taskDir = path.join(projectDir, 'tasks', id)
   fs.mkdirSync(taskDir)
@@ -137,11 +140,15 @@ const isStarted = ({ auto, replies }, subTaskId) => startDecisions(replies).get(
 
 const sourceDirOf = (taskDir) => readState(projectDirOf(taskDir)).path
 
+const readSavedTitle = (taskDir) =>
+  fs.existsSync(titleFile(taskDir)) ? titleFrom(fs.readFileSync(titleFile(taskDir), 'utf8')) : ''
+
 function readTask(taskDir) {
   const state = readState(taskDir)
   const { subTasks, problems } = readSubTasks(taskDir)
   return {
     ...state,
+    title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,
     subTasks: subTasks.map((subTask) => ({

@@ -40,6 +40,22 @@ test('creates a task with readable id in the project of its path', () => {
   assert.equal(store.sourceDirOf(taskDir), project.path)
 })
 
+test('short name saved by the agent replaces the title, but not the state', () => {
+  const taskDir = createTask()
+  const titleWith = (content) => {
+    fs.writeFileSync(path.join(taskDir, 'title.txt'), content)
+    return store.readTask(taskDir).title
+  }
+  assert.equal(store.readTask(taskDir).title, 'Echo service!')
+  assert.equal(titleWith('Add echo service\n'), 'Add echo service')
+  assert.equal(store.listProjects(projectsDir)[0].tasks[0].title, 'Add echo service')
+  assert.equal(titleWith(''), 'Echo service!')
+  assert.equal(titleWith(' \n\n'), 'Echo service!')
+  assert.equal(titleWith('\n  Add echo service \r\nMore text\n'), 'Add echo service')
+  assert.equal(titleWith('x'.repeat(100)), 'x'.repeat(80))
+  assert.equal(store.readState(taskDir).title, 'Echo service!')
+})
+
 test('different spellings of a path are one project', () => {
   const link = path.join(path.dirname(sourceDir), 'link')
   fs.symlinkSync(sourceDir, link)

@@ -37,7 +37,7 @@ things out.
   `orchestrator.md`, and `app/README.md`.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
 - IPC channels: `main.js` and `preload.js`.
-- `state.json` files are written only by the app, `sub-task-*.json` only by the agent.
+- `state.json` files are written only by the app, `sub-task-*.json` and `title.txt` only by the agent.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
 - Brief sections: `skill/SKILL.md` and `skill/template.md`.

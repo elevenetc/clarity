@@ -11,6 +11,7 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 - Source directory: `{{SOURCE_DIR}}`
 - Task directory: `{{TASK_DIR}}`
 - Brief: `{{TASK_DIR}}/brief.md`
+- Task name: `{{TASK_DIR}}/title.txt`
 - Sub-task state: `{{TASK_DIR}}/sub-task-<slug>.json`, one file per sub-task
 - Worktrees: `{{TASK_DIR}}/worktrees/<slug>`
 - Branches: `clarity/{{TASK_ID}}/<slug>`
@@ -74,8 +75,8 @@ Repeat until no sub-task can move:
    touch different parts of the code. Otherwise go one by one.
 2. Create a branch and a worktree from the current base branch, set `branch` and `worktree`, set `in_progress`.
 3. Start one subagent per sub-task. Tell it to work only in its worktree, to verify the result, and to commit it as one
-   commit. Give it the brief path and the sub-task description. Ask it to stop and return a question if something is
-   unclear, instead of guessing.
+   commit with a subject of at most 50 characters where possible. Give it the brief path and the sub-task description.
+   Ask it to stop and return a question if something is unclear, instead of guessing.
 4. Check the subagent's result yourself, then:
    - Unclear: set `clarify`.
    - Needs a human decision before merge: set `review`. Use it if the user asked for review, or the change is
@@ -86,6 +87,13 @@ Repeat until no sub-task can move:
 
 If the source directory has no git repository or no commits yet, the first sub-task is to initialize it. Do that one
 directly in the source directory, without a branch and worktree.
+
+The app names the task after its description until `title.txt` exists. Once the first sub-task commit exists and you have
+checked it, write a short name there yourself, before you decide between merge and review: one line of plain text, at
+most 50 characters. Write it once, never replace an existing one.
+
+- The task has a single sub-task and its commit subject fits: use the subject as is.
+- Otherwise: generate a name for the whole task in the same style, imperative and without a trailing period.
 
 If uncommitted user changes prevent a merge, set `review` and explain that in `note`.
 
