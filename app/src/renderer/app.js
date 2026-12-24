@@ -28,11 +28,12 @@ const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
+const settingSwitches = settingsDialog.querySelectorAll('[role=switch]')
 const branchSelect = byId('branch')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
-let hideCompleted = false
+let settings = { hideCompleted: false, showSubTaskDetails: true }
 let selectedTaskDir = null
 let selectedProjectDir = null
 let brief = null
@@ -67,7 +68,7 @@ function statusText(task) {
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
 }
 
-const isListed = (task) => !hideCompleted || statusText(task) !== 'Done'
+const isListed = (task) => !settings.hideCompleted || statusText(task) !== 'Done'
 
 const iconImage = (icon) => byId(`${icon}-icon`).content.cloneNode(true)
 
@@ -285,7 +286,7 @@ function playButton(label, onclick, disabled = false) {
 function renderCard(task, subTask, showTask) {
   const startable = isStartable(subTask)
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
-  const note = cardNote(subTask, blockers)
+  const note = settings.showSubTaskDetails && cardNote(subTask, blockers)
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, subTask.title ?? subTask.id)
   if (showTask) open.append(element('div', { className: 'task muted', textContent: task.title }))
   if (note) open.append(element('div', { className: 'note', textContent: note }))
@@ -325,7 +326,8 @@ function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   board.hidden = !tasks.length
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  renderIfChanged('board', [view.dir, view.startAllTaskDir, cards], () => board.replaceChildren(...boardColumns(view)))
+  const snapshot = [view.dir, view.startAllTaskDir, settings.showSubTaskDetails, cards]
+  renderIfChanged('board', snapshot, () => board.replaceChildren(...boardColumns(view)))
 }
 
 // Untouched parts keep their DOM nodes, otherwise a click is lost when a refresh lands in the middle of it.
@@ -344,7 +346,7 @@ function render() {
     ...project,
     tasks: project.tasks.map(({ activity, ...rest }) => rest),
   }))
-  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, hideCompleted, sidebar], renderSidebar)
+  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, settings.hideCompleted, sidebar], renderSidebar)
   renderBranches(project)
   const view = selectedView(project)
   if (brief?.dir !== view.dir) brief = null
@@ -368,7 +370,7 @@ function selectProject(projectDir) {
 
 async function refresh() {
   projects = await window.clarity.board()
-  hideCompleted = (await window.clarity.settings()).hideCompleted
+  settings = await window.clarity.settings()
   if (!selectedTaskDir && !selectedProjectDir) {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
@@ -514,12 +516,14 @@ taskDialog.querySelector('[name=auto]').addEventListener('change', ({ target }) 
 )
 
 byId('settings').addEventListener('click', () => {
-  settingsDialog.querySelector('[name=hideCompleted]').checked = hideCompleted
+  settingSwitches.forEach((input) => { input.checked = settings[input.name] })
   settingsDialog.showModal()
 })
 
-settingsDialog.querySelector('[name=hideCompleted]').addEventListener('change', ({ target }) =>
-  runAction(() => window.clarity.updateSettings({ hideCompleted: target.checked })),
+settingSwitches.forEach((input) =>
+  input.addEventListener('change', () =>
+    runAction(() => window.clarity.updateSettings({ [input.name]: input.checked })),
+  ),
 )
 
 byId('choose-directory').addEventListener('click', async () => {

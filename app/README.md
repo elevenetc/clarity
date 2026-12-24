@@ -59,7 +59,8 @@ The drop-down is disabled while an agent of the project runs, because agents mer
 
 The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
-never hidden.
+never hidden. Turn off **Show sub-task details** to hide the note, blockers and reply status on sub-task cards. The
+sub-task dialog still shows the note and the blockers.
 
 **Stop** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
 state. Tasks interrupted by closing the app, or by the app crashing, resume on their own at the next start.
@@ -88,7 +89,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: last state of **Auto**, **Hide completed**               |
+| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**  |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies       |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
