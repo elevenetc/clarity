@@ -6,7 +6,7 @@ const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], review: ['approve', 'changes'] }
 const KINDS_WITHOUT_TEXT = ['start', 'approve']
-const DEFAULT_SETTINGS = { auto: true }
+const DEFAULT_SETTINGS = { auto: true, hideCompleted: false }
 
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')

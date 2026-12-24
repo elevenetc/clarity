@@ -73,10 +73,10 @@ test('new task keeps the project state', () => {
 
 test('settings have defaults and survive partial updates', () => {
   const clarityHome = path.join(path.dirname(sourceDir), 'home')
-  assert.deepEqual(store.readSettings(clarityHome), { auto: true })
+  assert.deepEqual(store.readSettings(clarityHome), { auto: true, hideCompleted: false })
   store.updateSettings(clarityHome, { auto: false })
-  store.updateSettings(clarityHome, { other: 1 })
-  assert.deepEqual(store.readSettings(clarityHome), { auto: false, other: 1 })
+  store.updateSettings(clarityHome, { hideCompleted: true })
+  assert.deepEqual(store.readSettings(clarityHome), { auto: false, hideCompleted: true })
 })
 
 test('rejects invalid input', () => {

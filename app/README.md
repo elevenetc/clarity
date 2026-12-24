@@ -35,6 +35,9 @@ npm test
 existing project to `brief.md` in the project directory. Click the project name in the sidebar to read the brief,
 the arrow next to it collapses the project. **Clarify again** rewrites the brief.
 
+The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
+from the sidebar. Their projects stay listed, and running or failed tasks are never hidden.
+
 **Stop** or closing the app interrupts the agents. **Resume** continues from the saved state.
 
 ## Permissions
@@ -60,7 +63,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                       | Written by | Content                                               |
 |----------------------------|------------|-------------------------------------------------------|
-| Root `state.json`          | app        | Last state of the **Auto** checkbox                   |
+| Root `state.json`          | app        | Settings: last state of **Auto**, **Hide completed**  |
 | Project `state.json`       | app        | Source path, collapsed or not, project brief status   |
 | Task `state.json`          | app        | Description, auto, session, run status, replies       |
 | `sub-task-<slug>.json`     | agent      | State, priority, dependencies, branch, worktree, note |

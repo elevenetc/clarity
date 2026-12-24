@@ -53,13 +53,35 @@ select, textarea {
 textarea { resize: vertical; }
 
 aside {
-  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 12px 8px;
   border-right: 1px solid var(--border);
-  overflow-y: auto;
 }
 aside > .row > button { flex: 1; white-space: nowrap; }
 
-nav { display: grid; gap: 12px; margin-top: 16px; }
+#settings {
+  align-self: flex-start;
+  display: flex;
+  margin-top: 8px;
+  padding: 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+#settings svg { width: 20px; height: 20px; }
+
+nav {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  margin: 16px -12px 0;
+  padding: 0 12px 4px;
+  overflow-y: auto;
+}
 nav summary { padding: 4px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 nav summary small { margin-left: 8px; font-weight: 400; }
 nav button {
@@ -143,6 +165,10 @@ dialog::backdrop { background: rgb(0 0 0 / 40%); }
 dialog form, dialog label { display: grid; gap: 8px; }
 dialog form { gap: 14px; }
 dialog label.checkbox { display: flex; align-items: center; }
+[role="switch"] { appearance: none; width: 32px; height: 18px; margin: 0; padding: 2px; border-radius: 9px; background: var(--muted); }
+[role="switch"]::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); }
+[role="switch"]:checked { background: var(--accent); }
+[role="switch"]:checked::before { margin-left: 14px; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 10px; border-radius: 6px; background: var(--background); }
 #sub-task-meta { overflow-wrap: anywhere; }

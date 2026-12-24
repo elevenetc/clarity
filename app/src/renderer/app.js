@@ -11,9 +11,11 @@ const REFRESH_INTERVAL_MS = 1000
 const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
+const settingsDialog = byId('settings-dialog')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
+let hideCompleted = false
 let selectedTaskDir = null
 let selectedProjectDir = null
 let briefText = null
@@ -41,6 +43,8 @@ function statusText(task) {
   if (canStartAll(task)) return 'Ready to start'
   return 'Stopped'
 }
+
+const isListed = (task) => !hideCompleted || statusText(task) !== 'Done'
 
 function attentionBadge(count) {
   const label = `Needs you: ${count}`
@@ -93,7 +97,7 @@ function renderProject(project) {
   const summary = element('summary', { title: project.path }, title)
   if (attention) summary.append(attentionBadge(attention))
   else if (running) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
-  const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.map(renderTask))
+  const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.filter(isListed).map(renderTask))
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
     runAction(() => window.clarity.collapse(project.dir, !details.open))
@@ -184,7 +188,7 @@ function render() {
     ...project,
     tasks: project.tasks.map(({ activity, ...rest }) => rest),
   }))
-  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, sidebar], renderSidebar)
+  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, hideCompleted, sidebar], renderSidebar)
   const selectedProject = projects.find(({ dir }) => dir === selectedProjectDir)
   byId('board').hidden = Boolean(selectedProject)
   byId('brief').hidden = !selectedProject
@@ -213,8 +217,9 @@ function selectProject(projectDir) {
 
 async function refresh() {
   projects = await window.clarity.board()
+  hideCompleted = (await window.clarity.settings()).hideCompleted
   if (!selectedTaskDir && !selectedProjectDir) {
-    selectedTaskDir = projects[0]?.tasks[0]?.dir ?? null
+    selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
   briefText = selectedProjectDir ? await window.clarity.readBrief(selectedProjectDir) : null
@@ -301,6 +306,15 @@ byId('new-task').addEventListener('click', () => runAction(async () => {
 
 taskDialog.querySelector('[name=auto]').addEventListener('change', ({ target }) =>
   runAction(() => window.clarity.updateSettings({ auto: target.checked })),
+)
+
+byId('settings').addEventListener('click', () => {
+  settingsDialog.querySelector('[name=hideCompleted]').checked = hideCompleted
+  settingsDialog.showModal()
+})
+
+settingsDialog.querySelector('[name=hideCompleted]').addEventListener('change', ({ target }) =>
+  runAction(() => window.clarity.updateSettings({ hideCompleted: target.checked })),
 )
 
 byId('choose-directory').addEventListener('click', async () => {
