@@ -1,0 +1,52 @@
+# Clarity
+
+Two parts in one repository:
+
+- `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
+- `app/`: Electron app that runs the `claude` CLI headless and shows its progress as a board. Plain CommonJS JavaScript,
+  no bundler, no runtime dependencies.
+
+## Commands
+
+Run in `app/`:
+
+```sh
+npm install
+npm test
+npm start
+```
+
+Tests use `node:test`, temporary directories and a fake `claude` executable: they need no login and spend no tokens.
+`npm start` works with the real `~/.clarity` and the real CLI. Set `CLARITY_HOME` to a temporary directory when trying
+things out.
+
+## App layout
+
+| File                  | Responsibility                                                            |
+|-----------------------|---------------------------------------------------------------------------|
+| `src/main.js`         | Window, IPC handlers                                                      |
+| `src/preload.js`      | `window.clarity`, the only API the renderer has                           |
+| `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
+| `src/store.js`        | All reads and writes of state files, validation of user input             |
+| `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
+| `src/renderer/`       | UI without a framework, polls the board every second                      |
+
+## Contracts to keep in sync
+
+- Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` in `renderer/app.js`, the tables in
+  `orchestrator.md`, and `app/README.md`.
+- Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
+- IPC channels: `main.js` and `preload.js`.
+- `state.json` files are written only by the app, `sub-task-*.json` only by the agent.
+- `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
+  the skill.
+- Brief sections: `skill/SKILL.md` and `skill/template.md`.
+
+## Conventions
+
+- Prefer functions over classes. Keep state in files, not in memory, unless it belongs to a running process.
+- Do not comment self-explanatory code.
+- Do not add runtime dependencies without a strong reason.
+- Render user and agent text with `textContent`, never as HTML.
+- Cover changes in `store.js` and `agent.js` with tests.
+- Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

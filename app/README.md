@@ -1,11 +1,12 @@
 # Clarity
 
 Desktop board that turns a rough task into merged code with the local Claude Code CLI.
-Work in progress, see [init-description.md](init-description.md) for the idea.
+Part of the [Clarity repository](../README.md). Work in progress.
 
 ## Run
 
-Requires Node.js, git, a logged-in `claude` CLI and the `clarify` skill in `~/.claude/skills`.
+Requires Node.js 22.12 or newer, git, a logged-in `claude` CLI and the `clarify` skill, see
+[Install the skill](../README.md#install-the-skill).
 
 ```sh
 npm install
