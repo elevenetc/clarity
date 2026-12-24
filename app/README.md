@@ -44,10 +44,12 @@ Click the project name in the sidebar to open the project: the project board on 
 project board shows the sub-tasks of all tasks in the project, each with the name of its task, and leaves out empty
 columns. Cards work as on the board of a single task. The arrow next to the project name collapses the project.
 
-If the directory is in a git repository, the drop-down next to its path shows the current branch. Selecting another
-local branch switches the directory to it with `git switch`. Uncommitted changes are never discarded: if they conflict,
-the branch stays and git's message is shown. Branches checked out in other worktrees cannot be selected, and the
-drop-down is disabled while an agent of the project runs, because agents merge into the checked out branch.
+If the directory is in a git repository, the drop-down next to its path shows the current branch. The project view and
+the task view both have it. All tasks of a project share its directory, so they show the same branch.
+
+Select another local branch to switch the directory to it with `git switch`. Uncommitted changes are never discarded: if
+they conflict, the branch stays and git's message is shown. Branches checked out in other worktrees cannot be selected.
+The drop-down is disabled while an agent of the project runs, because agents merge into the checked out branch.
 
 The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are

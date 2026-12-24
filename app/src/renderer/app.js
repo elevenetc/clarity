@@ -100,6 +100,9 @@ function canResume(task) {
   return !task.subTasks.some(needsUser) && task.subTasks.some((subTask) => canContinue(task, subTask))
 }
 
+const projectInView = () =>
+  projects.find(({ dir, tasks }) => dir === selectedProjectDir || tasks.some((task) => task.dir === selectedTaskDir))
+
 const isProjectRunning = ({ briefStatus, tasks }) =>
   briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
@@ -146,7 +149,6 @@ function renderProjectHeader(project) {
   const running = project.briefStatus === 'running'
   byId('task-title').textContent = projectName(project)
   byId('task-path').textContent = project.path
-  branchSelect.hidden = !branches
   byId('task-activity').textContent = running ? `Describing project: ${project.activity ?? 'Starting'}` : ''
   byId('task-error').textContent = [project.briefError, switchError?.message].filter(Boolean).join('\n')
   byId('stop').hidden = !running
@@ -168,8 +170,7 @@ function branchOptions({ current, detachedAt, branches }) {
   return [element('option', { value: current, textContent: current }), ...options]
 }
 
-function renderBranches(project, running, pendingName) {
-  if (!branches) return
+function renderBranchOptions(project, running, pendingName) {
   branchSelect.replaceChildren(...branchOptions(branches))
   branchSelect.value = pendingName ?? branches.current ?? ''
   branchSelect.disabled = running || Boolean(pendingName)
@@ -177,6 +178,14 @@ function renderBranches(project, running, pendingName) {
     ? 'Cannot switch branch while an agent of this project is running'
     : branchSelect.selectedOptions[0]?.textContent ?? ''
   branchSelect.onchange = () => switchBranch(project.dir, branchSelect.value)
+}
+
+function renderBranches(project) {
+  branchSelect.hidden = !branches
+  if (!branches || branchSelect.matches(':open')) return
+  const running = isProjectRunning(project)
+  const pendingName = pendingSwitch?.projectDir === project.dir ? pendingSwitch.name : null
+  renderIfChanged('branches', [branches, running, pendingName], () => renderBranchOptions(project, running, pendingName))
 }
 
 function renderBrief(project) {
@@ -187,12 +196,11 @@ function renderBrief(project) {
 
 function renderHeader(project, task) {
   renderTaskState(task ? taskState(task) : null)
-  branchSelect.hidden = true
   byId('clarify-project').hidden = true
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
   byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task, statusLabel)] : []))
-  byId('task-error').textContent = task ? [task.error, ...task.problems].filter(Boolean).join('\n') : ''
+  byId('task-error').textContent = task ? [task.error, ...task.problems, switchError?.message].filter(Boolean).join('\n') : ''
   byId('stop').hidden = task?.status !== 'running'
   byId('resume').hidden = !task || !canResume(task)
 }
@@ -260,13 +268,16 @@ function renderIfChanged(part, data, renderPart) {
 }
 
 function render() {
-  if (switchError?.projectDir !== selectedProjectDir) switchError = null
+  const project = projectInView()
+  if (switchError?.projectDir !== project?.dir) switchError = null
+  if (branches?.projectDir !== project?.dir) branches = null
   const sidebar = projects.map(({ activity, ...project }) => ({
     ...project,
     tasks: project.tasks.map(({ activity, ...rest }) => rest),
   }))
   renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, hideCompleted, sidebar], renderSidebar)
-  const selectedProject = projects.find(({ dir }) => dir === selectedProjectDir)
+  renderBranches(project)
+  const selectedProject = selectedProjectDir ? project : null
   const projectTasks = selectedProject?.tasks.filter((task) => isListed(task) && task.subTasks.length) ?? []
   byId('board').hidden = Boolean(selectedProject) && !projectTasks.length
   byId('brief').hidden = !selectedProject
@@ -275,16 +286,8 @@ function render() {
     renderIfChanged('board', [selectedProjectDir, cards], () => renderProjectBoard(projectTasks))
     renderIfChanged('brief', [selectedProjectDir, selectedProject.briefStatus, briefText], () => renderBrief(selectedProject))
     renderProjectHeader(selectedProject)
-    const running = isProjectRunning(selectedProject)
-    const pendingName = pendingSwitch?.projectDir === selectedProjectDir ? pendingSwitch.name : null
-    if (!branchSelect.matches(':open')) {
-      renderIfChanged('branches', [selectedProjectDir, branches, running, pendingName], () =>
-        renderBranches(selectedProject, running, pendingName),
-      )
-    }
     return
   }
-  const project = projects.find(({ tasks }) => tasks.some(({ dir }) => dir === selectedTaskDir))
   const task = project?.tasks.find(({ dir }) => dir === selectedTaskDir)
   renderIfChanged('board', [selectedTaskDir, task?.auto, task?.subTasks], () => renderTaskBoard(task))
   renderHeader(project, task)
@@ -294,12 +297,12 @@ function selectTask(taskDir) {
   selectedTaskDir = taskDir
   selectedProjectDir = null
   render()
+  runAction(() => {})
 }
 
 function selectProject(projectDir) {
   selectedProjectDir = projectDir
   selectedTaskDir = null
-  branches = null
   runAction(() => {})
 }
 
@@ -310,13 +313,14 @@ async function refresh() {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
-  const projectDir = selectedProjectDir
-  const [brief, projectBranches] = projectDir
-    ? await Promise.all([window.clarity.readBrief(projectDir), window.clarity.readBranches(projectDir)])
-    : [null, null]
-  if (projectDir !== selectedProjectDir) return
+  const [taskDir, briefDir, projectDir] = [selectedTaskDir, selectedProjectDir, projectInView()?.dir]
+  const [brief, projectBranches] = await Promise.all([
+    briefDir && window.clarity.readBrief(briefDir),
+    projectDir && window.clarity.readBranches(projectDir),
+  ])
+  if (taskDir !== selectedTaskDir || briefDir !== selectedProjectDir) return
   briefText = brief
-  branches = projectBranches
+  branches = projectBranches && { ...projectBranches, projectDir }
   render()
 }
 
