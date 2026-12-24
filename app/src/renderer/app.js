@@ -513,6 +513,21 @@ byId('new-task').addEventListener('click', () => runAction(async () => {
   taskDialog.showModal()
 }))
 
+const isCmdWith = (key, event) =>
+  event.key === key && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+
+document.addEventListener('keydown', (event) => {
+  if (!isCmdWith('n', event) || document.querySelector('dialog[open]')) return
+  event.preventDefault()
+  byId('new-task').click()
+})
+
+taskDialog.addEventListener('keydown', (event) => {
+  if (!isCmdWith('Enter', event)) return
+  event.preventDefault()
+  if (!event.repeat) taskDialog.querySelector('form').requestSubmit()
+})
+
 taskDialog.querySelector('[name=auto]').addEventListener('change', ({ target }) =>
   runAction(() => window.clarity.updateSettings({ auto: target.checked })),
 )

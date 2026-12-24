@@ -16,8 +16,8 @@ npm test
 
 ## How it works
 
-1. **New task** takes a description and an existing directory. A directory is a project, and
-   the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
+1. **New task** (`Cmd+N`) takes a description and an existing directory, `Cmd+Enter` creates the task.
+   A directory is a project, and the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
