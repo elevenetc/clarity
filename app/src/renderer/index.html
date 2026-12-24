@@ -24,7 +24,10 @@
   <main>
     <header>
       <div>
-        <h1 id="task-title">No tasks yet</h1>
+        <div class="title">
+          <span id="task-state"></span>
+          <h1 id="task-title">No tasks yet</h1>
+        </div>
         <p id="task-path"></p>
         <p id="task-activity"></p>
         <p id="task-error" class="error"></p>
@@ -61,6 +64,7 @@
   <dialog id="sub-task-dialog">
     <form>
       <h2></h2>
+      <p id="sub-task-state" class="muted"></p>
       <p id="sub-task-meta" class="muted"></p>
       <p id="sub-task-description" class="text"></p>
       <p id="sub-task-note" class="text note"></p>
@@ -106,10 +110,36 @@
     </svg>
   </template>
 
-  <template id="clarifying-icon">
+  <template id="todo-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+    </svg>
+  </template>
+
+  <template id="clarify-icon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10"/>
       <path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.1-1.5 2.1M12 17.5v.01"/>
+    </svg>
+  </template>
+
+  <template id="in_progress-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor"/>
+    </svg>
+  </template>
+
+  <template id="review-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="7.5"/>
+      <path d="m16 16 6 6"/>
+    </svg>
+  </template>
+
+  <template id="waiting-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 2h14M5 22h14M7 2v5l5 5 5-5V2M7 22v-5l5-5 5 5v5"/>
     </svg>
   </template>
 

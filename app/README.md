@@ -32,6 +32,11 @@ npm test
    later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
    delivered after its current run.
 
+Each column has an icon, and the same icon marks that state in the sidebar, in the header of the selected task and in the
+details of a sub-task. A task shows the first of `Clarify`, `Review`, `InProgress`, `Waiting`, `ToDo`, `Done` that any of
+its sub-tasks is in, and `Clarify` while it has none. The icon at the end of a sidebar row is different: it shows whether
+the agent runs, stopped or failed, whether the task is ready to start, or how many sub-tasks need you.
+
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
 

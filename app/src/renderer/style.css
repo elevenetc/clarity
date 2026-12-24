@@ -108,6 +108,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 header { display: flex; gap: 8px; align-items: flex-start; padding: 16px; }
 header > div { flex: 1; min-width: 0; }
+.title { display: flex; align-items: flex-start; gap: 8px; }
+#task-state { display: flex; align-items: center; height: 1.45em; font-size: 18px; }
+#task-state:empty { display: none; }
 #task-path, #task-activity { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #task-activity small { font-size: inherit; }
 
@@ -157,9 +160,9 @@ header > div { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
 .badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--muted); }
 .badge svg { width: 16px; height: 16px; }
-.badge.eye { color: var(--attention); }
+.badge:is(.eye, .clarify, .review) { color: var(--attention); }
 .badge.failed { color: var(--error); }
-.badge:is(.running, .clarifying, .play) { color: var(--accent); }
+.badge:is(.running, .in_progress, .play) { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .badge.running svg { animation: spin 2s linear infinite; }
 }
@@ -185,6 +188,7 @@ dialog label.checkbox { display: flex; align-items: center; }
 [role="switch"]:checked::before { margin-left: 14px; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 10px; border-radius: 6px; background: var(--background); }
+#sub-task-state { display: flex; align-items: center; gap: 6px; }
 #sub-task-meta { overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -6,6 +6,8 @@ const COLUMNS = [
   ['waiting', 'Waiting'],
   ['done', 'Done'],
 ]
+const COLUMN_NAMES = Object.fromEntries(COLUMNS)
+const TASK_STATE_PRIORITY = ['clarify', 'review', 'in_progress', 'waiting', 'todo', 'done']
 const STOP_REASONS = {
   user: 'Stopped by you',
   'app-quit': 'Stopped: app closed',
@@ -13,9 +15,8 @@ const STOP_REASONS = {
 }
 const STATUS_ICONS = {
   Running: 'running',
-  Clarifying: 'clarifying',
+  Clarifying: 'running',
   Failed: 'failed',
-  Done: 'done',
   'Ready to start': 'play',
 }
 const REFRESH_INTERVAL_MS = 1000
@@ -48,6 +49,8 @@ const projectName = (project) => project.path.split('/').at(-1)
 const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && !subTask.replyPending
 const isStartable = (subTask) => subTask.state === 'todo' && !subTask.started && !subTask.replyPending
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
+const taskState = ({ subTasks }) =>
+  TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 
 function statusText(task) {
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Clarifying'
@@ -59,14 +62,18 @@ function statusText(task) {
 
 const isListed = (task) => !hideCompleted || statusText(task) !== 'Done'
 
+const iconImage = (icon) => byId(`${icon}-icon`).content.cloneNode(true)
+
 function iconBadge(icon, label, ...children) {
-  const image = byId(`${icon}-icon`).content.cloneNode(true)
-  return element('small', { className: `badge ${icon}`, title: label, role: 'img', ariaLabel: label }, image, ...children)
+  return element('small', { className: `badge ${icon}`, title: label, role: 'img', ariaLabel: label }, iconImage(icon), ...children)
 }
+
+const stateBadge = (state) => iconBadge(state, COLUMN_NAMES[state])
+const decorativeStateIcon = (state) => element('small', { className: `badge ${state}` }, iconImage(state))
 
 const attentionBadge = (count) => iconBadge('eye', `Needs you: ${count}`, count)
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
-const statusIcon = (text) => iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+const statusIcon = (text) => (text === 'Done' ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text))
 
 function statusBadge(task, renderStatus) {
   const attention = task.subTasks.filter(needsUser).length
@@ -93,6 +100,7 @@ function renderTask(task) {
   const button = element(
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
+    stateBadge(taskState(task)),
     element('div', { textContent: task.title }),
     statusBadge(task, statusIcon),
   )
@@ -122,7 +130,12 @@ function renderProject(project) {
 
 const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(renderProject))
 
+function renderTaskState(state) {
+  renderIfChanged('task-state', state, () => byId('task-state').replaceChildren(...(state ? [stateBadge(state)] : [])))
+}
+
 function renderProjectHeader(project) {
+  renderTaskState(null)
   const running = project.briefStatus === 'running'
   byId('task-title').textContent = projectName(project)
   byId('task-path').textContent = project.path
@@ -141,6 +154,7 @@ function renderBrief(project) {
 }
 
 function renderHeader(project, task) {
+  renderTaskState(task ? taskState(task) : null)
   byId('clarify-project').hidden = true
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
@@ -176,12 +190,12 @@ function renderCard(task, subTask, showTask) {
 function startAllButton(task) {
   const label = 'Start all'
   const onclick = () => runAction(() => window.clarity.startAll(task.dir))
-  return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, byId('play-icon').content.cloneNode(true))
+  return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, iconImage('play'))
 }
 
-function renderColumn(title, cards, ...actions) {
+function renderColumn(state, cards, ...actions) {
   const count = element('span', { textContent: cards.length || '' })
-  return element('section', {}, element('h3', {}, title, ...actions, count), ...cards)
+  return element('section', {}, element('h3', {}, decorativeStateIcon(state), COLUMN_NAMES[state], ...actions, count), ...cards)
 }
 
 const cardsIn = (state, task, showTask) =>
@@ -189,18 +203,18 @@ const cardsIn = (state, task, showTask) =>
 
 function renderTaskBoard(task) {
   byId('board').replaceChildren(
-    ...COLUMNS.map(([state, title]) => {
+    ...COLUMNS.map(([state]) => {
       const actions = state === 'todo' && task && canStartAll(task) ? [startAllButton(task)] : []
-      return renderColumn(title, task ? cardsIn(state, task, false) : [], ...actions)
+      return renderColumn(state, task ? cardsIn(state, task, false) : [], ...actions)
     }),
   )
 }
 
 function renderProjectBoard(tasks) {
   byId('board').replaceChildren(
-    ...COLUMNS.map(([state, title]) => [title, tasks.flatMap((task) => cardsIn(state, task, true))])
+    ...COLUMNS.map(([state]) => [state, tasks.flatMap((task) => cardsIn(state, task, true))])
       .filter(([, cards]) => cards.length)
-      .map(([title, cards]) => renderColumn(title, cards)),
+      .map(([state, cards]) => renderColumn(state, cards)),
   )
 }
 
@@ -276,6 +290,7 @@ function openSubTask(task, subTask) {
   form.reset()
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
+  byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
   byId('sub-task-meta').textContent = [subTask.id, subTask.branch, subTask.worktree].filter(Boolean).join(' · ')
   byId('sub-task-description').textContent = subTask.description ?? ''
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''

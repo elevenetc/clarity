@@ -33,8 +33,9 @@ things out.
 
 ## Contracts to keep in sync
 
-- Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` in `renderer/app.js`, the tables in
-  `orchestrator.md`, and `app/README.md`.
+- Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` and `TASK_STATE_PRIORITY` in
+  `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
+  `app/README.md`.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
 - IPC channels: `main.js` and `preload.js`.
 - `state.json` files are written only by the app, `sub-task-*.json` and `title.txt` only by the agent.
