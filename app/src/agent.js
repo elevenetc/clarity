@@ -36,12 +36,19 @@ function describeMode({ auto, replies }) {
 function buildMessage(state) {
   const mode = describeMode(state)
   if (!state.sessionId) return `Work on this task from phase 1.\n\n${mode}\n\n<task>\n${state.description}\n</task>`
-  const replies = state.replies.filter(({ status }) => status === 'sent')
+  const sent = state.replies.filter(({ status }) => status === 'sent')
+  const replies = sent.filter(({ kind }) => kind !== 'clarify-again')
   const continuation =
     'Continue the task. The previous run may have been interrupted: compare the sub-task files with the actual git state first.'
-  if (!replies.length) return `${continuation}\n\n${mode}`
+  const clarifyAgain =
+    'The user asked to clarify the task again: follow "Clarify again" of your instructions before implementing anything.'
   const lines = replies.map(({ subTaskId, kind, text }) => `<reply sub-task="${subTaskId}" kind="${kind}">${text}</reply>`)
-  return `${continuation}\n\n${mode}\n\nUser replies:\n${lines.join('\n')}`
+  return [
+    continuation,
+    mode,
+    ...(replies.length < sent.length ? [clarifyAgain] : []),
+    ...(replies.length ? [`User replies:\n${lines.join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 const baseArguments = (dir) => [

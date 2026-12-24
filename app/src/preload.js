@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('clarity', {
   switchBranch: (projectDir, name) => call('switch-branch', projectDir, name),
   reply: (taskDir, reply) => call('reply', taskDir, reply),
   startAll: (taskDir) => call('start-all', taskDir),
+  clarifyTask: (taskDir) => call('clarify-task', taskDir),
   resume: (taskDir) => call('resume', taskDir),
   stop: (taskDir) => call('stop', taskDir),
   collapse: (projectDir, collapsed) => call('collapse', projectDir, collapsed),

@@ -104,6 +104,53 @@ test('failed run keeps the reason and returns replies to the queue', async () =>
   assert.equal(calls().length, 1)
 })
 
+test('clarify again is delivered to the resumed session, alone or with replies', async () => {
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  const run = async () => {
+    startAgent(taskDir)
+    await finished()
+    return calls().at(-1)
+  }
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'clarify' }))
+
+  store.requestClarification(taskDir)
+  const alone = await run()
+  assert.equal(alone.args[alone.args.indexOf('--resume') + 1], 'session-1')
+  assert.match(alone.input, /follow "Clarify again"/)
+  assert.doesNotMatch(alone.input, /undefined|<reply|User replies/)
+  assert.equal(state().replies[0].status, 'handled')
+
+  store.requestClarification(taskDir)
+  addAnswer('Use port 8080')
+  const { input } = await run()
+  assert.match(input, /follow "Clarify again"/)
+  assert.equal(input.match(/<reply /g).length, 1)
+  assert.match(input, /<reply sub-task="a" kind="answer">Use port 8080<\/reply>/)
+  assert.doesNotMatch(input, /undefined/)
+
+  assert.doesNotMatch((await run()).input, /Clarify again/)
+})
+
+test('clarify again stays queued after a failed run and is delivered by the next one', async () => {
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
+  store.requestClarification(taskDir)
+  fakeClaude(`console.error('boom'); process.exitCode = 3`)
+  startAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'failed')
+  assert.deepEqual(state().replies.map(({ kind, status }) => [kind, status]), [['clarify-again', 'queued']])
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  assert.match(calls().at(-1).input, /follow "Clarify again"/)
+  assert.equal(state().replies[0].status, 'handled')
+})
+
 test('error result is a failure even with a clean exit', async () => {
   fakeClaude(`emit({ type: 'result', subtype: 'success', is_error: true, result: 'Usage limit' })`)
   startAgent(taskDir)
