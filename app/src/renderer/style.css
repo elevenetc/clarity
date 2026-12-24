@@ -9,6 +9,7 @@
   --on-accent: light-dark(#ffffff, #10131a);
   --attention: light-dark(#a85a00, #f0ab4f);
   --error: light-dark(#b3261e, #f2867e);
+  --easy: light-dark(#1a7f37, #57c27a);
 }
 
 * { box-sizing: border-box; }
@@ -150,7 +151,12 @@ header > div { flex: 1; min-width: 0; }
   overflow-wrap: anywhere;
 }
 .card .task { font-size: 12px; }
-.card .start { margin: 0 4px 10px; }
+.card .footer { display: flex; align-items: center; padding: 0 10px 10px 4px; }
+.card .footer .complexity { margin-left: auto; }
+.complexity.easy { color: var(--easy); }
+.complexity.mid { color: var(--attention); }
+.complexity.hard { color: var(--error); }
+.complexity.easy rect:nth-child(n + 2), .complexity.mid rect:nth-child(3) { opacity: 0.25; }
 .card .note {
   display: -webkit-box;
   margin-top: 4px;

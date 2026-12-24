@@ -126,8 +126,9 @@ Rules:
     - Add failure/alternative branches only where the source mentions them or they are critical (mark inferred).
 - **Implementation steps** — include only when the input asks to build/change something and is vague about how. Draft a
   plan: ordered, concrete, each step small enough to verify. Reference real modules/files found during verification, and
-  account for discovered blocking limits. Skip when the input already has a plan or isn't an implementation task.
-  Never in `project` mode.
+  account for discovered blocking limits. End each step with its complexity: `easy` (local, obvious change), `mid`
+  (several files or a new piece of logic, known approach) or `hard` (cross-cutting, risky, or the approach is not yet
+  clear). Skip when the input already has a plan or isn't an implementation task. Never in `project` mode.
 - **Unclear** — open questions blocking or shaping the work. See below.
 
 ### Unclear questions

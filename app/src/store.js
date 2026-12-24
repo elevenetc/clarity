@@ -4,6 +4,7 @@ const path = require('node:path')
 
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
+const COMPLEXITIES = ['easy', 'mid', 'hard']
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], review: ['approve', 'changes'] }
 const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve']
@@ -101,6 +102,7 @@ function parseSubTask(directory, name) {
   if (!SUB_TASK_STATES.includes(content?.state)) throw new Error(`unknown state ${JSON.stringify(content?.state)}`)
   return {
     ...content,
+    complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
     id: name.match(SUB_TASK_FILE)[1],
     updatedAt: fs.statSync(file).mtimeMs,
   }

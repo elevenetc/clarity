@@ -17,6 +17,7 @@ const STATUS_ICONS = {
   Failed: 'failed',
   'Ready to start': 'play',
 }
+const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
 const LOG_TITLES = {
   'sub-task': 'Agent log',
@@ -76,6 +77,11 @@ function iconBadge(icon, label, ...children) {
 
 const stateBadge = (state) => iconBadge(state, COLUMN_NAMES[state])
 const decorativeStateIcon = (state) => element('small', { className: `badge ${state}` }, iconImage(state))
+
+function complexityBadge(complexity) {
+  const label = `Complexity: ${COMPLEXITY_NAMES[complexity]}`
+  return element('small', { className: `badge complexity ${complexity}`, title: label, role: 'img', ariaLabel: label }, iconImage('complexity'))
+}
 
 const attentionBadge = (count) => iconBadge('eye', `Needs you: ${count}`, count)
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
@@ -283,11 +289,14 @@ function renderCard(task, subTask, showTask) {
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, subTask.title ?? subTask.id)
   if (showTask) open.append(element('div', { className: 'task muted', textContent: task.title }))
   if (note) open.append(element('div', { className: 'note', textContent: note }))
-  const card = element('div', { className: 'card' }, open)
+  const footer = element('div', { className: 'footer' })
   if (startable) {
     const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
-    card.append(playButton('Start', onclick, blockers.length > 0))
+    footer.append(playButton('Start', onclick, blockers.length > 0))
   }
+  if (subTask.complexity) footer.append(complexityBadge(subTask.complexity))
+  const card = element('div', { className: 'card' }, open)
+  if (footer.childElementCount) card.append(footer)
   return card
 }
 

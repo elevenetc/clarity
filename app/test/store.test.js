@@ -114,6 +114,16 @@ test('sorts sub-tasks by priority and reports broken files', () => {
   assert.match(task.problems.join(), /sub-task-odd.json: unknown state "paused"/)
 })
 
+test('keeps only known complexity levels', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'todo', priority: 1, complexity: 'hard' })
+  writeSubTask(taskDir, 'b', { state: 'todo', priority: 2, complexity: 'extreme' })
+  writeSubTask(taskDir, 'c', { state: 'todo', priority: 3 })
+  const task = store.readTask(taskDir)
+  assert.deepEqual(task.subTasks.map(({ complexity }) => complexity), ['hard', null, null])
+  assert.deepEqual(task.problems, [])
+})
+
 test('accepts only the reply that the sub-task waits for', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'a', { state: 'clarify' })

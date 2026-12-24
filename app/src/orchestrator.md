@@ -26,6 +26,7 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
   "description": "What to build and how to verify it",
   "state": "todo",
   "priority": 1,
+  "complexity": "mid",
   "dependsOn": ["service-skeleton"],
   "branch": null,
   "worktree": null,
@@ -34,6 +35,8 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 ```
 
 - `priority`: 1 is the most important, unique within the task.
+- `complexity`: `easy`, `mid` or `hard`. Take it from the matching implementation step of the brief, re-estimate it if a
+  sub-task merges or splits steps.
 - `dependsOn`: slugs of sub-tasks that must be merged first.
 - `note`: what the user must know in the current state. Required for `clarify`, `review` and `waiting`.
 
@@ -112,7 +115,7 @@ against its current code:
 2. Call the `clarify` skill on the task description again, with the same brief path. It updates the brief in place.
 3. Go through every sub-task in `todo` and `clarify`. Leave the other states untouched.
    - Still valid: leave the file alone.
-   - Partly outdated: update `title`, `description`, `priority`, `dependsOn` and the questions in `note`.
+   - Partly outdated: update `title`, `description`, `priority`, `complexity`, `dependsOn` and the questions in `note`.
    - Question answered by the code: clear `note`, set `todo`.
    - Irrelevant: remove it.
    - Has a branch or worktree and is irrelevant or no longer fits the base branch: never remove it here. Set `clarify`

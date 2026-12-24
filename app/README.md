@@ -86,16 +86,16 @@ would need a prompt is denied. Use it on code you trust.
           ...
 ```
 
-| File                   | Written by | Content                                                      |
-|------------------------|------------|--------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: last state of **Auto**, **Hide completed**         |
-| Project `state.json`   | app        | Source path, collapsed or not, project brief status          |
-| Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies |
-| `title.txt`            | agent      | Short task name, replaces the first line of the description  |
-| `sub-task-<slug>.json` | agent      | State, priority, dependencies, branch, worktree, note        |
-| `brief.md`             | agent      | Output of `/clarify`, in a project or a task                 |
-| `worktrees/<slug>/`    | agent      | Removed after merge                                          |
-| `agent.log`            | app        | Raw output of `claude`                                       |
+| File                   | Written by | Content                                                            |
+|------------------------|------------|--------------------------------------------------------------------|
+| Root `state.json`      | app        | Settings: last state of **Auto**, **Hide completed**               |
+| Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
+| Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies       |
+| `title.txt`            | agent      | Short task name, replaces the first line of the description        |
+| `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
+| `brief.md`             | agent      | Output of `/clarify`, in a project or a task                       |
+| `worktrees/<slug>/`    | agent      | Removed after merge                                                |
+| `agent.log`            | app        | Raw output of `claude`                                             |
 
 Do not move a project directory while it has unfinished tasks: their sessions and worktrees contain absolute paths.
 

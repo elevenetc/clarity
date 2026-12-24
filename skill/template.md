@@ -42,8 +42,9 @@ sequenceDiagram
 
 ## Implementation steps
 
-1. <concrete step> — <done when ...>
-2. ...
+1. <concrete step> — <done when ...> · `easy`
+2. <concrete step> — <done when ...> · `mid`
+3. ...
 
 ## Unclear
 
