@@ -1,6 +1,6 @@
 ---
 name: clarify
-description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link) into a short standardized Markdown brief with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of this spec", hands over a long AI-written requirement and asks what to do, or follows up on an existing brief ("Q2: ...", "answer Q3", "add to the brief ...", "add question ...").
+description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown brief with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of this spec", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on an existing brief ("Q2: ...", "answer Q3", "add to the brief ...", "add question ...").
 ---
 
 # Clarify
@@ -18,9 +18,14 @@ Pick the mode from the request (first match wins):
 | `answer` | starts with or contains `Q<n>:` (one or several)                                 | `Q2: offset based pagination`                      |
 | `ask`    | `add question:`, `question:`, or a question to add to the brief                  | `add question: what happens when text is empty?`   |
 | `extend` | short imperative change to scope (`add`, `also`, `remove`, `change`, `drop`...)  | `add endpoint returning total amount of words`     |
+| `project` | the only input is a path to a project directory                                  | `~/dev/my-service`                                 |
 | `create` | a source (file, ticket, link, long pasted text), or no brief exists yet          | `doc.md`, `PROJ-123`                               |
 
-If the mode is ambiguous (e.g. pasted text could be a new source or a scope change), ask.
+If the mode is ambiguous (e.g. pasted text could be a new source or a scope change), ask. A directory path together
+with a task or another source is `create` (the directory is verification context, not the source).
+
+`project` describes an existing system instead of a task: it follows steps 1–5 with the overrides in **Project mode**
+below, and the brief never gets **Implementation steps**.
 
 For non-`create` modes, resolve the **target brief** (first match wins):
 
@@ -32,7 +37,29 @@ For non-`create` modes, resolve the **target brief** (first match wins):
 
 Never create a new file in a non-`create` mode. Read the target brief fully before changing it.
 
-`create` follows steps 1–5. Other modes follow step 6.
+`create` and `project` follow steps 1–5. Other modes follow step 6.
+
+### Project mode
+
+Overrides for steps 1–5 when the source is a project directory:
+
+- **Collect / verify (steps 1–2)**: the code is both source and reality. Read targeted: README and docs, build files
+  (modules, dependencies), entry points, API definitions (routes, controllers, proto/OpenAPI), DB schema / migrations,
+  configs and deployment manifests. Map the top level; don't read every file. Also check the issue tracker or docs only
+  if the project links to them.
+- **Goal**: what the project is for and what it provides (APIs, jobs, UI), 1–3 sentences.
+- **Actors**: callers, the service itself and its modules, dependencies (DBs, queues, external APIs), schedulers.
+- **Entities**: core domain objects with constraints taken from code (`(code: path:line)`).
+- **Flows**: main use cases the project serves, same format rules as step 3.
+- **Implementation steps**: never include, not even when the project looks unfinished.
+- **Unclear**: what the code doesn't answer: docs vs code mismatches, dead or half-done features, TODO/FIXME that
+  affect behavior, unclear ownership or config, undocumented limits. Blocking = can't understand or safely change the
+  main flows without an answer.
+- **Location (step 4)**: user-given path, else `./clarified/<project-dir-name>.md` in cwd. `Sources:` line is
+  `project <absolute path>` (plus commit hash if it is a git repo).
+
+Follow-ups on a project brief (recognized by `Sources: project ...`) don't add Implementation steps either, unless the
+user explicitly asks for them.
 
 ## 1. Collect sources
 
@@ -100,6 +127,7 @@ Rules:
 - **Implementation steps** — include only when the input asks to build/change something and is vague about how. Draft a
   plan: ordered, concrete, each step small enough to verify. Reference real modules/files found during verification, and
   account for discovered blocking limits. Skip when the input already has a plan or isn't an implementation task.
+  Never in `project` mode.
 - **Unclear** — open questions blocking or shaping the work. See below.
 
 ### Unclear questions
