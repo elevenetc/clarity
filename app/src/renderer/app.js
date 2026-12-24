@@ -11,6 +11,13 @@ const STOP_REASONS = {
   'app-quit': 'Stopped: app closed',
   crash: 'Stopped: app crashed',
 }
+const STATUS_ICONS = {
+  Running: 'running',
+  Clarifying: 'clarifying',
+  Failed: 'failed',
+  Done: 'done',
+  'Ready to start': 'play',
+}
 const REFRESH_INTERVAL_MS = 1000
 
 const byId = (id) => document.getElementById(id)
@@ -52,16 +59,18 @@ function statusText(task) {
 
 const isListed = (task) => !hideCompleted || statusText(task) !== 'Done'
 
-function attentionBadge(count) {
-  const label = `Needs you: ${count}`
-  const badge = element('small', { className: 'attention', title: label, role: 'img', ariaLabel: label })
-  badge.append(byId('eye-icon').content.cloneNode(true), count)
-  return badge
+function iconBadge(icon, label, ...children) {
+  const image = byId(`${icon}-icon`).content.cloneNode(true)
+  return element('small', { className: `badge ${icon}`, title: label, role: 'img', ariaLabel: label }, image, ...children)
 }
 
-function statusBadge(task) {
+const attentionBadge = (count) => iconBadge('eye', `Needs you: ${count}`, count)
+const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
+const statusIcon = (text) => iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+
+function statusBadge(task, renderStatus) {
   const attention = task.subTasks.filter(needsUser).length
-  return attention ? attentionBadge(attention) : element('small', { className: 'muted', textContent: statusText(task) })
+  return attention ? attentionBadge(attention) : renderStatus(statusText(task))
 }
 
 const canStartAll = (task) => task.subTasks.some(isStartable)
@@ -83,9 +92,9 @@ function canResume(task) {
 function renderTask(task) {
   const button = element(
     'button',
-    { onclick: () => selectTask(task.dir) },
+    { className: 'task', onclick: () => selectTask(task.dir) },
     element('div', { textContent: task.title }),
-    statusBadge(task),
+    statusBadge(task, statusIcon),
   )
   button.setAttribute('aria-current', task.dir === selectedTaskDir)
   return button
@@ -135,7 +144,7 @@ function renderHeader(project, task) {
   byId('clarify-project').hidden = true
   byId('task-title').textContent = task?.title ?? 'No tasks yet'
   byId('task-path').textContent = project?.path ?? ''
-  byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task)] : []))
+  byId('task-activity').replaceChildren(...(task ? [task.activity ?? statusBadge(task, statusLabel)] : []))
   byId('task-error').textContent = task ? [task.error, ...task.problems].filter(Boolean).join('\n') : ''
   byId('stop').hidden = task?.status !== 'running'
   byId('resume').hidden = !task || !canResume(task)

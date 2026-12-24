@@ -99,6 +99,9 @@ nav summary button.project {
   padding: 2px 6px;
   font-weight: 600;
 }
+nav button.task { display: flex; align-items: flex-start; gap: 8px; }
+.task > div { flex: 1; min-width: 0; }
+.task .badge { flex: none; margin-top: 2px; }
 nav button[aria-current="true"] { background: var(--surface); border-color: var(--border); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -152,8 +155,15 @@ header > div { flex: 1; min-width: 0; }
 }
 
 .muted { color: var(--muted); }
-.attention { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--attention); }
-.attention svg { width: 16px; height: 16px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--muted); }
+.badge svg { width: 16px; height: 16px; }
+.badge.eye { color: var(--attention); }
+.badge.failed { color: var(--error); }
+.badge:is(.running, .clarifying, .play) { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .badge.running svg { animation: spin 2s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(1turn); } }
 .error { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
 .error:empty, .text:empty { display: none; }
 
