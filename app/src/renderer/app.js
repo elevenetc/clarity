@@ -217,6 +217,10 @@ function cardNote(subTask, blockers) {
   return subTask.note
 }
 
+function playButton(label, onclick, disabled = false) {
+  return element('button', { className: 'start', title: label, ariaLabel: label, disabled, onclick }, iconImage('play'))
+}
+
 function renderCard(task, subTask, showTask) {
   const startable = isStartable(subTask)
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
@@ -227,16 +231,12 @@ function renderCard(task, subTask, showTask) {
   const card = element('div', { className: 'card' }, open)
   if (startable) {
     const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
-    card.append(element('button', { className: 'start', textContent: 'Start', disabled: blockers.length > 0, onclick }))
+    card.append(playButton('Start', onclick, blockers.length > 0))
   }
   return card
 }
 
-function startAllButton(task) {
-  const label = 'Start all'
-  const onclick = () => runAction(() => window.clarity.startAll(task.dir))
-  return element('button', { className: 'start-all', title: label, ariaLabel: label, onclick }, iconImage('play'))
-}
+const startAllButton = (task) => playButton('Start all', () => runAction(() => window.clarity.startAll(task.dir)))
 
 function renderColumn(state, cards, ...actions) {
   const count = element('span', { textContent: cards.length || '' })

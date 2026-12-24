@@ -132,8 +132,8 @@ header > div { flex: 1; min-width: 0; }
 
 #board h3 { display: flex; align-items: center; gap: 4px; padding: 4px 2px 8px; color: var(--muted); }
 #board h3 span { margin-left: auto; }
-.start-all { display: flex; padding: 1px; border: none; background: none; color: var(--accent); }
-.start-all svg { width: 16px; height: 16px; }
+.start { display: flex; padding: 1px; border: none; background: none; color: var(--accent); }
+.start svg { width: 16px; height: 16px; }
 
 .card {
   margin-bottom: 8px;
@@ -150,7 +150,7 @@ header > div { flex: 1; min-width: 0; }
   overflow-wrap: anywhere;
 }
 .card .task { font-size: 12px; }
-.card .start { margin: 0 10px 10px; }
+.card .start { margin: 0 4px 10px; }
 .card .note {
   display: -webkit-box;
   margin-top: 4px;
