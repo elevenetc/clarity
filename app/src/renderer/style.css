@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f4f5f7, #17181b);
+  --surface: light-dark(#ffffff, #232529);
+  --border: light-dark(#d9dce1, #373a40);
+  --text: light-dark(#1c1e21, #e6e7e9);
+  --muted: light-dark(#646a73, #9a9fa8);
+  --accent: light-dark(#2459c4, #7ea6f7);
+  --on-accent: light-dark(#ffffff, #10131a);
+  --attention: light-dark(#a85a00, #f0ab4f);
+  --error: light-dark(#b3261e, #f2867e);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  background: var(--background);
+  color: var(--text);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 18px; }
+h2 { font-size: 16px; }
+h3 { font-size: 13px; }
+
+button, select, textarea { font: inherit; color: inherit; }
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+select, textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
+textarea { resize: vertical; }
+
+aside {
+  padding: 16px 12px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+aside > button { width: 100%; }
+
+nav { display: grid; gap: 12px; margin-top: 16px; }
+nav summary { padding: 4px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+nav summary small { margin-left: 8px; font-weight: 400; }
+nav button {
+  width: 100%;
+  margin-top: 4px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+nav button[aria-current="true"] { background: var(--surface); border-color: var(--border); }
+
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+header { display: flex; gap: 8px; align-items: flex-start; padding: 16px; }
+header > div { flex: 1; min-width: 0; }
+#task-path, #task-activity { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#task-activity small { font-size: inherit; }
+
+#board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(170px, 1fr));
+  gap: 12px;
+  padding: 0 16px 16px;
+  overflow: auto;
+}
+
+#board h3 { display: flex; justify-content: space-between; padding: 4px 2px 8px; color: var(--muted); }
+
+.card {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.card .open {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.card .start { margin: 0 10px 10px; }
+.card .note {
+  display: -webkit-box;
+  margin-top: 4px;
+  color: var(--muted);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.muted { color: var(--muted); }
+.attention { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--attention); }
+.attention svg { width: 16px; height: 16px; }
+.error { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
+.error:empty, .text:empty { display: none; }
+
+dialog {
+  width: min(640px, 90vw);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+dialog::backdrop { background: rgb(0 0 0 / 40%); }
+dialog form, dialog label { display: grid; gap: 8px; }
+dialog form { gap: 14px; }
+dialog label.checkbox { display: flex; align-items: center; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.text.note { padding: 10px; border-radius: 6px; background: var(--background); }
+#sub-task-meta { overflow-wrap: anywhere; }
+.row { display: flex; gap: 8px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }

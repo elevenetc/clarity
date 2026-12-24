@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Clarity</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <button id="new-task" class="primary">New task</button>
+    <nav id="tasks" aria-label="Tasks"></nav>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1 id="task-title">No tasks yet</h1>
+        <p id="task-path"></p>
+        <p id="task-activity"></p>
+        <p id="task-error" class="error"></p>
+      </div>
+      <button id="stop" hidden>Stop</button>
+      <button id="start-all" class="primary" hidden>Start</button>
+      <button id="resume" class="primary" hidden>Resume</button>
+    </header>
+    <div id="board"></div>
+  </main>
+
+  <dialog id="task-dialog">
+    <form>
+      <h2>New task</h2>
+      <label>Description <textarea name="description" rows="8" required></textarea></label>
+      <label>Path to source code or an empty directory
+        <span class="row">
+          <select name="sourceDir" required></select>
+          <button type="button" id="choose-directory">Choose</button>
+        </span>
+      </label>
+      <label class="checkbox"><input type="checkbox" name="auto"> Auto: implement right after clarifying</label>
+      <p class="error"></p>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="sub-task-dialog">
+    <form>
+      <h2></h2>
+      <p id="sub-task-meta" class="muted"></p>
+      <p id="sub-task-description" class="text"></p>
+      <p id="sub-task-note" class="text note"></p>
+      <textarea name="text" rows="5"></textarea>
+      <p class="error"></p>
+      <div class="actions">
+        <button type="button" data-close>Close</button>
+        <button value="start" class="primary">Do</button>
+        <button value="changes">Request changes</button>
+        <button value="answer" data-start="false">Reply and do later</button>
+        <button value="answer" data-start="true" class="primary">Reply and do</button>
+        <button value="approve" class="primary">Approve and merge</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="eye-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

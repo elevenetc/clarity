@@ -1,0 +1,158 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { beforeEach, test } = require('node:test')
+const { isRunning, startAgent, stopAgent } = require('../src/agent')
+const store = require('../src/store')
+
+const originalPath = process.env.PATH
+let root
+let taskDir
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'clarity-agent-'))
+  taskDir = store.createTask(path.join(root, 'projects'), { description: 'Echo service', sourceDir: root })
+})
+
+function fakeClaude(body) {
+  const bin = path.join(root, 'bin')
+  fs.mkdirSync(bin, { recursive: true })
+  const script = `#!${process.execPath}
+const fs = require('node:fs')
+const emit = (event) => console.log(JSON.stringify(event))
+const input = fs.readFileSync(0, 'utf8')
+const calls = ${JSON.stringify(path.join(root, 'calls.jsonl'))}
+fs.appendFileSync(calls, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input }) + '\\n')
+emit({ type: 'system', subtype: 'init', session_id: 'session-1' })
+${body}`
+  fs.writeFileSync(path.join(bin, 'claude'), script, { mode: 0o755 })
+  process.env.PATH = [bin, originalPath].join(path.delimiter)
+}
+
+const calls = () =>
+  fs.readFileSync(path.join(root, 'calls.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+
+async function until(condition) {
+  const deadline = Date.now() + 10000
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('Timed out')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+const finished = () => until(() => !isRunning(taskDir))
+const state = () => store.readState(taskDir)
+const success = `emit({ type: 'result', subtype: 'success', is_error: false, result: 'ok' })`
+
+function addAnswer(text) {
+  const file = path.join(taskDir, 'sub-task-a.json')
+  if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify({ state: 'clarify' }))
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text })
+}
+
+test('first run starts a session, the next one resumes it with replies', async () => {
+  fakeClaude(success)
+  startAgent(taskDir)
+  assert.equal(state().status, 'running')
+  await finished()
+  assert.equal(state().status, 'idle')
+  assert.equal(state().sessionId, 'session-1')
+
+  addAnswer('Use port 8080')
+  startAgent(taskDir)
+  await finished()
+
+  const [first, second] = calls()
+  assert.match(first.input, /Echo service/)
+  assert.equal(first.cwd, fs.realpathSync(root))
+  assert.ok(!first.args.includes('--resume'))
+  const prompt = first.args[first.args.indexOf('--append-system-prompt') + 1]
+  assert.ok(prompt.includes(taskDir))
+  assert.doesNotMatch(prompt, /{{|undefined/)
+  assert.equal(second.args[second.args.indexOf('--resume') + 1], 'session-1')
+  assert.match(second.input, /<reply sub-task="a" kind="answer">Use port 8080<\/reply>/)
+  assert.equal(state().replies[0].status, 'handled')
+})
+
+test('reply queued during a run is delivered right after it', async () => {
+  fakeClaude(`setTimeout(() => { ${success} }, 300)`)
+  startAgent(taskDir)
+  addAnswer('Yes')
+  await until(() => state().replies[0].status === 'handled')
+  await finished()
+  assert.equal(calls().length, 2)
+  assert.match(calls()[1].input, />Yes</)
+})
+
+test('failed run keeps the reason and returns replies to the queue', async () => {
+  fakeClaude(`console.error('boom'); process.exitCode = 3`)
+  addAnswer('Yes')
+  startAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'failed')
+  assert.equal(state().error, 'boom')
+  assert.equal(state().replies[0].status, 'queued')
+  assert.equal(calls().length, 1)
+})
+
+test('error result is a failure even with a clean exit', async () => {
+  fakeClaude(`emit({ type: 'result', subtype: 'success', is_error: true, result: 'Usage limit' })`)
+  startAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'failed')
+  assert.equal(state().error, 'Usage limit')
+})
+
+test('missing source directory is a failure', async () => {
+  fakeClaude(success)
+  store.updateState(path.resolve(taskDir, '../..'), { path: path.join(root, 'gone') })
+  startAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'failed')
+  assert.match(state().error, /Cannot start claude/)
+})
+
+test('stopped run is interrupted, not failed', async () => {
+  fakeClaude('setInterval(() => {}, 1000)')
+  startAgent(taskDir)
+  await until(() => state().sessionId)
+  stopAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'interrupted')
+  assert.equal(state().error, null)
+})
+
+test('every message states what may be implemented', async () => {
+  fakeClaude(success)
+  const run = async () => {
+    startAgent(taskDir)
+    await finished()
+    return calls().at(-1).input
+  }
+  assert.match(await run(), /Mode: auto/)
+  store.updateState(taskDir, { auto: undefined })
+  assert.match(await run(), /Mode: auto/)
+  store.updateState(taskDir, { auto: false })
+  assert.match(await run(), /Mode: manual. No sub-task is started/)
+
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'start' })
+  assert.match(await run(), /only the started sub-tasks: a\./)
+  assert.match(await run(), /only the started sub-tasks: a\./)
+})
+
+test('answer tells whether to implement the sub-task now or later', async () => {
+  fakeClaude(success)
+  const reply = async (subTaskId, start) => {
+    fs.writeFileSync(path.join(taskDir, `sub-task-${subTaskId}.json`), JSON.stringify({ state: 'clarify' }))
+    store.addReply(taskDir, { subTaskId, kind: 'answer', text: 'x', start })
+    startAgent(taskDir)
+    await finished()
+    return calls().at(-1).input
+  }
+  assert.match(await reply('a', false), /Implement all sub-tasks except: a\. Leave these in todo/)
+  assert.match(await reply('b', true), /except: a\./)
+  store.updateState(taskDir, { auto: false })
+  assert.match(await reply('c', false), /only the started sub-tasks: b\./)
+})

@@ -1,0 +1,69 @@
+# Clarity
+
+Desktop board that turns a rough task into merged code with the local Claude Code CLI.
+Work in progress, see [init-description.md](init-description.md) for the idea.
+
+## Run
+
+Requires Node.js, git, a logged-in `claude` CLI and the `clarify` skill in `~/.claude/skills`.
+
+```sh
+npm install
+npm start
+npm test
+```
+
+## How it works
+
+1. **New task** takes a description and an existing directory. A directory is a project, and
+   the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
+   instructions.
+2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
+   branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
+   directory. Nothing is pushed.
+   With **Auto** unchecked it stops after the split and leaves the sub-tasks in `ToDo`. **Start** on a card, or **Do** in its
+   details, implements that sub-task once its dependencies are done. **Start** in the top right corner implements all of them and switches the
+   task to auto.
+3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
+4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
+   session with your answer, approval or change request. **Reply and do** implements the sub-task, **Reply and do
+   later** puts it in `ToDo` until you start it, also in an auto task. Replies and starts sent while the agent works are
+   delivered after its current run.
+
+**Stop** or closing the app interrupts the agents. **Resume** continues from the saved state.
+
+## Permissions
+
+Agents run with `--permission-mode auto`: Claude Code's classifier decides which actions are allowed, and anything that
+would need a prompt is denied. Use it on code you trust.
+
+## Files
+
+```
+~/.clarity/
+  state.json
+  projects/
+    <directory-name>-<path-hash>/
+      state.json
+      tasks/
+        <task-id>/
+          state.json
+          sub-task-<slug>.json
+          ...
+```
+
+| File                       | Written by | Content                                               |
+|----------------------------|------------|-------------------------------------------------------|
+| Root `state.json`          | app        | Last state of the **Auto** checkbox                   |
+| Project `state.json`       | app        | Source path, collapsed in the sidebar or not          |
+| Task `state.json`          | app        | Description, auto, session, run status, replies       |
+| `sub-task-<slug>.json`     | agent      | State, priority, dependencies, branch, worktree, note |
+| `brief.md`                 | agent      | Output of `/clarify`                                  |
+| `worktrees/<slug>/`        | agent      | Removed after merge                                   |
+| `agent.log`                | app        | Raw output of `claude`                                |
+
+Do not move a project directory while it has unfinished tasks: their sessions and worktrees contain absolute paths.
+
+Sub-task states: `todo`, `clarify`, `in_progress`, `review`, `waiting`, `done`.
+
+`CLARITY_HOME` replaces `~/.clarity`, which is useful for trying things out.
