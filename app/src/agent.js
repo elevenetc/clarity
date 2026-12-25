@@ -4,7 +4,6 @@ const path = require('node:path')
 const readline = require('node:readline')
 const { childEnvironment } = require('./environment')
 const { recordChanges, recordEvent } = require('./events')
-const { switchBranch } = require('./git')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
@@ -29,8 +28,6 @@ const ORCHESTRATOR_PROMPT = fs.readFileSync(path.join(__dirname, 'orchestrator.m
 const runs = new Map()
 
 const isRunning = (taskDir) => runs.has(taskDir)
-const isProjectRunning = (projectDir) =>
-  [...runs.keys()].some((dir) => dir === projectDir || dir.startsWith(projectDir + path.sep))
 
 function systemPrompt(taskDir, state) {
   const values = { SOURCE_DIR: sourceDirOf(taskDir), TASK_DIR: taskDir, TASK_ID: state.id }
@@ -218,11 +215,6 @@ function clarifyProject(projectDir) {
   })
 }
 
-async function switchProjectBranch(projectDir, name) {
-  if (isProjectRunning(projectDir)) throw new Error('Cannot switch branch while an agent of this project is running')
-  await switchBranch(readState(projectDir).path, name)
-}
-
 function stopAgent(taskDir, reason = 'user') {
   const run = runs.get(taskDir)
   if (!run) return
@@ -264,5 +256,4 @@ module.exports = {
   stopAllAgents,
   stopSubTask,
   stopTask,
-  switchProjectBranch,
 }

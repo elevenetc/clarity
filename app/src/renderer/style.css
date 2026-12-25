@@ -95,7 +95,7 @@ textarea:focus { border-color: var(--accent); outline: none; }
   height: 40px;
   -webkit-app-region: drag;
 }
-.titlebar :is(button, select, label) { -webkit-app-region: no-drag; }
+.titlebar button { -webkit-app-region: no-drag; }
 
 aside {
   display: flex;
@@ -175,10 +175,6 @@ main > .titlebar { padding: 0 16px; border-bottom: 1px solid var(--border); colo
 #breadcrumb button { margin-left: -6px; padding: 4px 6px; border: none; background: none; color: var(--text); font-weight: 600; }
 #breadcrumb button:hover { background: var(--hover); }
 #breadcrumb .icon { color: var(--muted); }
-#branch-picker { display: flex; align-items: center; gap: 6px; margin-right: -6px; }
-#branch { width: auto; max-width: 240px; padding: 4px 6px; border-color: transparent; background: none; font-family: var(--mono); font-size: 12px; field-sizing: content; text-overflow: ellipsis; }
-#branch:hover { background: var(--hover); }
-#branch:disabled { opacity: 0.6; }
 
 main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 16px 16px 8px; }
 #task-title { flex: 1 1 200px; margin-top: -3px; overflow-wrap: anywhere; }

@@ -27,7 +27,6 @@ things out.
 | `src/main.js`         | Window, IPC handlers                                                      |
 | `src/preload.js`      | `window.clarity`, the only API the renderer has                           |
 | `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
-| `src/git.js`          | Lists local branches of a project directory, switches between them        |
 | `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
@@ -72,5 +71,5 @@ things out.
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exception is `spec.md`, rendered with `marked`
   with raw HTML escaped.
-- Cover changes in `store.js`, `agent.js`, `events.js`, `git.js` and `log.js` with tests.
+- Cover changes in `store.js`, `agent.js`, `events.js` and `log.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.
