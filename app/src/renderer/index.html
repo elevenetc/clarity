@@ -81,8 +81,8 @@
           <span>Auto start</span>
         </label>
         <button type="button" data-close>Cancel</button>
-        <button value="draft" data-needs-text>Save as Draft</button>
-        <button class="primary" data-needs-text>Implement</button>
+        <button value="draft" data-needs-text="description">Save as Draft</button>
+        <button class="primary" data-needs-text="description">Implement</button>
       </div>
     </form>
     <div id="dialog-drop-overlay" class="drop-overlay" hidden>Drop here</div>
@@ -96,6 +96,7 @@
       </header>
       <dl id="sub-task-details"></dl>
       <p id="sub-task-description" class="text"></p>
+      <textarea id="sub-task-brief" name="description" aria-label="Brief"></textarea>
       <section id="sub-task-log" hidden>
         <h3 class="muted"></h3>
         <ol class="log"></ol>
@@ -105,9 +106,10 @@
       <p class="error"></p>
       <div class="actions">
         <button type="button" data-close>Close</button>
+        <button value="save">Save and close</button>
         <button value="start" class="primary">Implement</button>
-        <button value="changes" data-needs-text>Request changes</button>
-        <button value="answer" class="primary" data-needs-text>Clarify</button>
+        <button value="changes" data-needs-text="text">Request changes</button>
+        <button value="answer" class="primary" data-needs-text="text">Clarify</button>
         <button value="approve" class="primary">Approve and merge</button>
       </div>
     </form>

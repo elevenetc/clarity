@@ -58,6 +58,10 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 The board shows only these files, so write each state change at the moment it happens, before starting the next step.
 Only you write them, subagents do not. Always write the complete, valid JSON file.
 
+The one exception: the user may edit the `description` of a `todo` sub-task in the app at any time. Read the file again
+right before you start the sub-task and before every write to it. Base each change on the `description` you find there,
+never restore an older one. If it differs from the spec, the description wins.
+
 To remove a sub-task, delete its worktree and branch if it has them, then its file. Drop its slug from `dependsOn` of the
 others and add a line with the reason under `## Changes` in the spec. Never reuse a removed slug, and ignore it if the
 mode still names it. If no sub-task would be left, keep the file: set `done` with the reason in `note`.
@@ -96,10 +100,10 @@ Repeat until no sub-task can move:
    touch different parts of the code. Otherwise go one by one.
 2. Create a branch and a worktree from the current base branch, set `branch` and `worktree`, set `in_progress`.
 3. Start one subagent per sub-task. Tell it to work only in its worktree, to verify the result, and to commit it as one
-   commit with a subject of at most 50 characters where possible. Give it the spec path, the sub-task description and
-   the paths of the attachments it needs. Ask it to stop and return a question if something is unclear, instead of
-   guessing. Pass on the rules under "Subagent limits" below. If the sub-task was worked on before, tell it what is
-   already done and verified, so it does not start over.
+   commit with a subject of at most 50 characters where possible. Give it the spec path, the current sub-task
+   description from the file, which wins over the spec, and the paths of the attachments it needs. Ask it to stop and
+   return a question if something is unclear, instead of guessing. Pass on the rules under "Subagent limits" below. If
+   the sub-task was worked on before, tell it what is already done and verified, so it does not start over.
 4. Check the subagent's result yourself, then:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried, what was
      observed and what you need from the user. Leave its uncommitted changes in the worktree.

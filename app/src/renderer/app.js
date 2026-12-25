@@ -110,7 +110,8 @@ const escapeHtml = (text) =>
 const projectName = (project) => project.path.split('/').at(-1)
 
 const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && !subTask.replyPending
-const isStartable = (subTask) => subTask.state === 'todo' && !subTask.started && !subTask.replyPending
+const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyPending
+const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
 const taskState = ({ subTasks }) =>
   TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
@@ -818,20 +819,37 @@ const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
   element('dd', {}, element('span', { textContent: value, title: value }), ...buttons),
 ])
 
+const isBriefChanged = ({ value, defaultValue }) => value.trim() !== defaultValue.trim()
+
+function updateBriefButtons(form, isBlocked) {
+  const brief = form.elements.description
+  const isChanged = isBriefChanged(brief)
+  const isBlanked = isChanged && !brief.value.trim()
+  form.querySelector('[value=save]').disabled = !isChanged || isBlanked
+  form.querySelector('[value=start]').disabled = isBlocked || isBlanked
+}
+
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
   openSubTaskId = subTask.id
   const awaited = needsUser(subTask) ? subTask.state : null
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
+  const isEditable = isBriefEditable(subTask)
   const form = subTaskDialog.querySelector('form')
+  const brief = form.elements.description
+  brief.defaultValue = isEditable ? subTask.description ?? '' : ''
+  brief.hidden = !isEditable
+  brief.oninput = () => updateBriefButtons(form, blockers.length > 0)
   form.reset()
+  brief.setSelectionRange(0, 0)
   updateTextButtons(form)
+  brief.oninput()
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
   byId('sub-task-details').replaceChildren(...subTaskDetails(subTask, form.querySelector('.error')))
   const withLog = showsLog(subTask)
-  byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
+  byId('sub-task-description').textContent = withLog || isEditable ? '' : subTask.description ?? ''
   byId('sub-task-log').hidden = !withLog
   byId('sub-task-log').querySelector('ol').replaceChildren()
   delete rendered.log
@@ -839,8 +857,8 @@ function openSubTask(task, subTask) {
   form.elements.text.hidden = !awaited
   form.elements.text.placeholder = awaited === 'review' ? 'Describe what should change, required to request changes' : 'Your answer'
   form.querySelector('[value=answer]').hidden = awaited !== 'clarify'
+  form.querySelector('[value=save]').hidden = !isEditable
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
-  form.querySelector('[value=start]').disabled = blockers.length > 0
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
   subTaskDialog.showModal()
@@ -869,8 +887,9 @@ async function refreshLog() {
 }
 
 function updateTextButtons(form) {
-  const isBlank = !form.querySelector('textarea').value.trim()
-  form.querySelectorAll('[data-needs-text]').forEach((button) => { button.disabled = isBlank })
+  form.querySelectorAll('[data-needs-text]').forEach((button) => {
+    button.disabled = !form.elements[button.dataset.needsText].value.trim()
+  })
 }
 
 function submitWith(dialog, action) {
@@ -974,13 +993,17 @@ document.addEventListener('paste', (event) => {
   receive(pasted)
 })
 
-submitWith(subTaskDialog, (data, submitter) =>
-  window.clarity.reply(openTaskDir, {
-    subTaskId: openSubTaskId,
-    kind: submitter.value,
-    text: data.get('text'),
-  }),
-)
+submitWith(subTaskDialog, async (data, submitter) => {
+  const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]
+  const brief = byId('sub-task-brief')
+  if (isBriefChanged(brief)) {
+    const description = data.get('description')
+    await window.clarity.describeSubTask(taskDir, subTaskId, description)
+    brief.defaultValue = description
+  }
+  if (submitter.value === 'save') return
+  await window.clarity.reply(taskDir, { subTaskId, kind: submitter.value, text: data.get('text') })
+})
 
 function openDeleteDialog(project) {
   projectDirToDelete = project.dir
