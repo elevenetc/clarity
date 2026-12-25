@@ -32,5 +32,6 @@ contextBridge.exposeInMainWorld('clarity', {
   resume: (taskDir) => call('resume', taskDir),
   stop: (directory) => call('stop', directory),
   stopAll: (taskDirs) => call('stop-all', taskDirs),
+  stopSubTask: (taskDir, subTaskId) => call('stop-sub-task', taskDir, subTaskId),
   collapse: (projectDir, collapsed) => call('collapse', projectDir, collapsed),
 })

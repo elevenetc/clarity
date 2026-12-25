@@ -5,9 +5,9 @@ const path = require('node:path')
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
 const COMPLEXITIES = ['easy', 'mid', 'hard']
-const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], review: ['approve', 'changes'] }
+const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], in_progress: ['resume'], review: ['approve', 'changes'] }
 const RECHECKED_STATES = ['todo', 'clarify']
-const KINDS_WITHOUT_TEXT = ['start', 'approve']
+const KINDS_WITHOUT_TEXT = ['start', 'approve', 'resume']
 const DEFAULT_SETTINGS = {
   auto: true,
   hideCompleted: false,
@@ -258,12 +258,23 @@ function recordNewSubTasks(taskDir, knownIds) {
   if (added.length) updateState(taskDir, { subTaskCreatedAt: Object.fromEntries([...times, ...added]) })
 }
 
+// A reply of a kind that the current state does not accept is already processed, even if an interrupted run put it back
+// into the queue. The agent does not have to change the file of a resumed sub-task.
 function isReplyPending(state, subTask) {
-  return state.replies.some(
-    (reply) =>
-      reply.subTaskId === subTask.id &&
-      (reply.status === 'queued' || (reply.status === 'sent' && reply.at > subTask.updatedAt)),
-  )
+  return state.replies.some(({ subTaskId, kind, status, at }) => {
+    if (subTaskId !== subTask.id || !REPLY_KINDS[subTask.state]?.includes(kind)) return false
+    if (kind === 'resume') return status === 'queued' && state.status === 'running'
+    return status === 'queued' || (status === 'sent' && at > subTask.updatedAt)
+  })
+}
+
+const isStopped = ({ status, stoppedSubTasks = [] }, { id, state }) =>
+  state === 'in_progress' && (status !== 'running' || stoppedSubTasks.includes(id))
+
+// A recheck ends with the first change of a sub-task that it does not touch itself.
+function isRechecking({ replies }, subTasks) {
+  const recheck = replies.findLast(({ kind, status }) => kind === 'clarify-again' && status !== 'handled')
+  return Boolean(recheck) && !subTasks.some(({ state, updatedAt }) => !RECHECKED_STATES.includes(state) && updatedAt > recheck.at)
 }
 
 // The user's last word on each sub-task: implement it, or leave it in todo. An answer starts the sub-task once it is
@@ -292,12 +303,17 @@ function readTask(taskDir) {
     title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,
-    subTasks: subTasks.map((subTask) => ({
-      ...subTask,
-      createdAt: times.get(subTask.id) ?? null,
-      replyPending: isReplyPending(state, subTask),
-      started: isStarted(state, subTask.id),
-    })),
+    rechecking: isRechecking(state, subTasks),
+    subTasks: subTasks.map((subTask) => {
+      const replyPending = isReplyPending(state, subTask)
+      return {
+        ...subTask,
+        createdAt: times.get(subTask.id) ?? null,
+        replyPending,
+        started: isStarted(state, subTask.id),
+        stopped: !replyPending && isStopped(state, subTask),
+      }
+    }),
   }
 }
 
@@ -327,11 +343,48 @@ function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
   if (!subTask) throw new Error(`Unknown sub-task: ${subTaskId}`)
   if (!REPLY_KINDS[subTask.state]?.includes(kind)) throw new Error('Sub-task does not need this reply anymore')
   if (subTask.replyPending) throw new Error('Previous reply is not processed yet')
+  if (kind === 'resume' && !subTask.stopped) throw new Error('Sub-task is not stopped')
   const message = (text ?? '').trim()
   if (!KINDS_WITHOUT_TEXT.includes(kind) && !message) throw new Error('Reply is empty')
   const start = kind === 'answer' ? true : undefined
   const reply = { subTaskId, kind, text: message, start, at: now, status: 'queued' }
-  return updateState(taskDir, ({ replies }) => ({ replies: [...replies, reply] }))
+  return updateState(taskDir, ({ replies, stoppedSubTasks = [] }) => ({
+    replies: [...replies, reply],
+    stoppedSubTasks: kind === 'resume' ? stoppedSubTasks.filter((id) => id !== subTaskId) : stoppedSubTasks,
+  }))
+}
+
+// A sub-task in progress has its replies already processed. Delivering them again would contradict the stop.
+const markStopped = (taskDir, ids) =>
+  updateState(taskDir, ({ replies, stoppedSubTasks = [] }) => ({
+    stoppedSubTasks: [...new Set([...stoppedSubTasks, ...ids])],
+    replies: replies.map((reply) => (ids.includes(reply.subTaskId) ? { ...reply, status: 'handled' } : reply)),
+  }))
+
+const markAllStopped = (taskDir) =>
+  markStopped(taskDir, readTask(taskDir).subTasks.filter(({ state }) => state === 'in_progress').map(({ id }) => id))
+
+const resumeAllStopped = (taskDir) => updateState(taskDir, { stoppedSubTasks: [] })
+
+function stillStopped(taskDir) {
+  const { stoppedSubTasks = [], subTasks } = readTask(taskDir)
+  const moved = subTasks.filter(({ state }) => state !== 'in_progress').map(({ id }) => id)
+  return stoppedSubTasks.filter((id) => !moved.includes(id))
+}
+
+function withDependents(subTasks, ids) {
+  const dependents = subTasks.filter(({ id, dependsOn }) => !ids.includes(id) && ids.some((other) => dependsOn?.includes(other)))
+  return dependents.length ? withDependents(subTasks, [...ids, ...dependents.map(({ id }) => id)]) : ids
+}
+
+function hasWorkLeft(taskDir) {
+  const { subTasks, rechecking } = readTask(taskDir)
+  if (rechecking || subTasks.some(({ replyPending }) => replyPending)) return true
+  const held = subTasks.filter(({ state, stopped }) => stopped || ['clarify', 'review'].includes(state)).map(({ id }) => id)
+  const blocked = withDependents(subTasks, held)
+  return subTasks.some(
+    ({ id, state, started }) => !blocked.includes(id) && (['in_progress', 'waiting'].includes(state) || (state === 'todo' && started)),
+  )
 }
 
 function startAll(taskDir) {
@@ -350,7 +403,7 @@ function requestClarification(taskDir, now = Date.now()) {
   })
 }
 
-const RESUMABLE_STOP_REASONS = ['app-quit', 'crash']
+const RESUMABLE_STOP_REASONS = ['app-quit', 'crash', 'restart']
 
 const moveReplies = (replies, from, to) =>
   replies.map((reply) => (reply.status === from ? { ...reply, status: to } : reply))
@@ -383,9 +436,12 @@ module.exports = {
   createTask,
   describeDraft,
   detachFromDraft,
+  hasWorkLeft,
   implementDraft,
   listProjects,
   listSubTaskIds,
+  markAllStopped,
+  markStopped,
   moveReplies,
   readSettings,
   readSpec,
@@ -394,10 +450,12 @@ module.exports = {
   recordNewSubTasks,
   recoverInterrupted,
   requestClarification,
+  resumeAllStopped,
   sourceDirOf,
   specOf,
   startDecisions,
   startAll,
+  stillStopped,
   updateSettings,
   updateState,
 }

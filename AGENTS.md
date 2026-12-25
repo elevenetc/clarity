@@ -44,8 +44,13 @@ things out.
   text. Only `implementDraft` in `store.js` ends the status `draft`. The description and the attachments change only while
   a task is a draft.
 - Spec phase: `isSpecPhase` in `renderer/app.js` decides whether **Stop** and **Resume** belong to the **Spec** tab. It
-  relies on the `clarify-again` replies of `store.js` and on the states a recheck may change, see "Clarify again" in
-  `orchestrator.md`. A task with a `stopReason` that still has the status `running` is being stopped.
+  relies on `isRechecking` in `store.js`, which knows the states a recheck may change, see "Clarify again" in
+  `orchestrator.md`.
+- Stop reasons: `agent.js` writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
+  `RESUMABLE_STOP_REASONS` in `store.js` lists those that resume at the next start. A task with a `stopReason` that still
+  has the status `running` is being stopped. `restart` starts the agent again once the process has exited.
+- Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. `agent.js` names
+  them in each message, `orchestrator.md` says what that means. `readTask` in `store.js` turns them into `stopped`.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
