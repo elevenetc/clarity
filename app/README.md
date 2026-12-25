@@ -64,10 +64,12 @@ a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done
 a check icon, the step the agent works on a spinner, and other steps have no icon. While the agent is not working on an
 unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`. For a draft it is `Draft`.
 
-The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
-tab opens first, a tab you pick stays selected while the task updates. The **Spec** tab of a task starts with the brief:
-its description as you wrote it and the attached files, click a file to open it in its default app. The spec, or the
-progress of writing it, follows.
+The **Spec** and **Board** tabs switch between the spec and the cards. **Board** is shown only if the task or project has
+cards, including hidden ones. A draft or a task whose first spec is not finished has only **Spec**. With cards **Board**
+opens first, a tab you pick stays selected while the task updates.
+
+The **Spec** tab of a task starts with the brief: its description as you wrote it and the attached files, click a file to
+open it in its default app. The spec, or the progress of writing it, follows.
 
 The **Spec** tab of a draft shows only the brief, with the description in a text field. Changes are saved as you type, and
 the task is renamed after the new first line. A blank description is not saved: the last text is kept, and **Implement**
@@ -83,7 +85,7 @@ The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
-The task log is docked below both tabs. Click its title to fold it, drag its top edge to change its height. Both are
+The task log is docked below the tabs. Click its title to fold it, drag its top edge to change its height. Both are
 kept after a restart. It follows new entries while it is scrolled to the bottom.
 
 The log lists what happened to the task, oldest first: its creation, your replies, starts and requests to clarify again,

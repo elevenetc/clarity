@@ -363,7 +363,11 @@ function renderBranches(project) {
 }
 
 const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
-const currentTab = (view) => (manualTab?.dir === view.dir ? manualTab.tab : hasCards(view) ? 'board' : 'spec')
+
+function currentTab(view) {
+  if (!hasCards(view)) return 'spec'
+  return manualTab?.dir === view.dir ? manualTab.tab : 'board'
+}
 
 function renderTabs(view) {
   const tab = currentTab(view)
@@ -371,6 +375,7 @@ function renderTabs(view) {
   byId('tabs').querySelectorAll('[role=tab]').forEach((button) => {
     button.ariaSelected = String(button.dataset.tab === tab)
   })
+  byId('board-tab').hidden = !hasCards(view)
   byId('board').hidden = !view.dir || tab !== 'board'
   byId('spec').hidden = !view.dir || tab !== 'spec'
   byId('view-button').hidden = tab !== 'board'
@@ -626,20 +631,16 @@ const boardColumns = (view) =>
     .filter(([, cards]) => cards.length || !settings.hideEmptyColumns)
     .map(([state, cards]) => renderColumn(state, cards))
 
-function emptyBoard(view) {
-  if (view.hiddenTasks) {
-    const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
-    return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
-  }
-  const text = view.isWritingSpec ? 'Sub-tasks appear once the spec is written.' : 'No sub-tasks yet.'
-  return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: text }))
+function emptyBoard() {
+  const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
+  return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
 }
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  const snapshot = [view.dir, view.hiddenTasks, view.isWritingSpec, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
-  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
+  const snapshot = [view.dir, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
+  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard()])))
 }
 
 function renderSettings() {
