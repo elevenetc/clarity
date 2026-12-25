@@ -37,9 +37,6 @@
         <div class="segments"></div>
         <small></small>
       </div>
-      <button id="stop" hidden><svg class="icon"><use href="#i-stop"/></svg>Stop run</button>
-      <button id="clarify" hidden>Clarify again</button>
-      <button id="start-all" class="primary" hidden>Start implementation</button>
       <button id="resume" class="primary" hidden>Resume</button>
     </header>
     <div id="tabs" role="tablist">
@@ -56,6 +53,11 @@
     </div>
     <div id="board" role="tabpanel"></div>
     <article id="spec" class="markdown" role="tabpanel" hidden></article>
+    <div id="tab-actions">
+      <button id="stop" hidden><svg class="icon"><use href="#i-stop"/></svg>Stop</button>
+      <button id="clarify" class="primary" hidden>Re-Spec</button>
+      <button id="start-all" class="primary" hidden>Start ToDo</button>
+    </div>
     <div id="log-divider" class="divider" role="separator" aria-orientation="horizontal"></div>
     <details id="task-log" hidden>
       <summary>

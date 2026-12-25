@@ -20,6 +20,7 @@
   --error: light-dark(#b3261e, #f2867e);
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --footer-height: 32px;
+  --tab-actions-clearance: 56px;
   accent-color: var(--accent);
 }
 
@@ -235,7 +236,7 @@ main > header > div:first-child { flex: 1; min-width: 0; }
   grid-auto-columns: minmax(160px, 1fr);
   align-items: start;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 12px 16px var(--tab-actions-clearance);
   overflow: auto;
 }
 #board .empty { display: grid; justify-items: start; gap: 12px; }
@@ -314,7 +315,7 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 #spec {
   flex: 1;
   min-height: 0;
-  padding: 20px max(16px, (100% - 760px) / 2);
+  padding: 20px max(16px, (100% - 760px) / 2) var(--tab-actions-clearance);
   overflow: auto;
   color: var(--sub);
   font-size: 14px;
@@ -338,6 +339,9 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .markdown :is(th, td) { padding: 6px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 .markdown blockquote { margin: 1em 0; padding: 12px 16px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--surface); }
+
+#tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; flex: none; height: 0; padding: 0 16px; }
+#tab-actions button { margin-bottom: 12px; }
 
 .divider { position: relative; z-index: 1; flex: none; height: 1px; background: var(--border); cursor: row-resize; user-select: none; touch-action: none; }
 .divider::before { content: ''; position: absolute; inset: -4px 0; }
@@ -445,7 +449,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 
 @media (max-width: 1050px) {
-  main > .titlebar, main > header, #tabs, #board, #task-log { padding-inline: 12px; }
+  main > .titlebar, main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
   #progress { display: none !important; }
   h1 { font-size: 17px; }
 }

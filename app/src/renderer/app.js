@@ -216,7 +216,7 @@ const EMPTY_VIEW = {
   errors: [],
   canStop: false,
   canResume: false,
-  clarifyButton: { hidden: true },
+  clarifyLabel: null,
   tasks: [],
   hiddenTasks: 0,
   progress: null,
@@ -237,7 +237,7 @@ function projectView(project) {
     path: project.path,
     errors: [project.specError],
     canStop: running,
-    clarifyButton: { hidden: running, className: project.spec ? '' : 'primary', textContent: project.spec ? 'Clarify again' : 'Clarify' },
+    clarifyLabel: running ? null : project.spec ? 'Re-Spec' : 'Clarify',
     tasks,
     hiddenTasks: project.tasks.length - tasks.length,
     showTaskNames: true,
@@ -260,7 +260,7 @@ function taskView(project, task) {
     errors: [task.error, ...task.problems],
     canStop: running,
     canResume: canResume(task),
-    clarifyButton: { hidden: !canClarifyAgain(task), className: '', textContent: 'Clarify again' },
+    clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
     tasks: [task],
     progress: total ? { done: task.subTasks.filter(({ state }) => state === 'done').length, total } : null,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
@@ -292,10 +292,7 @@ function renderHeader(view) {
   Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
-  byId('stop').hidden = !view.canStop
   byId('resume').hidden = !view.canResume
-  byId('start-all').hidden = !view.startAllTaskDir
-  Object.assign(byId('clarify'), view.clarifyButton)
   renderProgress(view.progress)
 }
 
@@ -349,6 +346,13 @@ function renderTabs(view) {
   byId('board').hidden = !view.dir || tab !== 'board'
   byId('spec').hidden = !view.dir || tab !== 'spec'
   byId('view-button').hidden = tab !== 'board'
+}
+
+function renderTabActions(view) {
+  const tab = currentTab(view)
+  byId('start-all').hidden = tab !== 'board' || !view.startAllTaskDir
+  byId('stop').hidden = tab !== 'spec' || !view.canStop
+  Object.assign(byId('clarify'), { textContent: view.clarifyLabel, hidden: tab !== 'spec' || !view.clarifyLabel })
 }
 
 function specPlaceholder(view) {
@@ -532,6 +536,7 @@ function render() {
   renderBreadcrumb(project)
   renderHeader(view)
   renderTabs(view)
+  renderTabActions(view)
   renderBoard(view)
   renderSpec(view)
   renderTaskLog(view, selectedTask(project))

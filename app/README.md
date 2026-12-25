@@ -28,7 +28,7 @@ npm test
    directory. Nothing is pushed.
    With **Start implementation automatically** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
-   **Start implementation** in the header implements all of them and switches the task to auto.
+   **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    Click an `In progress` card to follow its subagent: the details show its live log. Before a subagent works on the
    sub-task, the log of the main agent is shown instead.
@@ -40,9 +40,10 @@ npm test
    spinner. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
    build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
    delivered after its current run.
-5. **Clarify again** in the header of a task that is not running rechecks its spec and its `To do` and `Clarify` cards
-   against the current code, for example after a rebase. The session updates or removes outdated cards, then continues
-   as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in the task's `spec.md`.
+5. **Re-Spec** in the bottom right corner of the **Spec** tab rechecks the spec of a task that is not running and its
+   `To do` and `Clarify` cards against the current code, for example after a rebase. The session updates or removes
+   outdated cards, then continues as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in
+   the task's `spec.md`.
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
 the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
@@ -50,7 +51,7 @@ its sub-tasks is in, and `Clarify` while it has none. The icon at the end of a s
 whether the agent stopped or failed, or whether the task is ready to start.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `spec.md` in the project directory. **Clarify again** rewrites the spec.
+existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
 
 Click a task or a project name in the sidebar to open it. The header shows its status, path and, for a task, how many
 sub-tasks are done. The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
@@ -80,8 +81,9 @@ never hidden. Turn off **Show sub-task details** to hide the note on sub-task ca
 it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns on the
 task and project boards.
 
-**Stop run** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
-state. Tasks interrupted by closing the app, or by the app crashing, resume on their own at the next start.
+**Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the task shows why
+it stopped. **Resume** in the header continues from the saved state. Tasks interrupted by closing the app, or by the app
+crashing, resume on their own at the next start.
 
 ## Permissions
 
