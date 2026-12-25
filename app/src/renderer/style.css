@@ -242,6 +242,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 
 .card {
   position: relative;
+  isolation: isolate;
   margin-bottom: 8px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
@@ -259,6 +260,9 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   text-align: left;
   overflow-wrap: anywhere;
 }
+.card .open::after { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; }
+.card .open:focus-visible { outline: none; }
+.card .open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 1px; }
 .card:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
 .card .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .card .top .badge { margin-top: 1px; }
@@ -280,7 +284,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 .card .control { position: absolute; top: 6px; right: 6px; }
 .card .control svg { width: 14px; height: 14px; }
 .card:has(.control) .top { padding-right: 22px; }
-.card .start { margin: 0 11px 9px; padding: 2px 8px; color: var(--accent); font-size: 12px; }
+.card .start { display: flex; margin: 0 11px 9px; padding: 2px 8px; color: var(--accent); font-size: 12px; }
 .card .start svg { width: 12px; height: 12px; }
 
 .spinner {
