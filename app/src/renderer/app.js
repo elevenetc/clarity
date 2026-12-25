@@ -211,6 +211,7 @@ const EMPTY_VIEW = {
   tone: '',
   path: '',
   prompt: null,
+  attachments: [],
   errors: [],
   canStop: false,
   canResume: false,
@@ -255,6 +256,7 @@ function taskView(project, task) {
     tone: STATUS_TONES[status] ?? '',
     path: project.path,
     prompt: task.description ?? null,
+    attachments: task.attachments ?? [],
     errors: [task.error, ...task.problems],
     canStop: running,
     canResume: canResume(task),
@@ -353,17 +355,27 @@ function renderTabActions(view) {
   byId('resume').hidden = tab !== 'spec' || !view.canResume
 }
 
+function attachedFiles({ dir, attachments }) {
+  if (!attachments.length) return []
+  const error = element('p', { className: 'error' })
+  const chips = attachments.map((name) => {
+    const onclick = () => runShowingError(() => window.clarity.openAttachment(dir, name), error)
+    return element('li', {}, element('button', { title: name, onclick }, element('span', { textContent: name })))
+  })
+  return [element('ul', { className: 'attachments', ariaLabel: 'Attachments' }, ...chips), error]
+}
+
 function specPlaceholder(view) {
   const prompt = view.prompt ? [element('h5', { textContent: 'Your prompt' }), element('blockquote', { className: 'text', textContent: view.prompt })] : []
   const state = view.isWritingSpec
     ? element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
     : element('p', { className: 'muted', textContent: 'No spec yet' })
-  return [...prompt, state]
+  return [...prompt, ...attachedFiles(view), state]
 }
 
 function renderSpec(view) {
   const article = byId('spec')
-  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.prompt], () => {
+  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.prompt, view.attachments], () => {
     if (!spec) article.replaceChildren()
     else if (spec.text !== null) article.innerHTML = markdown.parse(spec.text)
     else article.replaceChildren(...specPlaceholder(view))
@@ -599,12 +611,14 @@ async function switchBranch(projectDir, name) {
   render()
 }
 
+function runShowingError(action, error) {
+  error.textContent = ''
+  action().catch((failure) => { error.textContent = failure.message })
+}
+
 function detailButton(icon, label, action, error) {
   const button = element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label }, symbolIcon(icon))
-  button.addEventListener('click', () => {
-    error.textContent = ''
-    action().catch((failure) => { error.textContent = failure.message })
-  })
+  button.addEventListener('click', () => runShowingError(action, error))
   return button
 }
 

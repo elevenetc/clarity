@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('clarity', {
   createProject: (sourceDir) => call('create-project', sourceDir),
   copyText: (text) => call('copy-text', text),
   openDirectory: (directory) => call('open-directory', directory),
+  openAttachment: (taskDir, name) => call('open-attachment', taskDir, name),
   readSpec: (directory) => call('read-spec', directory),
   readSubTaskLog: (taskDir, subTaskId) => call('read-sub-task-log', taskDir, subTaskId),
   readBranches: (projectDir) => call('read-branches', projectDir),

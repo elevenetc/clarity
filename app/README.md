@@ -56,7 +56,8 @@ existing project to `spec.md` in the project directory. **Re-Spec** in its **Spe
 
 Click a task or a project name in the sidebar to open it. The header shows its status, path and, for a task, how many
 sub-tasks are done. The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
-tab opens first, a tab you pick stays selected while the task updates. The board leaves out empty columns by default.
+tab opens first, a tab you pick stays selected while the task updates. Until a task has a spec, the tab shows its
+description and the attached files, click a file to open it in its default app. The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
