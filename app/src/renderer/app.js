@@ -245,6 +245,7 @@ const EMPTY_VIEW = {
   steps: [],
   status: '',
   path: '',
+  directories: [],
   brief: null,
   attachments: [],
   errors: [],
@@ -267,9 +268,9 @@ function projectView(project) {
   return {
     ...EMPTY_VIEW,
     dir: project.dir,
-    title: '',
+    title: projectName(project),
     status: running ? 'Describing project' : '',
-    path: project.path,
+    directories: [['Source', project.path], ['Clarity', project.dir]],
     errors: [project.specError],
     canStopSpec: running,
     clarifyLabel: running ? null : project.spec ? 'Re-Spec' : 'Clarify',
@@ -339,11 +340,22 @@ function renderSteps(steps) {
   renderIfChanged('steps', steps, () => list.replaceChildren(...steps.map(renderStep)))
 }
 
+function renderDirectories(directories) {
+  const list = byId('project-directories')
+  list.hidden = !directories.length
+  renderIfChanged('directories', directories, () => list.replaceChildren(...directories.flatMap(([label, path]) => [
+    element('dt', { textContent: label }),
+    element('dd', {}, element('code', { textContent: path, title: path })),
+  ])))
+}
+
 function renderHeader(view) {
+  byId('top-bar').hidden = view.directories.length > 0
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   renderSteps(view.steps)
   Object.assign(byId('task-status'), { textContent: view.status, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
+  renderDirectories(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
 
