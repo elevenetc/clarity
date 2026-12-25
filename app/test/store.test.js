@@ -165,6 +165,17 @@ test('new project file creates one manual task with the brief attached', () => {
   assert.equal(store.listProjects(projectsDir)[0].tasks.length, 1)
 })
 
+test('new project task gets the project spec attached first, under a fixed name', () => {
+  fs.writeFileSync(path.join(sourceDir, 'project-spec.md'), 'brief')
+  const projectDir = writeNewProject({ description: 'Implement my-service', files: ['project-spec.md'] })
+  fs.writeFileSync(store.specOf(projectDir), '# my-service')
+
+  const taskDir = store.createNewProjectTask(projectsDir, projectDir)
+  assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.md', 'project-spec-2.md'])
+  assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec.md'), 'utf8'), '# my-service')
+  assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec-2.md'), 'utf8'), 'brief')
+})
+
 test('new project file may name only files inside the project', () => {
   const projectDir = writeNewProject({ description: 'Implement my-service', files: ['../outside.txt'] })
   assert.throws(() => store.createNewProjectTask(projectsDir, projectDir), /outside the project/)
@@ -446,6 +457,35 @@ test('reads the removed state waiting as todo', () => {
   writeSubTask(taskDir, 'a', { state: 'waiting', dependsOn: ['b'] })
   const task = store.readTask(taskDir)
   assert.equal(task.subTasks[0].state, 'todo')
+  assert.deepEqual(task.problems, [])
+})
+
+test('keeps only well-formed questions and defaults', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', {
+    state: 'clarify',
+    priority: 1,
+    questions: [
+      { id: 'Q1', text: 'Which stack?', options: ['Kotlin', '', 'Go', 7], default: 1 },
+      { text: 'Which port?', default: 0 },
+      { text: 'Which store?', options: ['SQLite'], default: 3 },
+      { id: 'Q4', text: ' ', options: ['x'] },
+      null,
+      'Which language?',
+    ],
+  })
+  writeSubTask(taskDir, 'b', { state: 'clarify', priority: 2, questions: 'Which stack?' })
+  writeSubTask(taskDir, 'c', { state: 'todo', priority: 3 })
+  const task = store.readTask(taskDir)
+  assert.deepEqual(task.subTasks.map(({ questions }) => questions), [
+    [
+      { id: 'Q1', text: 'Which stack?', options: ['Kotlin', 'Go'], default: 1 },
+      { id: null, text: 'Which port?', options: [], default: null },
+      { id: null, text: 'Which store?', options: ['SQLite'], default: null },
+    ],
+    [],
+    [],
+  ])
   assert.deepEqual(task.problems, [])
 })
 

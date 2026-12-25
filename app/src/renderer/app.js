@@ -76,6 +76,7 @@ let taskEvents = null
 let results = null
 let openTaskDir = null
 let openSubTaskId = null
+let openQuestions = []
 let projectDirToDelete = null
 let logDir = null
 let attachments = []
@@ -622,7 +623,9 @@ function renderCard(task, subTask, showTask) {
   if (subTask.complexity) top.append(complexityBadge(subTask.complexity))
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, top)
   if (showTask && task.title !== title) open.append(element('div', { className: 'parent', textContent: task.title }))
-  if (!settings.hideSubTaskDetails && subTask.note) open.append(element('p', { className: 'note', textContent: subTask.note }))
+  const questions = subTask.state === 'clarify' ? subTask.questions : []
+  const note = subTask.note || questions.map(({ text }) => text).join('\n')
+  if (!settings.hideSubTaskDetails && note) open.append(element('p', { className: 'note', textContent: note }))
   if (status) {
     const footer = element('footer', { className: status.action ? 'action' : status.className ?? '' }, ...(status.icon ? [status.icon] : []), status.text)
     if (status.action) footer.append(symbolIcon('chevron-right'))
@@ -832,6 +835,54 @@ function updateBriefButtons(form, isBlocked) {
   form.querySelector('[value=start]').disabled = isBlocked || isBlanked
 }
 
+const OTHER_OPTION = 'other'
+const questionName = (index) => `question-${index}`
+
+function textPlaceholder(awaited) {
+  if (awaited === 'review') return 'Describe what should change, required to request changes'
+  return openQuestions.length ? 'Comment, optional' : 'Your answer'
+}
+
+function questionField({ id, text, options, default: preset }, index) {
+  const name = questionName(index)
+  const label = id ? `${id}. ${text}` : text
+  const radio = (value, checked) => element('input', { type: 'radio', name, value, checked })
+  const own = element('input', {
+    type: 'text',
+    className: 'text-input',
+    name: `${name}-text`,
+    placeholder: options.length ? 'Other' : 'Your answer',
+    ariaLabel: `Own answer to ${label}`,
+  })
+  const choices = options.map((option, optionIndex) => {
+    const isDefault = optionIndex === preset
+    const hint = isDefault ? [element('small', { textContent: 'default' })] : []
+    return element('label', {}, radio(String(optionIndex), isDefault), element('span', { textContent: option }), ...hint)
+  })
+  if (!options.length) return element('fieldset', {}, element('legend', { textContent: label }), own)
+  const other = radio(OTHER_OPTION, false)
+  own.addEventListener('input', () => { if (own.value.trim()) other.checked = true })
+  return element('fieldset', {}, element('legend', { textContent: label }), ...choices, element('label', {}, other, own))
+}
+
+function questionAnswer(form, { options }, index) {
+  const picked = form.elements[questionName(index)]?.value
+  return picked && picked !== OTHER_OPTION ? options[picked] : form.elements[`${questionName(index)}-text`].value.trim()
+}
+
+function answerText(form) {
+  const lines = openQuestions.map((question, index) =>
+    `${question.id ?? question.text}: ${questionAnswer(form, question, index) || 'no answer'}`)
+  return [...lines, form.elements.text.value.trim()].filter(Boolean).join('\n')
+}
+
+const hasAnswer = (form) =>
+  Boolean(form.elements.text.value.trim()) || openQuestions.some((question, index) => questionAnswer(form, question, index))
+
+function updateAnswerButton(form) {
+  form.querySelector('[value=answer]').disabled = !hasAnswer(form)
+}
+
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
   openSubTaskId = subTask.id
@@ -857,9 +908,12 @@ function openSubTask(task, subTask) {
   byId('sub-task-log').querySelector('ol').replaceChildren()
   delete rendered.log
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
+  openQuestions = awaited === 'clarify' ? subTask.questions : []
+  byId('sub-task-questions').replaceChildren(...openQuestions.map(questionField))
   form.elements.text.hidden = !awaited
-  form.elements.text.placeholder = awaited === 'review' ? 'Describe what should change, required to request changes' : 'Your answer'
+  form.elements.text.placeholder = textPlaceholder(awaited)
   form.querySelector('[value=answer]').hidden = awaited !== 'clarify'
+  updateAnswerButton(form)
   form.querySelector('[value=save]').hidden = !isEditable
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
@@ -1001,8 +1055,10 @@ submitWith(subTaskDialog, async (data, submitter) => {
     brief.defaultValue = description
   }
   if (submitter.value === 'save') return
-  await window.clarity.reply(taskDir, { subTaskId, kind: submitter.value, text: data.get('text') })
+  const text = submitter.value === 'answer' ? answerText(subTaskDialog.querySelector('form')) : data.get('text')
+  await window.clarity.reply(taskDir, { subTaskId, kind: submitter.value, text })
 })
+subTaskDialog.addEventListener('input', () => updateAnswerButton(subTaskDialog.querySelector('form')))
 
 function openDeleteDialog(project) {
   projectDirToDelete = project.dir

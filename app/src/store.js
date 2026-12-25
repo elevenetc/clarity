@@ -185,6 +185,7 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
 }
 
 const newProjectFileOf = (projectDir) => path.join(projectDir, 'new-project.json')
+const PROJECT_SPEC = 'project-spec.md'
 
 function briefAttachment(sourceDir, file) {
   const source = path.resolve(sourceDir, String(file))
@@ -197,7 +198,8 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   const { path: sourceDir, newProjectTask } = readState(projectDir)
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
+  const projectSpec = fs.existsSync(specOf(projectDir)) ? [{ name: PROJECT_SPEC, path: specOf(projectDir) }] : []
+  const attachments = [...projectSpec, ...files.map((brief) => briefAttachment(sourceDir, brief))]
   const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
@@ -249,6 +251,22 @@ const subTaskFiles = (directory) => fs.readdirSync(directory).filter((name) => S
 const subTaskIdOf = (name) => name.match(SUB_TASK_FILE)[1]
 const listSubTaskIds = (taskDir) => subTaskFiles(taskDir).map(subTaskIdOf)
 
+const isText = (value) => typeof value === 'string' && value.trim() !== ''
+
+// A broken question must not hide the sub-task: the agent may still have put the questions into `note`.
+function parseQuestion({ id, text, options, default: preset }) {
+  const choices = Array.isArray(options) ? options.filter(isText) : []
+  return {
+    id: isText(id) ? id : null,
+    text,
+    options: choices,
+    default: Number.isInteger(preset) && preset >= 0 && preset < choices.length ? preset : null,
+  }
+}
+
+const parseQuestions = (questions) =>
+  Array.isArray(questions) ? questions.filter((question) => isText(question?.text)).map(parseQuestion) : []
+
 function parseSubTask(directory, name) {
   const file = path.join(directory, name)
   const content = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -258,6 +276,7 @@ function parseSubTask(directory, name) {
     ...content,
     state,
     complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
+    questions: parseQuestions(content.questions),
     id: subTaskIdOf(name),
     updatedAt: fs.statSync(file).mtimeMs,
   }

@@ -136,6 +136,10 @@ Rules:
 - Numbered `Q1`, `Q2`… across both subsections, so the user can answer by ID. IDs are stable: never renumber or reuse;
   new questions continue from the highest ID ever used (including IDs already in Decisions).
 - Split into **Blocking** (can't start or will likely redo work) and **Non-blocking** (default is fine for now).
+- Classify the same way in interactive and non-interactive runs. That nobody can be asked right now never makes a
+  question non-blocking: a caller may show blocking questions to the user later.
+- If a source is an earlier spec of this skill, keep its blocking questions blocking, with their options and defaults,
+  unless another source or the real system answers them.
 - Both subsections are always present so they can be filled manually later. If empty, write exactly
   `No blocking questions.` / `No non-blocking questions.`. No other placeholders or references to Decisions.
 - When options are clear, list them `a) b) c)`, put the recommended/default first and mark it `(default)` with a few

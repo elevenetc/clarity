@@ -87,6 +87,8 @@ select, textarea {
 }
 textarea { resize: vertical; }
 textarea:focus { border-color: var(--accent); outline: none; }
+input.text-input { font: inherit; color: inherit; width: 100%; min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+input.text-input:focus { border-color: var(--accent); outline: none; }
 
 .titlebar {
   display: flex;
@@ -487,6 +489,14 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 #sub-task-details dd:not(:hover, :has(:focus-visible)) button { opacity: 0; }
 #sub-task-brief { min-height: 80px; max-height: 50vh; resize: none; field-sizing: content; }
 #sub-task-log { display: grid; gap: 6px; }
+#sub-task-questions { display: grid; gap: 14px; }
+#sub-task-questions:empty { display: none; }
+#sub-task-questions fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+#sub-task-questions legend { margin-bottom: 4px; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+#sub-task-questions label { display: flex; align-items: center; gap: 8px; }
+#sub-task-questions label span { overflow-wrap: anywhere; }
+#sub-task-questions label small { color: var(--muted); font-size: 12px; }
+#sub-task-questions input[type=radio] { flex: none; margin: 0; }
 .log {
   max-height: 50vh;
   margin: 0;

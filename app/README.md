@@ -50,7 +50,9 @@ npm test
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. A card with a reply in flight stays in its column with a
-   spinner. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
+   spinner. A `Clarify` card lists its questions. In its details each question has the agent's options, with its
+   default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
+   once, a question without an answer stays open. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
    build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
    delivered after its current run.
 5. **Re-Spec** in the bottom right corner of the **Spec** tab rechecks the spec of a task that is not running and its
@@ -75,8 +77,10 @@ existing project to `spec.md` in the project directory. Until it is written, the
 
 If the directory has no code yet, only a brief of what to build, such as a README or a PDF, the agent also writes
 `new-project.json` to the project directory. The app then creates one task from it, named `Implement <project name>`,
-with the brief files attached and **Start implementation automatically** off. Its agent writes the spec and splits it
-into sub-tasks in `ToDo` and `Clarify`, but builds nothing until you start them. A **Re-Spec** does not create a second
+with the brief files and the project spec, as `project-spec.md`, attached and **Start implementation automatically** off.
+Its agent writes the spec and splits it into sub-tasks in `ToDo` and `Clarify`, but builds nothing until you start them.
+Blocking questions of the project spec stay blocking: a question that concerns the whole project, such as the stack,
+becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not create a second
 task.
 
 Click a task or a project name in the sidebar to open it. The header of a project shows its name, its source directory,
@@ -185,7 +189,7 @@ would need a prompt is denied. Use it on code you trust.
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
-| `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note. The app changes only the brief of a `todo` sub-task |
+| `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task |
 | `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |
