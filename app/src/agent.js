@@ -7,12 +7,14 @@ const { recordChanges, recordEvent } = require('./events')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
+  createNewProjectTask,
   deletableProjectDir,
   hasWorkLeft,
   listSubTaskIds,
   markAllStopped,
   markStopped,
   moveReplies,
+  newProjectFileOf,
   projectDirOf,
   readState,
   readTask,
@@ -207,15 +209,37 @@ function startAgent(taskDir) {
   })
 }
 
+const clarifyProjectMessage = (projectDir, sourceDir) =>
+  [
+    `/clarify ${sourceDir}`,
+    `Write the spec to ${specOf(projectDir)}`,
+    'If the directory has no implementation yet, only a brief of what to build, such as a README, notes or a PDF, also ' +
+      `write ${newProjectFileOf(projectDir)} as {"description": "...", "files": ["..."]}. ` +
+      '`description`: first line "Implement <project name>", then what to build in a few sentences. ' +
+      '`files`: paths of the brief files relative to the directory. Otherwise do not write this file.',
+  ].join('\n\n')
+
+function startNewProject(projectDir) {
+  const taskDir = createNewProjectTask(path.dirname(projectDir), projectDir)
+  if (taskDir) startAgent(taskDir)
+}
+
 function clarifyProject(projectDir) {
   if (isRunning(projectDir)) return
   const { path: sourceDir } = updateState(projectDir, { specStatus: 'running', specError: null })
   runClaude(projectDir, {
     args: baseArguments(projectDir),
     cwd: sourceDir,
-    message: `/clarify ${sourceDir}\n\nWrite the spec to ${specOf(projectDir)}`,
-    onClose: ({ stopped, error }) =>
-      updateState(projectDir, { specStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', specError: error }),
+    message: clarifyProjectMessage(projectDir, sourceDir),
+    onClose: ({ stopped, error }) => {
+      updateState(projectDir, { specStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', specError: error })
+      if (stopped || error) return
+      try {
+        startNewProject(projectDir)
+      } catch (newProjectError) {
+        updateState(projectDir, { specError: `Cannot create the task of the new project: ${newProjectError.message}` })
+      }
+    },
   })
 }
 

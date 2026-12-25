@@ -566,6 +566,40 @@ test('project clarify runs the skill on the source directory and writes the spec
   assert.ok(!fs.existsSync(path.join(projectDir, 'events.jsonl')))
 })
 
+const writeNewProjectFile = `
+const target = input.match(/write (\\S+new-project\\.json)/)[1]
+fs.writeFileSync(target, JSON.stringify({ description: 'Implement my-service' }))
+`
+
+test('project clarify of a new project starts a manual task that only plans', async () => {
+  const projectDir = path.resolve(taskDir, '../..')
+  fakeClaude(writeNewProjectFile + success)
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir) && store.readState(projectDir).newProjectTask)
+  const newTaskDir = path.join(projectDir, 'tasks', store.readState(projectDir).newProjectTask)
+  await until(() => calls().length === 2 && !isRunning(newTaskDir))
+
+  assert.equal(store.readState(projectDir).specError, null)
+  const [clarify, plan] = calls()
+  assert.ok(clarify.input.includes(store.newProjectFileOf(projectDir)))
+  assert.match(plan.input, /Mode: manual\. No sub-task is started/)
+  assert.match(plan.input, /Implement my-service/)
+
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  await pause(200)
+  assert.equal(calls().length, 3)
+})
+
+test('project clarify reports an invalid new project file', async () => {
+  const projectDir = path.resolve(taskDir, '../..')
+  fakeClaude(`fs.writeFileSync(${JSON.stringify(store.newProjectFileOf(projectDir))}, '{')\n${success}`)
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  assert.equal(store.readState(projectDir).specStatus, 'idle')
+  assert.match(store.readState(projectDir).specError, /^Cannot create the task of the new project/)
+})
+
 test('failed project clarify keeps the reason', async () => {
   const projectDir = path.resolve(taskDir, '../..')
   fakeClaude(`console.error('boom'); process.exitCode = 3`)

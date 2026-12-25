@@ -61,8 +61,11 @@ things out.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
-- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json` and `title.txt` only by
-  the agent.
+- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt` and
+  `new-project.json` only by the agent.
+- New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
+  `createNewProjectTask` in `store.js` turns it into one manual task, once per project (`newProjectTask` in the project
+  `state.json`).
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
 - Spec sections: `skill/SKILL.md` and `skill/template.md`.

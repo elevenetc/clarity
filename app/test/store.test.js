@@ -135,6 +135,42 @@ test('new task keeps the project state', () => {
   assert.equal(store.listProjects(projectsDir)[0].collapsed, true)
 })
 
+function writeNewProject(content) {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  fs.writeFileSync(store.newProjectFileOf(projectDir), JSON.stringify(content))
+  return projectDir
+}
+
+test('project without a new project file gets no task', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  assert.equal(store.createNewProjectTask(projectsDir, projectDir), null)
+  assert.deepEqual(store.listProjects(projectsDir)[0].tasks, [])
+})
+
+test('new project file creates one manual task with the brief attached', () => {
+  fs.writeFileSync(path.join(sourceDir, 'brief.pdf'), 'brief')
+  const projectDir = writeNewProject({ description: 'Implement my-service\nAn echo API', files: ['brief.pdf'] })
+
+  const taskDir = store.createNewProjectTask(projectsDir, projectDir)
+  assert.equal(store.projectDirOf(taskDir), projectDir)
+  const state = store.readState(taskDir)
+  assert.equal(state.title, 'Implement my-service')
+  assert.equal(state.auto, false)
+  assert.equal(state.status, 'idle')
+  assert.deepEqual(state.attachments, ['brief.pdf'])
+  assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'brief.pdf'), 'utf8'), 'brief')
+  assert.equal(store.readState(projectDir).newProjectTask, path.basename(taskDir))
+
+  assert.equal(store.createNewProjectTask(projectsDir, projectDir), null)
+  assert.equal(store.listProjects(projectsDir)[0].tasks.length, 1)
+})
+
+test('new project file may name only files inside the project', () => {
+  const projectDir = writeNewProject({ description: 'Implement my-service', files: ['../outside.txt'] })
+  assert.throws(() => store.createNewProjectTask(projectsDir, projectDir), /outside the project/)
+  assert.equal(store.readState(projectDir).newProjectTask, undefined)
+})
+
 test('settings have defaults and survive partial updates', () => {
   const clarityHome = path.join(path.dirname(sourceDir), 'home')
   assert.deepEqual(store.readSettings(clarityHome), {

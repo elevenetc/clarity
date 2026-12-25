@@ -68,6 +68,12 @@ and other stopped tasks have no dot.
 existing project to `spec.md` in the project directory. Until it is written, the center of the **Spec** tab shows
 "Writing the spec…". **Re-Spec** in that tab rewrites the spec.
 
+If the directory has no code yet, only a brief of what to build, such as a README or a PDF, the agent also writes
+`new-project.json` to the project directory. The app then creates one task from it, named `Implement <project name>`,
+with the brief files attached and **Start implementation automatically** off. Its agent writes the spec and splits it
+into sub-tasks in `ToDo` and `Clarify`, but builds nothing until you start them. A **Re-Spec** does not create a second
+task.
+
 Click a task or a project name in the sidebar to open it. The header of a project shows its name, its source directory,
 and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it. The header
 of a task shows its title and status, the bar above it the project and its source directory. The status of a task is a
@@ -153,6 +159,7 @@ would need a prompt is denied. Use it on code you trust.
     <directory-name>-<path-hash>/
       state.json
       spec.md
+      new-project.json
       tasks/
         <task-id>/
           state.json
@@ -166,13 +173,14 @@ would need a prompt is denied. Use it on code you trust.
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
-| Project `state.json`   | app        | Source path, collapsed or not, project spec status                 |
+| Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project |
 | Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, stopped sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
 | `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, commits, note |
 | `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
+| `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |
 | `agent.log`            | app        | Raw output of `claude`                                             |
 

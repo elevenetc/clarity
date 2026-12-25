@@ -173,6 +173,25 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
   return taskDir
 }
 
+const newProjectFileOf = (projectDir) => path.join(projectDir, 'new-project.json')
+
+function briefAttachment(sourceDir, file) {
+  const source = path.resolve(sourceDir, String(file))
+  if (!isInside(sourceDir, source)) throw new Error(`Brief file is outside the project: ${file}`)
+  return { name: path.basename(source), path: source }
+}
+
+function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
+  const file = newProjectFileOf(projectDir)
+  const { path: sourceDir, newProjectTask } = readState(projectDir)
+  if (newProjectTask || !fs.existsSync(file)) return null
+  const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
+  const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments }, now)
+  updateState(projectDir, { newProjectTask: path.basename(taskDir) })
+  return taskDir
+}
+
 function checkDraft(taskDir) {
   if (readState(taskDir).status !== 'draft') throw new Error('Task is not a draft')
 }
@@ -452,6 +471,7 @@ module.exports = {
   attachToDraft,
   attachmentPath,
   attachmentPaths,
+  createNewProjectTask,
   createProject,
   createTask,
   deletableProjectDir,
@@ -464,6 +484,7 @@ module.exports = {
   markAllStopped,
   markStopped,
   moveReplies,
+  newProjectFileOf,
   projectDirOf,
   readSettings,
   readSpec,
