@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron')
+const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require('electron')
+const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
@@ -75,6 +76,12 @@ function registerHandlers() {
     const projectDir = createProject(projectsDir, sourceDir)
     clarifyProject(projectDir)
     return projectDir
+  })
+  handle('copy-text', (text) => clipboard.writeText(String(text)))
+  handle('open-directory', async (directory) => {
+    if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)
+    const error = await shell.openPath(directory)
+    if (error) throw new Error(error)
   })
   handle('read-brief', readBrief)
   handle('read-sub-task-log', readSubTaskLog)

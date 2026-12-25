@@ -204,7 +204,11 @@ dialog label.checkbox { display: flex; align-items: center; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 10px; border-radius: 6px; background: var(--background); }
 #sub-task-state { display: flex; align-items: center; gap: 6px; }
-#sub-task-meta { overflow-wrap: anywhere; }
+#sub-task-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sub-task-links { display: flex; gap: 6px; min-width: 0; }
+#sub-task-links button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 260px; padding: 4px 8px; color: var(--muted); }
+#sub-task-links button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sub-task-links svg { flex: none; width: 14px; height: 14px; }
 #sub-task-description-details summary { cursor: pointer; }
 #sub-task-description-details .text { margin-top: 8px; }
 #sub-task-log { display: grid; gap: 6px; }

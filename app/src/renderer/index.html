@@ -67,8 +67,10 @@
   <dialog id="sub-task-dialog">
     <form>
       <h2></h2>
-      <p id="sub-task-state" class="muted"></p>
-      <p id="sub-task-meta" class="muted"></p>
+      <div id="sub-task-status">
+        <p id="sub-task-state" class="muted"></p>
+        <span id="sub-task-links"></span>
+      </div>
       <p id="sub-task-description" class="text"></p>
       <details id="sub-task-description-details">
         <summary class="muted">Description</summary>
@@ -116,6 +118,21 @@
     </svg>
   </template>
 
+
+  <template id="branch-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="6" cy="5" r="2.5"/>
+      <circle cx="6" cy="19" r="2.5"/>
+      <circle cx="18" cy="7" r="2.5"/>
+      <path d="M6 7.5v9M18 9.5c0 4-6 3.5-11 7"/>
+    </svg>
+  </template>
+
+  <template id="folder-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>
+    </svg>
+  </template>
 
   <template id="todo-icon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
