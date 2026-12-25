@@ -419,12 +419,12 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 #attachments span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 12px 14px; border-left: 3px solid var(--attention); border-radius: 0 8px 8px 0; background: var(--background); }
-#sub-task-state { display: flex; align-items: center; gap: 8px; }
-#sub-task-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#sub-task-links { display: flex; gap: 6px; min-width: 0; }
-#sub-task-links button { min-width: 0; max-width: 260px; padding: 4px 8px; color: var(--muted); font-weight: 400; }
-#sub-task-links button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#sub-task-links svg { flex: none; width: 14px; height: 14px; }
+#sub-task-dialog header { align-items: flex-start; }
+#sub-task-state { display: flex; align-items: center; flex: none; gap: 8px; line-height: 22px; white-space: nowrap; }
+#sub-task-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; font-size: 12px; line-height: 24px; }
+#sub-task-details dt { color: var(--muted); }
+#sub-task-details dd { display: flex; align-items: center; min-width: 0; margin: 0; color: var(--sub); }
+#sub-task-details span { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sub-task-log { display: grid; gap: 6px; }
 .log {
   max-height: 50vh;

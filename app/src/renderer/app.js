@@ -137,13 +137,10 @@ function complexityBadge(complexity) {
   return element('small', { className: `badge complexity ${complexity}`, title: label, role: 'img', ariaLabel: label }, iconImage('complexity'))
 }
 
-const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
 const statusIcon = (text) =>
   ['Done', 'Running', 'Writing spec', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const timesText = ({ createdAt, updatedAt }) =>
-  [createdAt && `Created ${formatTime(createdAt)}`, `Updated ${formatTime(updatedAt)}`].filter(Boolean).join(' · ')
 
 const canStartAll = (task) => task.subTasks.some(isStartable)
 
@@ -602,8 +599,8 @@ async function switchBranch(projectDir, name) {
   render()
 }
 
-function linkButton(icon, label, title, action, error) {
-  const button = element('button', { type: 'button', title }, iconImage(icon), element('span', { textContent: label }))
+function detailButton(icon, label, action, error) {
+  const button = element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label }, symbolIcon(icon))
   button.addEventListener('click', () => {
     error.textContent = ''
     action().catch((failure) => { error.textContent = failure.message })
@@ -611,12 +608,17 @@ function linkButton(icon, label, title, action, error) {
   return button
 }
 
-const subTaskLinks = (subTask, error) => [
-  subTask.branch && linkButton('branch', subTask.branch.split('/').at(-1), `Copy branch ${subTask.branch}`,
-    () => window.clarity.copyText(subTask.branch), error),
-  subTask.worktree && linkButton('folder', 'Worktree', `Open ${subTask.worktree}`,
-    () => window.clarity.openDirectory(subTask.worktree), error),
-].filter(Boolean)
+const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
+  ['Created', createdAt && formatTime(createdAt)],
+  ['Updated', formatTime(updatedAt)],
+  ['Branch', branch, detailButton('copy', 'Copy branch', () => window.clarity.copyText(branch), error)],
+  ['Directory', worktree,
+    detailButton('copy', 'Copy directory path', () => window.clarity.copyText(worktree), error),
+    detailButton('folder', 'Open directory', () => window.clarity.openDirectory(worktree), error)],
+].filter(([, value]) => value).flatMap(([label, value, ...buttons]) => [
+  element('dt', { textContent: label }),
+  element('dd', {}, element('span', { textContent: value, title: value }), ...buttons),
+])
 
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
@@ -628,9 +630,8 @@ function openSubTask(task, subTask) {
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
-  byId('sub-task-links').replaceChildren(...subTaskLinks(subTask, form.querySelector('.error')))
+  byId('sub-task-details').replaceChildren(...subTaskDetails(subTask, form.querySelector('.error')))
   const withLog = showsLog(subTask)
-  byId('sub-task-state').append(statusLabel(timesText(subTask)))
   byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
   byId('sub-task-log').hidden = !withLog
   byId('sub-task-log').querySelector('ol').replaceChildren()
