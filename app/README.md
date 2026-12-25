@@ -75,6 +75,12 @@ all sub-tasks. A finished step has a check icon, the step the agent works on a s
 The pipeline does not say why an unfinished task is not running: the icons in the sidebar do, and the header shows the
 error of a failed run.
 
+The menu at the right of the project header has one action, **Delete**. After you confirm, the app stops the running agents
+of the project and deletes its directory in `~/.clarity/projects` with all tasks, specs, logs, attached files and
+worktrees, including uncommitted changes in the worktrees. The source directory is never deleted, and the
+`clarity/...` branches of unfinished sub-tasks stay in its repository. A project whose directory contains the sources of a
+project, for example a worktree that was added as a project, cannot be deleted.
+
 The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
 the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only
 **Spec**. With cards **Board** opens first, a tab you pick stays selected while the task updates.

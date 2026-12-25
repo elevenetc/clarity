@@ -4,6 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const {
   clarifyProject,
+  deleteProject,
   resumeTask,
   startAgent,
   stopAgent,
@@ -98,6 +99,7 @@ function registerHandlers() {
     clarifyProject(projectDir)
     return projectDir
   })
+  handle('delete-project', (projectDir) => deleteProject(projectsDir, projectDir))
   handle('copy-text', (text) => clipboard.writeText(String(text)))
   handle('open-directory', (directory) => {
     if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)

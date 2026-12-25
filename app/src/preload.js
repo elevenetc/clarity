@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('clarity', {
   detachFromDraft: (taskDir, name) => call('detach-from-draft', taskDir, name),
   implementDraft: (taskDir, description) => call('implement-draft', taskDir, description),
   createProject: (sourceDir) => call('create-project', sourceDir),
+  deleteProject: (projectDir) => call('delete-project', projectDir),
   copyText: (text) => call('copy-text', text),
   openDirectory: (directory) => call('open-directory', directory),
   openAttachment: (taskDir, name) => call('open-attachment', taskDir, name),

@@ -7,14 +7,17 @@ const { recordChanges, recordEvent } = require('./events')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
+  deletableProjectDir,
   hasWorkLeft,
   listSubTaskIds,
   markAllStopped,
   markStopped,
   moveReplies,
+  projectDirOf,
   readState,
   readTask,
   recordNewSubTasks,
+  removeProject,
   resumeAllStopped,
   sourceDirOf,
   specOf,
@@ -248,8 +251,25 @@ function resumeTask(taskDir) {
 
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
+const runningDirs = (projectDir) =>
+  [...runs.keys()].filter((dir) => path.resolve(dir) === projectDir || projectDirOf(dir) === projectDir)
+
+const stopAndWait = (dir) =>
+  new Promise((resolve) => {
+    runs.get(dir).child.once('close', resolve)
+    stopAgent(dir)
+  })
+
+// An agent writes state files when it exits and may be started again right then.
+async function deleteProject(projectsDir, projectDir) {
+  const directory = deletableProjectDir(projectsDir, projectDir)
+  while (runningDirs(directory).length) await Promise.all(runningDirs(directory).map(stopAndWait))
+  removeProject(projectsDir, directory)
+}
+
 module.exports = {
   clarifyProject,
+  deleteProject,
   isRunning,
   resumeTask,
   startAgent,
