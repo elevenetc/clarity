@@ -11,8 +11,8 @@ const {
   createProject,
   createTask,
   listProjects,
-  readBrief,
   readSettings,
+  readSpec,
   readState,
   recoverInterrupted,
   requestClarification,
@@ -86,7 +86,7 @@ function registerHandlers() {
     const error = await shell.openPath(directory)
     if (error) throw new Error(error)
   })
-  handle('read-brief', readBrief)
+  handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-branches', (projectDir) => readBranches(readState(projectDir).path))
   handle('read-task-events', readTaskEvents)

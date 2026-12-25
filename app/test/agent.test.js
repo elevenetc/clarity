@@ -289,7 +289,7 @@ test('run records its start, the changes behind each tool result and its end', a
   const todo = JSON.stringify({ title: 'Add echo', state: 'todo' })
   const done = JSON.stringify({ title: 'Add echo', state: 'done' })
   fakeClaude(`
-${writeInTask('brief.md', '# Echo service')}
+${writeInTask('spec.md', '# Echo service')}
 ${toolResult}
 setTimeout(() => { ${writeInTask('sub-task-echo.json', todo)}; ${toolResult} }, 300)
 setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 1000)`)
@@ -301,7 +301,7 @@ setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 100
   assert.deepEqual(taskEvents(), [
     { kind: 'created' },
     { kind: 'run-started', resumed: false },
-    { kind: 'brief', change: 'written' },
+    { kind: 'spec', change: 'written' },
     { ...subTask, from: null, to: 'todo' },
     { ...subTask, from: 'todo', to: 'done' },
     { kind: 'all-done' },
@@ -309,20 +309,20 @@ setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 100
   ])
 })
 
-test('run that rechecks the brief on request records it', async () => {
+test('run that rechecks the spec on request records it', async () => {
   fakeClaude(success)
   startAgent(taskDir)
   await finished()
   const yesterday = Date.now() / 1000 - 86400
-  fs.writeFileSync(store.briefOf(taskDir), '# Echo service')
-  fs.utimesSync(store.briefOf(taskDir), yesterday, yesterday)
+  fs.writeFileSync(store.specOf(taskDir), '# Echo service')
+  fs.utimesSync(store.specOf(taskDir), yesterday, yesterday)
   fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
   store.requestClarification(taskDir)
-  fakeClaude(`${writeInTask('brief.md', '# Echo service v2')}\n${success}`)
+  fakeClaude(`${writeInTask('spec.md', '# Echo service v2')}\n${success}`)
   startAgent(taskDir)
   await finished()
-  const briefEvents = taskEvents().filter(({ kind }) => kind === 'brief')
-  assert.deepEqual(briefEvents.map(({ change }) => change), ['written', 'rechecked'])
+  const specEvents = taskEvents().filter(({ kind }) => kind === 'spec')
+  assert.deepEqual(specEvents.map(({ change }) => change), ['written', 'rechecked'])
 })
 
 test('changes made between runs are recorded before the next start', async () => {
@@ -380,20 +380,20 @@ test('crash is recorded when the task is resumed', async () => {
   ])
 })
 
-test('project clarify runs the skill on the source directory and writes the brief to the project', async () => {
+test('project clarify runs the skill on the source directory and writes the spec to the project', async () => {
   const projectDir = path.resolve(taskDir, '../..')
   fakeClaude(success)
   clarifyProject(projectDir)
-  assert.equal(store.readState(projectDir).briefStatus, 'running')
+  assert.equal(store.readState(projectDir).specStatus, 'running')
   await until(() => !isRunning(projectDir))
-  assert.equal(store.readState(projectDir).briefStatus, 'idle')
-  assert.equal(store.readState(projectDir).briefError, null)
+  assert.equal(store.readState(projectDir).specStatus, 'idle')
+  assert.equal(store.readState(projectDir).specError, null)
   const [call] = calls()
   assert.equal(call.cwd, fs.realpathSync(root))
   assert.equal(call.args[call.args.indexOf('--add-dir') + 1], projectDir)
   assert.ok(!call.args.includes('--append-system-prompt'))
   assert.ok(call.input.startsWith(`/clarify ${fs.realpathSync(root)}\n`))
-  assert.ok(call.input.includes(store.briefOf(projectDir)))
+  assert.ok(call.input.includes(store.specOf(projectDir)))
   assert.ok(!fs.existsSync(path.join(projectDir, 'events.jsonl')))
 })
 
@@ -402,11 +402,11 @@ test('failed project clarify keeps the reason', async () => {
   fakeClaude(`console.error('boom'); process.exitCode = 3`)
   clarifyProject(projectDir)
   await until(() => !isRunning(projectDir))
-  assert.equal(store.readState(projectDir).briefStatus, 'failed')
-  assert.equal(store.readState(projectDir).briefError, 'boom')
+  assert.equal(store.readState(projectDir).specStatus, 'failed')
+  assert.equal(store.readState(projectDir).specError, 'boom')
 })
 
-test('branch is not switched while a task or the brief of the project runs', async () => {
+test('branch is not switched while a task or the spec of the project runs', async () => {
   const projectDir = path.resolve(taskDir, '../..')
   const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' }
   const git = (...args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: 'pipe' }).trim()

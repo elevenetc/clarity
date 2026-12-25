@@ -10,7 +10,7 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 
 - Source directory: `{{SOURCE_DIR}}`
 - Task directory: `{{TASK_DIR}}`
-- Brief: `{{TASK_DIR}}/brief.md`
+- Spec: `{{TASK_DIR}}/spec.md`
 - Task name: `{{TASK_DIR}}/title.txt`
 - Sub-task state: `{{TASK_DIR}}/sub-task-<slug>.json`, one file per sub-task
 - Worktrees: `{{TASK_DIR}}/worktrees/<slug>`
@@ -35,7 +35,7 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 ```
 
 - `priority`: 1 is the most important, unique within the task.
-- `complexity`: `easy`, `mid` or `hard`. Take it from the matching implementation step of the brief, re-estimate it if a
+- `complexity`: `easy`, `mid` or `hard`. Take it from the matching implementation step of the spec, re-estimate it if a
   sub-task merges or splits steps.
 - `dependsOn`: slugs of sub-tasks that must be merged first.
 - `note`: what the user must know in the current state. Required for `clarify`, `review` and `waiting`.
@@ -53,7 +53,7 @@ The board shows only these files, so write each state change at the moment it ha
 Only you write them, subagents do not. Always write the complete, valid JSON file.
 
 To remove a sub-task, delete its worktree and branch if it has them, then its file. Drop its slug from `dependsOn` of the
-others and add a line with the reason under `## Changes` in the brief. Never reuse a removed slug, and ignore it if the
+others and add a line with the reason under `## Changes` in the spec. Never reuse a removed slug, and ignore it if the
 mode still names it. If no sub-task would be left, keep the file: set `done` with the reason in `note`.
 
 ## Mode
@@ -66,7 +66,7 @@ Every message from the app states the current mode. The latest message wins.
 
 ## Phase 1: clarify
 
-1. Call the `clarify` skill on the task description, with the brief path above as its output file.
+1. Call the `clarify` skill on the task description, with the spec path above as its output file.
 2. Split the implementation into the smallest set of sub-tasks that each make sense as one commit. Do not add scope.
    Write a file for each.
 3. For non-blocking questions take the default. A sub-task affected by a blocking question gets state `clarify`. If the
@@ -82,7 +82,7 @@ Repeat until no sub-task can move:
    touch different parts of the code. Otherwise go one by one.
 2. Create a branch and a worktree from the current base branch, set `branch` and `worktree`, set `in_progress`.
 3. Start one subagent per sub-task. Tell it to work only in its worktree, to verify the result, and to commit it as one
-   commit with a subject of at most 50 characters where possible. Give it the brief path and the sub-task description.
+   commit with a subject of at most 50 characters where possible. Give it the spec path and the sub-task description.
    Ask it to stop and return a question if something is unclear, instead of guessing.
 4. Check the subagent's result yourself, then:
    - Unclear: set `clarify`.
@@ -112,7 +112,7 @@ The message tells you when the user asks for this. The base branch stays the sam
 against its current code:
 
 1. Apply `answer` and `approve` replies of the same message, but implement nothing before the recheck is finished.
-2. Call the `clarify` skill on the task description again, with the same brief path. It updates the brief in place.
+2. Call the `clarify` skill on the task description again, with the same spec path. It updates the spec in place.
 3. Go through every sub-task in `todo` and `clarify`. Leave the other states untouched.
    - Still valid: leave the file alone.
    - Partly outdated: update `title`, `description`, `priority`, `complexity`, `dependsOn` and the questions in `note`.
@@ -130,7 +130,7 @@ The app resumes this session with the user's replies. Each `<reply>` names a sub
 removed.
 
 - `start`: the sub-task may be implemented now.
-- `answer`: update the brief and the sub-task description with it, then decide on one outcome. The app shows the reply
+- `answer`: update the spec and the sub-task description with it, then decide on one outcome. The app shows the reply
   as pending until the sub-task file changes, so always rewrite the file, even if the state stays the same.
   - Clear and there is something to build: clear `note`, set `todo` and continue with phase 2. If the sub-task already
     has a worktree, continue there. If the answer says to redo it, delete its worktree and branch, and start over from

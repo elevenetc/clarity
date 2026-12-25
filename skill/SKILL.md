@@ -1,12 +1,12 @@
 ---
 name: clarify
-description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown brief with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of this spec", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on an existing brief ("Q2: ...", "answer Q3", "add to the brief ...", "add question ...").
+description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown spec with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of these requirements", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on a spec this skill wrote earlier ("Q2: ...", "answer Q3", "add to the spec ...", "add question ...").
 ---
 
 # Clarify
 
-Convert uncertain input into a compact, structured brief the user can act on. The brief is a **distillation**, not a
-rewrite: shorter than the source, every line earns its place, gaps become explicit questions. The brief is a living
+Convert uncertain input into a compact, structured spec the user can act on. The spec is a **distillation**, not a
+rewrite: shorter than the source, every line earns its place, gaps become explicit questions. The spec is a living
 document: later calls answer questions, extend scope and add questions to it.
 
 ## 0. Detect mode and target
@@ -16,26 +16,26 @@ Pick the mode from the request (first match wins):
 | Mode     | Trigger                                                                          | Example                                            |
 |----------|----------------------------------------------------------------------------------|----------------------------------------------------|
 | `answer` | starts with or contains `Q<n>:` (one or several)                                 | `Q2: offset based pagination`                      |
-| `ask`    | `add question:`, `question:`, or a question to add to the brief                  | `add question: what happens when text is empty?`   |
+| `ask`    | `add question:`, `question:`, or a question to add to the spec                   | `add question: what happens when text is empty?`   |
 | `extend` | short imperative change to scope (`add`, `also`, `remove`, `change`, `drop`...)  | `add endpoint returning total amount of words`     |
 | `project` | the only input is a path to a project directory                                  | `~/dev/my-service`                                 |
-| `create` | a source (file, ticket, link, long pasted text), or no brief exists yet          | `doc.md`, `PROJ-123`                               |
+| `create` | a source (file, ticket, link, long pasted text), or no spec exists yet           | `doc.md`, `PROJ-123`                               |
 
 If the mode is ambiguous (e.g. pasted text could be a new source or a scope change), ask. A directory path together
 with a task or another source is `create` (the directory is verification context, not the source).
 
 `project` describes an existing system instead of a task: it follows steps 1–5 with the overrides in **Project mode**
-below, and the brief never gets **Implementation steps**.
+below, and the spec never gets **Implementation steps**.
 
-For non-`create` modes, resolve the **target brief** (first match wins):
+For non-`create` modes, resolve the **target spec** (first match wins):
 
 1. path given by the user;
-2. a brief written or read earlier in this conversation;
-3. the only brief in `./clarified/` (or in the ticket-notes dir for a given ticket ID);
-4. the most recently modified brief there, confirmed with the user;
+2. a spec written or read earlier in this conversation;
+3. the only spec in `./clarified/` (or in the ticket-notes dir for a given ticket ID);
+4. the most recently modified spec there, confirmed with the user;
 5. otherwise ask.
 
-Never create a new file in a non-`create` mode. Read the target brief fully before changing it.
+Never create a new file in a non-`create` mode. Read the target spec fully before changing it.
 
 `create` and `project` follow steps 1–5. Other modes follow step 6.
 
@@ -58,7 +58,7 @@ Overrides for steps 1–5 when the source is a project directory:
 - **Location (step 4)**: user-given path, else `./clarified/<project-dir-name>.md` in cwd. `Sources:` line is
   `project <absolute path>` (plus commit hash if it is a git repo).
 
-Follow-ups on a project brief (recognized by `Sources: project ...`) don't add Implementation steps either, unless the
+Follow-ups on a project spec (recognized by `Sources: project ...`) don't add Implementation steps either, unless the
 user explicitly asks for them.
 
 ## 1. Collect sources
@@ -68,12 +68,12 @@ Accept any mix of:
 | Input                        | How to read                                                                                                                                                                                                          |
 |------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Issue / ticket ID or link    | Use the issue tracker's CLI or MCP tool if available (check user instructions for which one and for any local ticket-notes location). Prefer the authenticated tool over web fetch: tracker links are often private. |
-| Other link (wiki, doc, spec) | Matching CLI/MCP tool if available, else web fetch for public pages; if inaccessible, ask the user to paste the content                                                                                              |
+| Other link (wiki, doc, PRD)  | Matching CLI/MCP tool if available, else web fetch for public pages; if inaccessible, ask the user to paste the content                                                                                              |
 | File path (pdf, md, txt)     | Read tool (PDFs: use `pages` for long docs)                                                                                                                                                                          |
 | File path (docx, rtf, odt)   | Convert to text first (e.g. `pandoc`, or `textutil -convert txt` on macOS), then read                                                                                                                                |
 | Pasted text                  | use as-is                                                                                                                                                                                                            |
 
-If no source is given and no brief exists to follow up on, ask for one. If several are given, merge them and note
+If no source is given and no spec exists to follow up on, ask for one. If several are given, merge them and note
 conflicts in **Unclear**.
 
 ## 2. Verify against reality
@@ -86,7 +86,7 @@ it to check the source and fill gaps:
   names the code uses.
 - **Blocking limits**: find constraints in the real system that the source ignores or contradicts: hard limits, quotas,
   schema constraints, API contracts, auth boundaries, missing capabilities, dependencies on other teams. These must
-  appear in the brief. They go into the relevant section (Entities constraints, Flows, Implementation steps), and if
+  appear in the spec. They go into the relevant section (Entities constraints, Flows, Implementation steps), and if
   they conflict with the source, into **Unclear → Blocking**.
 - **Wrong statements**: if the source claims something the code/tracker disproves, say so explicitly.
 - **Self-answer**: resolve questions from evidence instead of asking the user.
@@ -99,7 +99,7 @@ don't audit the whole system.
 Rules:
 
 - **Compress hard.** Drop motivation essays, restatements, generic best practices, boilerplate "considerations". Target:
-  brief is a fraction of the source length.
+  spec is a fraction of the source length.
 - **Keep facts the source actually states**: names, numbers, limits, formats, deadlines, constraints.
 - **Mark inference.** Anything not stated but reasonably implied gets `(inferred)`. Never present a guess as a
   requirement.
@@ -156,7 +156,7 @@ Location (first match wins):
 3. ticket ID given → `./clarified/<ID>.md` in cwd;
 4. otherwise → `./clarified/<short-kebab-slug>.md` in cwd.
 
-Create missing directories. Don't overwrite an existing brief silently: if it exists, update it in place (preserve Q IDs,
+Create missing directories. Don't overwrite an existing spec silently: if it exists, update it in place (preserve Q IDs,
 Decisions and Changes) and say so.
 
 Omit `## Decisions` on first write; add it with the first resolved question. Omit `## Changes` on first write; add it
@@ -166,13 +166,13 @@ Omit `## Decisions` on first write; add it with the first resolved question. Omi
 
 After writing, print to chat: path, Goal line, and the count of blocking/non-blocking questions. In non-interactive runs
 stop here. Otherwise offer to go through **Blocking** questions with AskUserQuestion (max 4 per call, options from the
-brief, default first). Apply each answer as in **Apply an answer** (step 6).
+spec, default first). Apply each answer as in **Apply an answer** (step 6).
 
 Stop when the user declines or blocking questions are exhausted.
 
 ## 6. Follow-up modes
 
-Every follow-up edits the target brief in place, keeps it distilled (same rules as step 3, no growing changelog prose in
+Every follow-up edits the target spec in place, keeps it distilled (same rules as step 3, no growing changelog prose in
 sections) and updates the date in the `Sources` line to today.
 
 ### Apply an answer
@@ -197,7 +197,7 @@ Several answers in one call (`Q2: ... Q5: ...`) are applied in order, then rippl
 
 ### `extend` — add or change scope
 
-1. Treat the request as an additional source. Run steps 2–3 on the delta only, using the existing brief (and its
+1. Treat the request as an additional source. Run steps 2–3 on the delta only, using the existing spec (and its
    original sources, re-read if needed) as context.
 2. Merge into sections: new actors/entities/flows/steps, edits to existing ones. Re-check whether the Goal changes.
 3. Check existing Decisions and open questions against the change: if it contradicts a Decision, add a Blocking question
@@ -208,11 +208,11 @@ Several answers in one call (`Q2: ... Q5: ...`) are applied in order, then rippl
 
 ### `ask` — add a question
 
-1. Search the brief (all sections, Decisions, Changes) and, if cheap, the evidence (code, tracker) for an answer.
+1. Search the spec (all sections, Decisions, Changes) and, if cheap, the evidence (code, tracker) for an answer.
 2. Then:
     - already answered → don't add it; quote where it is answered (e.g. `Decision Q3`, `Entities: Word`) and offer to
       add it anyway;
-    - answered by evidence but not in the brief → propose the answer with evidence and offer to fold it in as a
+    - answered by evidence but not in the spec → propose the answer with evidence and offer to fold it in as a
       Decision instead of a question;
     - duplicate or near-duplicate of an open question → point to it and offer to merge the wording into that ID;
     - otherwise → add it with the next ID, classify Blocking vs Non-blocking, add options `a) b)` with a default when

@@ -19,7 +19,7 @@ const STATUS_ICONS = {
 }
 const STATUS_TONES = {
   Running: 'active',
-  'Writing brief': 'attention',
+  'Writing spec': 'attention',
   'Ready to start': 'attention',
   'Needs you': 'attention',
   Done: 'success',
@@ -36,10 +36,10 @@ const REPLY_TEXTS = {
   changes: (name) => `You requested changes in ${name}`,
   'clarify-again': () => 'You asked to clarify again',
 }
-const BRIEF_TEXTS = {
-  written: 'Clarified: brief written',
-  rechecked: 'Clarified again: brief updated',
-  updated: 'Brief updated',
+const SPEC_TEXTS = {
+  written: 'Clarified: spec written',
+  rechecked: 'Clarified again: spec updated',
+  updated: 'Spec updated',
 }
 const EVENT_ENTRIES = {
   created: () => ({ label: 'Task', text: 'Task created' }),
@@ -48,7 +48,7 @@ const EVENT_ENTRIES = {
   'run-finished': () => ({ label: 'Agent', text: 'Agent finished', tone: 'agent' }),
   'run-failed': ({ error }) => ({ label: 'Agent', text: 'Agent failed', detail: error, tone: 'failed' }),
   'run-stopped': ({ reason }) => ({ label: 'Agent', text: STOP_REASONS[reason] ?? 'Stopped', tone: 'agent' }),
-  brief: ({ change }) => ({ label: 'Brief', text: BRIEF_TEXTS[change] }),
+  spec: ({ change }) => ({ label: 'Spec', text: SPEC_TEXTS[change] }),
   'sub-task': ({ from, to }, name) => ({ label: to ? columnName(to) : 'Removed', text: subTaskChangeText(from, to, name), tone: to }),
   'all-done': () => ({ label: 'Done', text: 'All sub-tasks done', tone: 'done' }),
 }
@@ -73,7 +73,7 @@ let logHeight = null
 let selectedTaskDir = null
 let selectedProjectDir = null
 let manualTab = null
-let brief = null
+let spec = null
 let taskEvents = null
 let branches = null
 let pendingSwitch = null
@@ -111,7 +111,7 @@ const taskState = ({ subTasks }) =>
   TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 
 function statusText(task) {
-  if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing brief'
+  if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
   if (isDone(task)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
@@ -137,7 +137,7 @@ function complexityBadge(complexity) {
 
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
 const statusIcon = (text) =>
-  ['Done', 'Running', 'Writing brief', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+  ['Done', 'Running', 'Writing spec', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const timesText = ({ createdAt, updatedAt }) =>
@@ -169,8 +169,8 @@ const selectedTask = (project) => project?.tasks.find(({ dir }) => dir === selec
 const canClarifyAgain = (task) =>
   task.status !== 'running' && task.subTasks.some(({ state }) => ['todo', 'clarify'].includes(state))
 
-const isProjectRunning = ({ briefStatus, tasks }) =>
-  briefStatus === 'running' || tasks.some(({ status }) => status === 'running')
+const isProjectRunning = ({ specStatus, tasks }) =>
+  specStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
 function renderTask(task) {
   const button = element(
@@ -221,11 +221,11 @@ const EMPTY_VIEW = {
   progress: null,
   showTaskNames: false,
   startAllTaskDir: null,
-  isWritingBrief: false,
+  isWritingSpec: false,
 }
 
 function projectView(project) {
-  const running = project.briefStatus === 'running'
+  const running = project.specStatus === 'running'
   const tasks = project.tasks.filter(isListed)
   return {
     ...EMPTY_VIEW,
@@ -235,13 +235,13 @@ function projectView(project) {
     tone: 'attention',
     path: project.path,
     activity: running ? project.activity ?? 'Starting' : '',
-    errors: [project.briefError],
+    errors: [project.specError],
     canStop: running,
-    clarifyButton: { hidden: running, className: project.brief ? '' : 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' },
+    clarifyButton: { hidden: running, className: project.spec ? '' : 'primary', textContent: project.spec ? 'Clarify again' : 'Clarify' },
     tasks,
     hiddenTasks: project.tasks.length - tasks.length,
     showTaskNames: true,
-    isWritingBrief: running,
+    isWritingSpec: running,
   }
 }
 
@@ -265,7 +265,7 @@ function taskView(project, task) {
     tasks: [task],
     progress: total ? { done: task.subTasks.filter(({ state }) => state === 'done').length, total } : null,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
-    isWritingBrief: running && !total,
+    isWritingSpec: running && !total,
   }
 }
 
@@ -340,7 +340,7 @@ function renderBranches(project) {
 }
 
 const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
-const currentTab = (view) => (manualTab?.dir === view.dir ? manualTab.tab : hasCards(view) ? 'board' : 'brief')
+const currentTab = (view) => (manualTab?.dir === view.dir ? manualTab.tab : hasCards(view) ? 'board' : 'spec')
 
 function renderTabs(view) {
   const tab = currentTab(view)
@@ -349,26 +349,26 @@ function renderTabs(view) {
     button.ariaSelected = String(button.dataset.tab === tab)
   })
   byId('board').hidden = !view.dir || tab !== 'board'
-  byId('brief').hidden = !view.dir || tab !== 'brief'
+  byId('spec').hidden = !view.dir || tab !== 'spec'
   byId('view-button').hidden = tab !== 'board'
 }
 
-function briefPlaceholder(view) {
+function specPlaceholder(view) {
   const prompt = view.prompt ? [element('h5', { textContent: 'Your prompt' }), element('blockquote', { className: 'text', textContent: view.prompt })] : []
-  const state = view.isWritingBrief
-    ? element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the brief…')
-    : element('p', { className: 'muted', textContent: 'No brief yet' })
+  const state = view.isWritingSpec
+    ? element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
+    : element('p', { className: 'muted', textContent: 'No spec yet' })
   return [...prompt, state]
 }
 
-function renderBrief(view) {
-  const article = byId('brief')
-  renderIfChanged('brief', [view.dir, brief, view.isWritingBrief, view.prompt], () => {
-    if (!brief) article.replaceChildren()
-    else if (brief.text !== null) article.innerHTML = markdown.parse(brief.text)
-    else article.replaceChildren(...briefPlaceholder(view))
+function renderSpec(view) {
+  const article = byId('spec')
+  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.prompt], () => {
+    if (!spec) article.replaceChildren()
+    else if (spec.text !== null) article.innerHTML = markdown.parse(spec.text)
+    else article.replaceChildren(...specPlaceholder(view))
   })
-  renderIfChanged('brief-scroll', view.dir, () => { article.scrollTop = 0 })
+  renderIfChanged('spec-scroll', view.dir, () => { article.scrollTop = 0 })
 }
 
 const columnName = (state) => COLUMN_NAMES[state] ?? state
@@ -431,7 +431,7 @@ taskLog.addEventListener('toggle', () => {
 function dragLogDivider(divider, { button, pointerId, clientY: startY }) {
   if (button !== 0) return
   const startHeight = logList.getBoundingClientRect().height
-  const contentHeight = (byId('board').hidden ? byId('brief') : byId('board')).getBoundingClientRect().height
+  const contentHeight = (byId('board').hidden ? byId('spec') : byId('board')).getBoundingClientRect().height
   const maxHeight = Math.max(MIN_LOG_HEIGHT_PX, startHeight + contentHeight - MIN_CONTENT_HEIGHT_PX)
   divider.setPointerCapture(pointerId)
   divider.onpointermove = ({ clientY }) => {
@@ -499,14 +499,14 @@ function emptyBoard(view) {
     const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
     return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
   }
-  const text = view.isWritingBrief ? 'Sub-tasks appear once the brief is written.' : 'No sub-tasks yet.'
+  const text = view.isWritingSpec ? 'Sub-tasks appear once the spec is written.' : 'No sub-tasks yet.'
   return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: text }))
 }
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  const snapshot = [view.dir, view.hiddenTasks, view.isWritingBrief, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
+  const snapshot = [view.dir, view.hiddenTasks, view.isWritingSpec, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
   renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
 }
 
@@ -533,13 +533,13 @@ function render() {
   renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, settings.hideCompleted, sidebar], renderSidebar)
   renderBranches(project)
   const view = selectedView(project)
-  if (brief?.dir !== view.dir) brief = null
+  if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
   renderBreadcrumb(project)
   renderHeader(view)
   renderTabs(view)
   renderBoard(view)
-  renderBrief(view)
+  renderSpec(view)
   renderTaskLog(view, selectedTask(project))
   renderLogLayout()
   renderSettings()
@@ -568,12 +568,12 @@ async function refresh() {
   }
   const [dir, projectDir] = [selectedDir(), projectInView()?.dir]
   const [text, events, projectBranches] = await Promise.all([
-    dir && window.clarity.readBrief(dir),
+    dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     projectDir && window.clarity.readBranches(projectDir),
   ])
   if (dir !== selectedDir()) return
-  brief = { dir, text }
+  spec = { dir, text }
   taskEvents = events && { dir, events }
   branches = projectBranches && { ...projectBranches, projectDir }
   render()

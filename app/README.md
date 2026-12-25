@@ -36,9 +36,9 @@ npm test
    spinner. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
    build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
    delivered after its current run.
-5. **Clarify again** in the header of a task that is not running rechecks its brief and its `To do` and `Clarify` cards
+5. **Clarify again** in the header of a task that is not running rechecks its spec and its `To do` and `Clarify` cards
    against the current code, for example after a rebase. The session updates or removes outdated cards, then continues
-   as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in the task's `brief.md`.
+   as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in the task's `spec.md`.
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
 the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
@@ -46,10 +46,10 @@ its sub-tasks is in, and `Clarify` while it has none. The icon at the end of a s
 whether the agent stopped or failed, or whether the task is ready to start.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
+existing project to `spec.md` in the project directory. **Clarify again** rewrites the spec.
 
 Click a task or a project name in the sidebar to open it. The header shows its status, path and, for a task, how many
-sub-tasks are done. The **Board** and **Brief** tabs switch between the cards and the brief. Without any cards the brief
+sub-tasks are done. The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
 tab opens first, a tab you pick stays selected while the task updates. The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
@@ -58,7 +58,7 @@ The task log is docked below both tabs. Click its title to fold it, drag its top
 kept after a restart. It follows new entries while it is scrolled to the bottom.
 
 The log lists what happened to the task, oldest first: its creation, your replies, starts and requests to clarify again,
-changes of the brief, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
+changes of the spec, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
 
@@ -92,7 +92,7 @@ would need a prompt is denied. Use it on code you trust.
   projects/
     <directory-name>-<path-hash>/
       state.json
-      brief.md
+      spec.md
       tasks/
         <task-id>/
           state.json
@@ -105,12 +105,12 @@ would need a prompt is denied. Use it on code you trust.
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, log height and folding |
-| Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
+| Project `state.json`   | app        | Source path, collapsed or not, project spec status                 |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
-| `events.jsonl`         | app        | Runs, sub-task state changes and brief changes, one event per line |
+| `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
-| `brief.md`             | agent      | Output of `/clarify`, in a project or a task                       |
+| `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |
 | `agent.log`            | app        | Raw output of `claude`                                             |
 

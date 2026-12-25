@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = {
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
-const briefOf = (directory) => path.join(directory, 'brief.md')
+const specOf = (directory) => path.join(directory, 'spec.md')
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 
 function writeJson(file, value) {
@@ -41,7 +41,7 @@ function newTaskId(title, now) {
   return `${timestamp}-${slugify(title)}`
 }
 
-const readBrief = (directory) => (fs.existsSync(briefOf(directory)) ? fs.readFileSync(briefOf(directory), 'utf8') : null)
+const readSpec = (directory) => (fs.existsSync(specOf(directory)) ? fs.readFileSync(specOf(directory), 'utf8') : null)
 
 const readState = (directory) => JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
 
@@ -199,8 +199,8 @@ function listStateDirs(parent) {
 
 function readProject(projectDir) {
   const tasks = listStateDirs(path.join(projectDir, 'tasks')).sort().reverse().map(readTask)
-  const brief = fs.existsSync(briefOf(projectDir)) ? briefOf(projectDir) : null
-  return { ...readState(projectDir), dir: projectDir, brief, tasks }
+  const spec = fs.existsSync(specOf(projectDir)) ? specOf(projectDir) : null
+  return { ...readState(projectDir), dir: projectDir, spec, tasks }
 }
 
 function listProjects(projectsDir) {
@@ -245,8 +245,8 @@ const moveReplies = (replies, from, to) =>
 
 function recoverInterrupted(projectsDir) {
   const projects = listProjects(projectsDir)
-  for (const { dir } of projects.filter(({ briefStatus }) => briefStatus === 'running')) {
-    updateState(dir, { briefStatus: 'interrupted' })
+  for (const { dir } of projects.filter(({ specStatus }) => specStatus === 'running')) {
+    updateState(dir, { specStatus: 'interrupted' })
   }
   const tasks = projects.flatMap((project) => project.tasks)
   for (const { dir } of tasks.filter(({ status }) => status === 'running')) {
@@ -264,20 +264,20 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
-  briefOf,
   createProject,
   createTask,
   listProjects,
   listSubTaskIds,
   moveReplies,
-  readBrief,
   readSettings,
+  readSpec,
   readState,
   readTask,
   recordNewSubTasks,
   recoverInterrupted,
   requestClarification,
   sourceDirOf,
+  specOf,
   startDecisions,
   startAll,
   updateSettings,

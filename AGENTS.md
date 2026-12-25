@@ -50,14 +50,14 @@ things out.
   agent.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
-- Brief sections: `skill/SKILL.md` and `skill/template.md`.
+- Spec sections: `skill/SKILL.md` and `skill/template.md`.
 
 ## Conventions
 
 - Prefer functions over classes. Keep state in files, not in memory, unless it belongs to a running process.
 - Do not comment self-explanatory code.
 - Do not add more runtime dependencies without a strong reason.
-- Render user and agent text with `textContent`, never as HTML. The only exception is `brief.md`, rendered with `marked`
+- Render user and agent text with `textContent`, never as HTML. The only exception is `spec.md`, rendered with `marked`
   with raw HTML escaped.
 - Cover changes in `store.js`, `agent.js`, `events.js`, `git.js` and `log.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

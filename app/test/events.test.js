@@ -25,11 +25,11 @@ function writeAt(file, text, at) {
 
 const writeSubTask = (slug, state, at = CREATED_AT + 1000) =>
   writeAt(subTaskFile(slug), JSON.stringify({ title: `Add ${slug}`, state }), at)
-const writeBrief = (at) => writeAt(store.briefOf(taskDir), '# Echo service', at)
+const writeSpec = (at) => writeAt(store.specOf(taskDir), '# Echo service', at)
 
 const eventsOf = (kind) => readTaskEvents(taskDir).filter((event) => event.kind === kind)
 const transitions = () => eventsOf('sub-task').map(({ subTaskId, from, to }) => [subTaskId, from, to])
-const briefChanges = () => eventsOf('brief').map(({ change }) => change)
+const specChanges = () => eventsOf('spec').map(({ change }) => change)
 
 test('task without recorded events has its creation and replies', () => {
   const [at, later] = [CREATED_AT + 2000, CREATED_AT + 3000]
@@ -141,48 +141,48 @@ test('removing the last unfinished sub-task makes all done', () => {
   assert.equal(readTaskEvents(taskDir).at(-1).kind, 'all-done')
 })
 
-test('brief is recorded at first sight, then at most once per run', () => {
+test('spec is recorded at first sight, then at most once per run', () => {
   const start = (at) => recordEvent(taskDir, { at, kind: 'run-started', resumed: true })
-  writeBrief(CREATED_AT + 1000)
+  writeSpec(CREATED_AT + 1000)
   recordChanges(taskDir)
-  assert.deepEqual(eventsOf('brief'), [{ at: CREATED_AT + 1000, kind: 'brief', change: 'written' }])
+  assert.deepEqual(eventsOf('spec'), [{ at: CREATED_AT + 1000, kind: 'spec', change: 'written' }])
 
   start(CREATED_AT + 2000)
   recordChanges(taskDir)
-  assert.deepEqual(briefChanges(), ['written'])
+  assert.deepEqual(specChanges(), ['written'])
   for (const at of [CREATED_AT + 3000, CREATED_AT + 4000]) {
-    writeBrief(at)
+    writeSpec(at)
     recordChanges(taskDir)
   }
-  assert.deepEqual(eventsOf('brief').slice(1), [{ at: CREATED_AT + 3000, kind: 'brief', change: 'updated' }])
+  assert.deepEqual(eventsOf('spec').slice(1), [{ at: CREATED_AT + 3000, kind: 'spec', change: 'updated' }])
 
   start(CREATED_AT + 5000)
   recordChanges(taskDir)
-  writeBrief(CREATED_AT + 6000)
+  writeSpec(CREATED_AT + 6000)
   recordChanges(taskDir)
-  assert.deepEqual(briefChanges(), ['written', 'updated', 'updated'])
+  assert.deepEqual(specChanges(), ['written', 'updated', 'updated'])
 })
 
-test('brief written in the current run is not reported as updated in it', () => {
+test('spec written in the current run is not reported as updated in it', () => {
   recordEvent(taskDir, { at: CREATED_AT + 1000, kind: 'run-started', resumed: false })
   for (const at of [CREATED_AT + 2000, CREATED_AT + 3000]) {
-    writeBrief(at)
+    writeSpec(at)
     recordChanges(taskDir)
   }
-  assert.deepEqual(briefChanges(), ['written'])
+  assert.deepEqual(specChanges(), ['written'])
 })
 
-test('brief is rechecked only while a request to clarify again is being processed', () => {
+test('spec is rechecked only while a request to clarify again is being processed', () => {
   const runWith = (status, at) => {
     store.updateState(taskDir, { replies: [{ kind: 'clarify-again', at, status }] })
     recordEvent(taskDir, { at, kind: 'run-started', resumed: true })
-    writeBrief(at + 1000)
+    writeSpec(at + 1000)
     recordChanges(taskDir)
   }
-  writeBrief(CREATED_AT + 1000)
+  writeSpec(CREATED_AT + 1000)
   recordChanges(taskDir)
   runWith('sent', CREATED_AT + 2000)
   runWith('handled', CREATED_AT + 4000)
   runWith('queued', CREATED_AT + 6000)
-  assert.deepEqual(briefChanges(), ['written', 'rechecked', 'updated', 'updated'])
+  assert.deepEqual(specChanges(), ['written', 'rechecked', 'updated', 'updated'])
 })

@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { parseEvent } = require('./log')
-const { briefOf, readState, readTask } = require('./store')
+const { readState, readTask, specOf } = require('./store')
 
 const eventsFile = (taskDir) => path.join(taskDir, 'events.jsonl')
 
@@ -43,23 +43,23 @@ function allDoneEvents(events, changes, { subTasks, problems }) {
   return [{ at: Math.max(...changes.map(({ at }) => at)), kind: 'all-done' }]
 }
 
-function briefEvents(taskDir, events, { replies }) {
-  const stats = fs.statSync(briefOf(taskDir), { throwIfNoEntry: false })
+function specEvents(taskDir, events, { replies }) {
+  const stats = fs.statSync(specOf(taskDir), { throwIfNoEntry: false })
   if (!stats) return []
-  const isBrief = ({ kind }) => kind === 'brief'
+  const isSpec = ({ kind }) => kind === 'spec'
   const at = modifiedAt(stats.mtimeMs)
-  if (!events.some(isBrief)) return [{ at, kind: 'brief', change: 'written' }]
+  if (!events.some(isSpec)) return [{ at, kind: 'spec', change: 'written' }]
   const lastStart = events.findLastIndex(({ kind }) => kind === 'run-started')
-  if (lastStart < 0 || at < events[lastStart].at || events.slice(lastStart).some(isBrief)) return []
+  if (lastStart < 0 || at < events[lastStart].at || events.slice(lastStart).some(isSpec)) return []
   const rechecked = replies.some(({ kind, status }) => kind === 'clarify-again' && status === 'sent')
-  return [{ at, kind: 'brief', change: rechecked ? 'rechecked' : 'updated' }]
+  return [{ at, kind: 'spec', change: rechecked ? 'rechecked' : 'updated' }]
 }
 
 function recordChanges(taskDir) {
   const events = readRecordedEvents(taskDir)
   const task = readTask(taskDir)
   const changes = subTaskChanges(taskDir, events, task.subTasks)
-  const recorded = [...briefEvents(taskDir, events, task), ...changes, ...allDoneEvents(events, changes, task)]
+  const recorded = [...specEvents(taskDir, events, task), ...changes, ...allDoneEvents(events, changes, task)]
   recorded.forEach((event) => recordEvent(taskDir, event))
 }
 

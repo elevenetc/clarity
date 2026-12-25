@@ -7,12 +7,12 @@ const { recordChanges, recordEvent } = require('./events')
 const { switchBranch } = require('./git')
 const { parseEvent } = require('./log')
 const {
-  briefOf,
   listSubTaskIds,
   moveReplies,
   readState,
   recordNewSubTasks,
   sourceDirOf,
+  specOf,
   startDecisions,
   updateState,
 } = require('./store')
@@ -183,13 +183,13 @@ function startAgent(taskDir) {
 
 function clarifyProject(projectDir) {
   if (isRunning(projectDir)) return
-  const { path: sourceDir } = updateState(projectDir, { briefStatus: 'running', briefError: null })
+  const { path: sourceDir } = updateState(projectDir, { specStatus: 'running', specError: null })
   runClaude(projectDir, {
     args: baseArguments(projectDir),
     cwd: sourceDir,
-    message: `/clarify ${sourceDir}\n\nWrite the brief to ${briefOf(projectDir)}`,
+    message: `/clarify ${sourceDir}\n\nWrite the spec to ${specOf(projectDir)}`,
     onClose: ({ stopped, error }) =>
-      updateState(projectDir, { briefStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', briefError: error }),
+      updateState(projectDir, { specStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', specError: error }),
   })
 }
 

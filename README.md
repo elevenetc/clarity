@@ -1,13 +1,13 @@
 # Clarity
 
-Turns rough task descriptions into structured briefs, and briefs into merged code, with
+Turns rough task descriptions into structured specs, and specs into merged code, with
 [Claude Code](https://claude.com/claude-code).
 
 Work in progress.
 
 | Directory          | What it is                                                                                          |
 |--------------------|-----------------------------------------------------------------------------------------------------|
-| [`skill`](skill)   | `clarify`, a Claude Code skill that distills a ticket, document or project into a short brief       |
+| [`skill`](skill)   | `clarify`, a Claude Code skill that distills a ticket, document or project into a short spec        |
 | [`app`](app)       | Electron board that clarifies a task, splits it into sub-tasks and implements them with subagents   |
 
 The skill works on its own. The app needs the skill.
@@ -24,14 +24,14 @@ ln -s "$PWD/skill" ~/.claude/skills/clarify
 Then in Claude Code:
 
 ```
-/clarify path/to/spec.md           create a brief from a document, ticket, link or pasted text
+/clarify path/to/requirements.md   create a spec from a document, ticket, link or pasted text
 /clarify ~/dev/my-service          describe an existing project
-/clarify Q2: offset based          answer an open question of the brief
+/clarify Q2: offset based          answer an open question of the spec
 /clarify add endpoint for totals   change the scope
 ```
 
-Briefs are written to `./clarified/` unless you name another path. See [skill/SKILL.md](skill/SKILL.md) for all modes and
-[skill/template.md](skill/template.md) for the brief format.
+Specs are written to `./clarified/` unless you name another path. See [skill/SKILL.md](skill/SKILL.md) for all modes and
+[skill/template.md](skill/template.md) for the spec format.
 
 ## Run the app
 
