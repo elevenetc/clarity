@@ -1,5 +1,6 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'done']
@@ -136,6 +137,16 @@ function attachmentPath(taskDir, name) {
   const file = path.join(attachmentsDirOf(taskDir), name)
   if (!fs.existsSync(file)) throw new Error(`File not found: ${file}`)
   return file
+}
+
+function unsavedAttachmentPath({ name, path: source, data }) {
+  if (source) {
+    checkAttachmentSource(source)
+    return source
+  }
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'clarity-')), safeFileName(name))
+  fs.writeFileSync(copy, data)
+  return copy
 }
 
 function parseDescription(description) {
@@ -518,6 +529,7 @@ module.exports = {
   startDecisions,
   startAll,
   stillStopped,
+  unsavedAttachmentPath,
   updateSettings,
   updateState,
 }

@@ -266,6 +266,28 @@ test('task without attachments has no attachment to find', () => {
   assert.throws(() => store.attachmentPath(taskDir, 'notes.txt'), /Unknown attachment/)
 })
 
+test('opens the original of an attached file before the task exists', () => {
+  const attachment = writeSource('notes.txt', 'notes')
+  assert.equal(store.unsavedAttachmentPath(attachment), attachment.path)
+  fs.rmSync(attachment.path)
+  assert.throws(() => store.unsavedAttachmentPath(attachment), /File not found: .*notes\.txt/)
+  assert.throws(() => store.unsavedAttachmentPath({ name: 'source', path: sourceDir }), /Only files can be attached/)
+})
+
+test('opens pasted data as a separate temporary copy with a safe name', () => {
+  const copies = ['image.png', 'image.png', '../../evil.png'].map((name) => store.unsavedAttachmentPath(pasted(name, 'pixels')))
+  try {
+    assert.deepEqual(copies.map((copy) => path.basename(copy)), ['image.png', 'image.png', 'evil.png'])
+    assert.equal(new Set(copies).size, copies.length)
+    for (const copy of copies) {
+      assert.equal(path.dirname(path.dirname(copy)), path.resolve(os.tmpdir()))
+      assert.equal(fs.readFileSync(copy, 'utf8'), 'pixels')
+    }
+  } finally {
+    copies.forEach((copy) => fs.rmSync(path.dirname(copy), { recursive: true }))
+  }
+})
+
 test('attachments with equal names get a free suffix', () => {
   const taskDir = createTask({
     attachments: [
