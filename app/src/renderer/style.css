@@ -314,6 +314,7 @@ main > header { padding: 16px 16px 8px; }
   min-height: 0;
   padding: 20px max(16px, (100% - 760px) / 2) var(--tab-actions-clearance);
   overflow: auto;
+  scroll-padding-bottom: var(--tab-actions-clearance);
   color: var(--sub);
   font-size: 14px;
   line-height: 1.6;
@@ -321,6 +322,18 @@ main > header { padding: 16px 16px 8px; }
 #spec h5 { margin-bottom: 8px; color: var(--muted); font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; }
 #spec > .section-title:not(:first-child) { margin-top: 32px; }
 #spec > blockquote.text { color: var(--text); font-size: 15px; }
+#draft-text {
+  display: block;
+  min-height: 200px;
+  margin: 1em 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  resize: none;
+  field-sizing: content;
+}
 #spec .attachments { font-size: 13px; line-height: 1.45; }
 #spec .attachments li { padding: 0; }
 #spec .attachments button { min-width: 0; min-height: 28px; padding: 0 8px; border: none; background: none; color: var(--text); font-weight: 400; }

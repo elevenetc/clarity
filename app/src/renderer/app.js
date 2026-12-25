@@ -81,6 +81,9 @@ let openTaskDir = null
 let openSubTaskId = null
 let logDir = null
 let attachments = []
+// `projects` can be older than the last typed text or a pressed Implement.
+const draftTexts = new Map()
+const implementedDrafts = new Set()
 const rendered = {}
 
 function element(tag, properties = {}, ...children) {
@@ -400,19 +403,63 @@ function specBody({ isWritingSpec }) {
 
 function specContent(view) {
   if (!view.brief) return [specBody(view)]
-  const brief = [
+  return [
     sectionTitle('Brief'),
     element('blockquote', { className: 'text', textContent: view.brief }),
     ...attachedFiles(view),
+    sectionTitle('Spec'),
+    specBody(view),
   ]
-  return view.isDraft ? brief : [...brief, sectionTitle('Spec'), specBody(view)]
+}
+
+function saveDraftText(taskDir, text, error) {
+  if (!text.trim()) return
+  draftTexts.set(taskDir, text)
+  window.clarity.describeDraft(taskDir, text).then(
+    () => { error.textContent = '' },
+    (failure) => { error.textContent = failure.message },
+  )
+}
+
+function draftContent({ dir, brief }) {
+  const error = element('p', { className: 'error' })
+  const oninput = ({ target }) => {
+    saveDraftText(dir, target.value, error)
+    updateDraftControls(dir)
+  }
+  return [
+    sectionTitle('Brief'),
+    element('textarea', { id: 'draft-text', ariaLabel: 'Brief', value: draftTexts.get(dir) ?? brief, oninput }),
+    error,
+    element('div', { id: 'draft-files' }),
+  ]
+}
+
+function updateDraftControls(taskDir) {
+  const field = byId('draft-text')
+  field.readOnly = implementedDrafts.has(taskDir)
+  byId('implement').disabled = field.readOnly || !field.value.trim()
+}
+
+// The text field stays the same node while the user types, so its content must not be part of the snapshot.
+function renderDraft(view) {
+  renderIfChanged('spec', [view.dir, 'draft'], () => {
+    byId('spec').replaceChildren(...draftContent(view))
+    byId('implement').onclick = () => runAction(() => implementDraft(view.dir))
+    delete rendered['draft-files']
+  })
+  renderIfChanged('draft-files', view.attachments, () => byId('draft-files').replaceChildren(...attachedFiles(view)))
+  updateDraftControls(view.dir)
 }
 
 function renderSpec(view) {
   const article = byId('spec')
-  renderIfChanged('spec', [view.dir, spec, view.isDraft, view.isWritingSpec, view.brief, view.attachments], () => {
-    article.replaceChildren(...(spec ? specContent(view) : []))
-  })
+  if (view.isDraft) renderDraft(view)
+  else {
+    renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.brief, view.attachments], () => {
+      article.replaceChildren(...(spec ? specContent(view) : []))
+    })
+  }
   renderIfChanged('spec-scroll', view.dir, () => { article.scrollTop = 0 })
 }
 
@@ -627,6 +674,18 @@ async function runAction(action) {
     await refresh()
   } catch (error) {
     byId('task-error').textContent = error.message
+  }
+}
+
+async function implementDraft(taskDir) {
+  implementedDrafts.add(taskDir)
+  updateDraftControls(taskDir)
+  try {
+    await window.clarity.implementDraft(taskDir, byId('draft-text').value)
+  } catch (error) {
+    implementedDrafts.delete(taskDir)
+    render()
+    throw error
   }
 }
 
@@ -888,7 +947,6 @@ byId('clarify').addEventListener('click', () => runAction(() => {
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedDir())))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
-byId('implement').addEventListener('click', () => runAction(() => window.clarity.implementDraft(selectedTaskDir)))
 byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))
 
 const logDivider = byId('log-divider')
