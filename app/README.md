@@ -26,7 +26,7 @@ npm test
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
    directory. Nothing is pushed.
-   With **Start implementation automatically** off it stops after the split and leaves the sub-tasks in `To do`.
+   With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
    **Start implementation** in the header implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
