@@ -290,7 +290,6 @@ function renderHeader(view) {
   Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
-  byId('resume').hidden = !view.canResume
   renderProgress(view.progress)
 }
 
@@ -351,6 +350,7 @@ function renderTabActions(view) {
   byId('start-all').hidden = tab !== 'board' || !view.startAllTaskDir
   byId('stop').hidden = tab !== 'spec' || !view.canStop
   Object.assign(byId('clarify'), { textContent: view.clarifyLabel, hidden: tab !== 'spec' || !view.clarifyLabel })
+  byId('resume').hidden = tab !== 'spec' || !view.canResume
 }
 
 function specPlaceholder(view) {

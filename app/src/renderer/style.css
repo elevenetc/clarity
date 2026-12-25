@@ -187,7 +187,7 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .status.success { color: var(--success); }
 .status.error { color: var(--error); }
 #task-error { margin-top: 6px; }
-#progress { display: grid; gap: 4px; margin: 4px 12px 0 0; }
+#progress { display: grid; gap: 4px; margin-top: 4px; }
 #progress .segments { display: flex; gap: 3px; width: 140px; }
 #progress .segments span { flex: 1; height: 5px; border-radius: 3px; background: var(--border); }
 #progress .segments .filled { background: var(--success); }
@@ -340,7 +340,7 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .markdown :is(th, td) { padding: 6px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
 .markdown blockquote { margin: 1em 0; padding: 12px 16px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--surface); }
 
-#tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; flex: none; height: 0; padding: 0 16px; }
+#tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; flex: none; height: 0; padding: 0 16px; }
 #tab-actions button { margin-bottom: 12px; }
 
 .divider { position: relative; z-index: 1; flex: none; height: 1px; background: var(--border); cursor: row-resize; user-select: none; touch-action: none; }
