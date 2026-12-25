@@ -94,11 +94,11 @@
 
   <dialog id="sub-task-dialog">
     <form>
-      <h2></h2>
-      <div id="sub-task-status">
+      <header>
+        <h2></h2>
         <p id="sub-task-state" class="muted"></p>
-        <span id="sub-task-links"></span>
-      </div>
+      </header>
+      <dl id="sub-task-details"></dl>
       <p id="sub-task-description" class="text"></p>
       <section id="sub-task-log" hidden>
         <h3 class="muted"></h3>
@@ -136,6 +136,7 @@
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M1 4h3m4 0h7M1 12h7m4 0h3M4 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></symbol>
     <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1 4Q1 3 2 3H6L8 5H14Q15 5 15 6V12Q15 13 14 13H2Q1 13 1 12Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><path d="M6 5h8q1 0 1 1v8q0 1-1 1H6q-1 0-1-1V6q0-1 1-1zM11 5V2q0-1-1-1H2Q1 1 1 2v8q0 1 1 1h3"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
     <symbol id="i-branch" viewBox="0 0 16 16"><path d="M4 1v10M4 11Q4 7 11 7Q13 7 13 5M11 3a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 13a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></symbol>
@@ -158,21 +159,6 @@
   <template id="play-icon">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M7 4v16l13-8Z"/>
-    </svg>
-  </template>
-
-  <template id="branch-icon">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="6" cy="5" r="2.5"/>
-      <circle cx="6" cy="19" r="2.5"/>
-      <circle cx="18" cy="7" r="2.5"/>
-      <path d="M6 7.5v9M18 9.5c0 4-6 3.5-11 7"/>
-    </svg>
-  </template>
-
-  <template id="folder-icon">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/>
     </svg>
   </template>
 
