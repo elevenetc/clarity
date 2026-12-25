@@ -8,6 +8,7 @@ const COLUMNS = [
 ]
 const COLUMN_NAMES = Object.fromEntries(COLUMNS)
 const TASK_STATE_PRIORITY = ['clarify', 'review', 'in_progress', 'waiting', 'todo', 'done']
+const RECHECKED_STATES = ['todo', 'clarify']
 const PROJECT_DOTS = { attention: 'Needs you', running: 'Running' }
 const MAX_PROJECT_DOTS = 3
 const STOP_REASONS = {
@@ -168,8 +169,20 @@ const projectInView = () =>
 
 const selectedTask = (project) => project?.tasks.find(({ dir }) => dir === selectedTaskDir) ?? null
 
+// The first spec has no sub-tasks yet. A recheck ends with the first change of a sub-task that it does not touch itself.
+function isSpecPhase({ subTasks, replies }) {
+  if (!subTasks.length) return true
+  const recheck = replies.findLast(({ kind, status }) => kind === 'clarify-again' && status !== 'handled')
+  return Boolean(recheck) && !subTasks.some(({ state, updatedAt }) => !RECHECKED_STATES.includes(state) && updatedAt > recheck.at)
+}
+
+const canStop = (task) => task.status === 'running' && !task.stopReason
+
+const stoppableTaskDirs = (tasks) =>
+  tasks.filter((task) => task.subTasks.length && canStop(task)).map(({ dir }) => dir)
+
 const canClarifyAgain = (task) =>
-  task.status !== 'running' && task.subTasks.some(({ state }) => ['todo', 'clarify'].includes(state))
+  task.status !== 'running' && task.subTasks.some(({ state }) => RECHECKED_STATES.includes(state))
 
 const isProjectRunning = ({ specStatus, tasks }) =>
   specStatus === 'running' || tasks.some(({ status }) => status === 'running')
@@ -241,13 +254,15 @@ const EMPTY_VIEW = {
   brief: null,
   attachments: [],
   errors: [],
-  canStop: false,
-  canResume: false,
+  canStopSpec: false,
+  canResumeSpec: false,
+  canResumeBoard: false,
   clarifyLabel: null,
   tasks: [],
   hiddenTasks: 0,
   showTaskNames: false,
   startAllTaskDir: null,
+  stoppableTaskDirs: [],
   isWritingSpec: false,
   isDraft: false,
 }
@@ -262,11 +277,12 @@ function projectView(project) {
     status: running ? 'Describing project' : '',
     path: project.path,
     errors: [project.specError],
-    canStop: running,
+    canStopSpec: running,
     clarifyLabel: running ? null : project.spec ? 'Re-Spec' : 'Clarify',
     tasks,
     hiddenTasks: project.tasks.length - tasks.length,
     showTaskNames: true,
+    stoppableTaskDirs: stoppableTaskDirs(tasks),
     isWritingSpec: running,
   }
 }
@@ -299,11 +315,13 @@ function taskView(project, task) {
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
     errors: [task.error, draftFileErrors.get(task.dir), ...task.problems],
-    canStop: running,
-    canResume: canResume(task),
+    canStopSpec: canStop(task) && isSpecPhase(task),
+    canResumeSpec: canResume(task) && isSpecPhase(task),
+    canResumeBoard: canResume(task),
     clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
     tasks: [task],
     startAllTaskDir: canStartAll(task) ? task.dir : null,
+    stoppableTaskDirs: stoppableTaskDirs([task]),
     isWritingSpec: running && !progress,
     isDraft: isDraft(task),
   }
@@ -394,9 +412,11 @@ function renderTabs(view) {
 function renderTabActions(view) {
   const tab = currentTab(view)
   byId('start-all').hidden = tab !== 'board' || !view.startAllTaskDir
-  byId('stop').hidden = tab !== 'spec' || !view.canStop
+  byId('stop-all').hidden = tab !== 'board' || !view.stoppableTaskDirs.length
+  byId('stop-all').onclick = () => runAction(() => window.clarity.stopAll(view.stoppableTaskDirs))
+  byId('stop').hidden = tab !== 'spec' || !view.canStopSpec
   Object.assign(byId('clarify'), { textContent: view.clarifyLabel, hidden: tab !== 'spec' || !view.clarifyLabel })
-  byId('resume').hidden = tab !== 'spec' || !view.canResume
+  byId('resume').hidden = tab === 'spec' ? !view.canResumeSpec : !view.canResumeBoard
   byId('implement').hidden = tab !== 'spec' || !view.isDraft
 }
 

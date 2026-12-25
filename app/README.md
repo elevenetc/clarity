@@ -111,8 +111,13 @@ from the sidebar and their cards from the project board. Their projects stay lis
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
 it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns.
 
-**Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the icon at the end
-of the sidebar row shows why the task stopped. **Resume** in the same corner continues from the saved state. Tasks
+**Stop** in the bottom right corner of the **Spec** tab stops the agent while it writes the spec, the first one or a
+**Re-Spec**. Once the implementation has started, only **Stop All** in the same corner of the **Board** tab stops it. On
+the board of a project it stops all running tasks that have cards. Both buttons are shown only while there is something to
+stop.
+
+Closing the app interrupts the agents too. The icon at the end of the sidebar row shows why a task stopped. **Resume** on
+the **Board** tab of a task, or on its **Spec** tab if the spec is not finished, continues from the saved state. Tasks
 interrupted by closing the app, or by the app crashing, resume on their own at the next start.
 
 ## Permissions
