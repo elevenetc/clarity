@@ -110,7 +110,10 @@ const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ stat
 const taskState = ({ subTasks }) =>
   TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 
+const isDraft = (task) => task.status === 'draft'
+
 function statusText(task) {
+  if (isDraft(task)) return 'Draft'
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
   if (isDone(task)) return 'Done'
@@ -136,7 +139,7 @@ function complexityBadge(complexity) {
 }
 
 const statusIcon = (text) =>
-  ['Done', 'Running', 'Writing spec', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+  ['Draft', 'Done', 'Running', 'Writing spec', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -150,7 +153,7 @@ const canContinue = (task, subTask) =>
   subTask.started && subTask.state !== 'done' && !unmetDependencies(task, subTask).length
 
 function canResume(task) {
-  if (task.status === 'running') return false
+  if (isDraft(task) || task.status === 'running') return false
   if (task.status !== 'idle') return true
   if (!task.subTasks.length) return true
   return !task.subTasks.some(needsUser) && task.subTasks.some((subTask) => canContinue(task, subTask))
@@ -169,11 +172,18 @@ const canClarifyAgain = (task) =>
 const isProjectRunning = ({ specStatus, tasks }) =>
   specStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
+function taskIcon(task) {
+  const status = statusText(task)
+  if (status === 'Draft') return iconBadge('draft', status)
+  if (status === 'Writing spec') return spinner(status)
+  return stateBadge(taskState(task))
+}
+
 function renderTask(task) {
   const button = element(
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
-    statusText(task) === 'Writing spec' ? spinner('Writing spec') : stateBadge(taskState(task)),
+    taskIcon(task),
     element('span', { textContent: task.title }),
     statusIcon(statusText(task)),
   )
@@ -219,6 +229,7 @@ const EMPTY_VIEW = {
   showTaskNames: false,
   startAllTaskDir: null,
   isWritingSpec: false,
+  isDraft: false,
 }
 
 function projectView(project) {
@@ -278,6 +289,7 @@ function taskView(project, task) {
     tasks: [task],
     startAllTaskDir: canStartAll(task) ? task.dir : null,
     isWritingSpec: running && !progress,
+    isDraft: isDraft(task),
   }
 }
 
@@ -365,6 +377,7 @@ function renderTabActions(view) {
   byId('stop').hidden = tab !== 'spec' || !view.canStop
   Object.assign(byId('clarify'), { textContent: view.clarifyLabel, hidden: tab !== 'spec' || !view.clarifyLabel })
   byId('resume').hidden = tab !== 'spec' || !view.canResume
+  byId('implement').hidden = tab !== 'spec' || !view.isDraft
 }
 
 function attachedFiles({ dir, attachments }) {
@@ -387,18 +400,17 @@ function specBody({ isWritingSpec }) {
 
 function specContent(view) {
   if (!view.brief) return [specBody(view)]
-  return [
+  const brief = [
     sectionTitle('Brief'),
     element('blockquote', { className: 'text', textContent: view.brief }),
     ...attachedFiles(view),
-    sectionTitle('Spec'),
-    specBody(view),
   ]
+  return view.isDraft ? brief : [...brief, sectionTitle('Spec'), specBody(view)]
 }
 
 function renderSpec(view) {
   const article = byId('spec')
-  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.brief, view.attachments], () => {
+  renderIfChanged('spec', [view.dir, spec, view.isDraft, view.isWritingSpec, view.brief, view.attachments], () => {
     article.replaceChildren(...(spec ? specContent(view) : []))
   })
   renderIfChanged('spec-scroll', view.dir, () => { article.scrollTop = 0 })
@@ -755,10 +767,11 @@ const attachmentsFrom = ({ files }) => [...files].map((file) => ({ file, path: w
 const attachmentInput = async ({ file, path }) =>
   path ? { name: file.name, path } : { name: file.name, data: new Uint8Array(await file.arrayBuffer()) }
 
-submitWith(taskDialog, async (data) => {
+submitWith(taskDialog, async (data, submitter) => {
   const taskDir = await window.clarity.createTask({
     ...Object.fromEntries(data),
     auto: data.has('auto'),
+    draft: submitter?.value === 'draft',
     attachments: await Promise.all(attachments.map(attachmentInput)),
   })
   selectedProjectDir = null
@@ -875,6 +888,7 @@ byId('clarify').addEventListener('click', () => runAction(() => {
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedDir())))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
+byId('implement').addEventListener('click', () => runAction(() => window.clarity.implementDraft(selectedTaskDir)))
 byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))
 
 const logDivider = byId('log-divider')

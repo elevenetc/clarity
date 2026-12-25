@@ -53,6 +53,7 @@
       <button id="stop" hidden><svg class="icon"><use href="#i-stop"/></svg>Stop</button>
       <button id="clarify" class="primary" hidden>Re-Spec</button>
       <button id="resume" class="primary" hidden>Resume</button>
+      <button id="implement" class="primary" hidden>Implement</button>
       <button id="start-all" class="primary" hidden>Start ToDo</button>
     </div>
     <div id="log-divider" class="divider" role="separator" aria-orientation="horizontal"></div>
@@ -83,7 +84,8 @@
           <span>Auto start</span>
         </label>
         <button type="button" data-close>Cancel</button>
-        <button class="primary" data-needs-text>Add</button>
+        <button value="draft" data-needs-text>Save as Draft</button>
+        <button class="primary" data-needs-text>Implement</button>
       </div>
     </form>
     <div id="drop-overlay" hidden>Drop here</div>
@@ -163,6 +165,12 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10"/>
       <path d="M12 6v6l4 3"/>
+    </svg>
+  </template>
+
+  <template id="draft-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 20l1-5L16 4l4 4L9 19ZM13 7l4 4"/>
     </svg>
   </template>
 

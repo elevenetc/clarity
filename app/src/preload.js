@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('clarity', {
   chooseDirectory: () => call('choose-directory'),
   pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
+  implementDraft: (taskDir) => call('implement-draft', taskDir),
   createProject: (sourceDir) => call('create-project', sourceDir),
   copyText: (text) => call('copy-text', text),
   openDirectory: (directory) => call('open-directory', directory),

@@ -40,6 +40,25 @@ test('creates a task with readable id in the project of its path', () => {
   assert.equal(store.sourceDirOf(taskDir), project.path)
 })
 
+test('draft becomes a normal task once and keeps its content', () => {
+  const taskDir = createTask({ draft: true, auto: false, attachments: [pasted('notes.txt', 'notes')] })
+  const draft = store.readState(taskDir)
+  assert.equal(draft.status, 'draft')
+  assert.equal(store.listProjects(projectsDir)[0].tasks[0].status, 'draft')
+  store.implementDraft(taskDir)
+  assert.deepEqual(store.readState(taskDir), { ...draft, status: 'idle' })
+  assert.throws(() => store.implementDraft(taskDir), /not a draft/)
+})
+
+test('only a draft can be implemented', () => {
+  const taskDir = createTask()
+  for (const status of ['idle', 'running', 'interrupted', 'failed']) {
+    const state = store.updateState(taskDir, { status })
+    assert.throws(() => store.implementDraft(taskDir), /not a draft/)
+    assert.deepEqual(store.readState(taskDir), state)
+  }
+})
+
 test('short name saved by the agent replaces the title, but not the state', () => {
   const taskDir = createTask()
   const titleWith = (content) => {
@@ -381,6 +400,13 @@ test('returns tasks to resume: stopped by app quit or crash, not by the user', (
   const resumed = store.recoverInterrupted(projectsDir)
   assert.deepEqual(resumed.sort(), [quit, crashed].sort())
   assert.equal(store.readState(quit).stopReason, 'app-quit')
+})
+
+test('app start neither changes nor resumes a draft', () => {
+  const taskDir = createTask({ draft: true })
+  const draft = store.readState(taskDir)
+  assert.deepEqual(store.recoverInterrupted(projectsDir), [])
+  assert.deepEqual(store.readState(taskDir), draft)
 })
 
 test('creates a project without tasks and finds its spec', () => {

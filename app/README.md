@@ -16,12 +16,15 @@ npm test
 
 ## How it works
 
-1. **New task** (`Cmd+N`) takes a description and an existing directory, `Cmd+Enter` creates the task.
+1. **New task** (`Cmd+N`) takes a description and an existing directory. **Implement** or `Cmd+Enter` creates the task and
+   starts working on it. **Save as Draft** only stores it with its files and the **Auto start** choice: no session runs
+   until you press **Implement** in the bottom right corner of its **Spec** tab.
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
    files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field, the cross removes
    one. The files are copied to the task directory, and the session reads them before it clarifies the task. Folders
    cannot be attached. If the clipboard has both text and an image of it, the text is pasted.
-   A directory is a project, and the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
+   A directory is a project, and the task is stored under it in `~/.clarity/projects`. To implement the task, the app
+   starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
@@ -48,9 +51,9 @@ npm test
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
 the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
-its sub-tasks is in. While it has none, it shows a spinner if the agent is writing the spec, and `Clarify` otherwise. The
-icon at the end of a sidebar row is different: it shows whether the agent stopped or failed, or whether the task is ready
-to start.
+its sub-tasks is in. While it has none, it shows a spinner if the agent is writing the spec, and `Clarify` otherwise.
+A draft has a pencil icon instead. The icon at the end of a sidebar row is different: it shows whether the agent stopped
+or failed, or whether the task is ready to start.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
@@ -58,12 +61,12 @@ existing project to `spec.md` in the project directory. **Re-Spec** in its **Spe
 Click a task or a project name in the sidebar to open it. The header shows its path and status. The status of a task is
 a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and all sub-tasks. A finished step has
 a check icon, the step the agent works on a spinner, and other steps have no icon. While the agent is not working on an
-unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`.
+unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`. For a draft it is `Draft`.
 
 The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
 tab opens first, a tab you pick stays selected while the task updates. The **Spec** tab of a task starts with the brief:
 its description as you wrote it and the attached files, click a file to open it in its default app. The spec, or the
-progress of writing it, follows. The board leaves out empty columns by default.
+progress of writing it, follows. A draft shows only the brief. The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
