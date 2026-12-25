@@ -116,6 +116,7 @@ function registerHandlers() {
   })
   handle('resume', startAgent)
   handle('stop', (dir) => stopAgent(dir))
+  handle('stop-all', (taskDirs) => taskDirs.forEach((taskDir) => stopAgent(taskDir)))
   handle('collapse', (projectDir, collapsed) => { updateState(projectDir, { collapsed }) })
 }
 
