@@ -18,11 +18,8 @@ const STATUS_ICONS = {
   'Ready to start': 'play',
 }
 const STATUS_TONES = {
-  Running: 'active',
-  'Writing spec': 'attention',
   'Ready to start': 'attention',
   'Needs you': 'attention',
-  Done: 'success',
   Failed: 'error',
 }
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
@@ -207,6 +204,7 @@ const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(render
 const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
+  steps: [],
   status: '',
   tone: '',
   path: '',
@@ -244,15 +242,32 @@ function projectView(project) {
   }
 }
 
+function taskProgress({ subTasks }) {
+  if (!subTasks.length) return null
+  return { done: subTasks.filter(({ state }) => state === 'done').length, total: subTasks.length }
+}
+
+function taskSteps(task, progress) {
+  const running = task.status === 'running'
+  const finished = statusText(task) === 'Done'
+  const counter = progress ? ` (${progress.done}/${progress.total})` : ''
+  return [
+    { name: 'Spec', state: progress ? 'finished' : running ? 'running' : null },
+    { name: `In progress${counter}`, state: finished ? 'finished' : running && progress ? 'running' : null },
+    { name: 'Done', state: finished ? 'finished' : null },
+  ]
+}
+
 function taskView(project, task) {
   const running = task.status === 'running'
   const status = statusText(task)
-  const total = task.subTasks.length
+  const progress = taskProgress(task)
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: task.title,
-    status,
+    steps: taskSteps(task, progress),
+    status: running || status === 'Done' ? '' : status,
     tone: STATUS_TONES[status] ?? '',
     path: project.path,
     prompt: task.description ?? null,
@@ -262,9 +277,9 @@ function taskView(project, task) {
     canResume: canResume(task),
     clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
     tasks: [task],
-    progress: total ? { done: task.subTasks.filter(({ state }) => state === 'done').length, total } : null,
+    progress,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
-    isWritingSpec: running && !total,
+    isWritingSpec: running && !progress,
   }
 }
 
@@ -287,8 +302,21 @@ function renderProgress(progress) {
   })
 }
 
+function renderStep({ name, state }, index, steps) {
+  const icon = state && (state === 'finished' ? iconBadge('done', 'Finished') : spinner('Running'))
+  const isLast = index === steps.length - 1
+  return element('li', {}, ...(icon ? [icon] : []), name, ...(isLast ? [] : [symbolIcon('chevron-right')]))
+}
+
+function renderSteps(steps) {
+  const list = byId('task-steps')
+  list.hidden = !steps.length
+  renderIfChanged('steps', steps, () => list.replaceChildren(...steps.map(renderStep)))
+}
+
 function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
+  renderSteps(view.steps)
   Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')

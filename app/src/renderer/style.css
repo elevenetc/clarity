@@ -180,11 +180,14 @@ main > header { display: flex; align-items: flex-start; gap: 8px; padding: 16px 
 main > header > div:first-child { flex: 1; min-width: 0; }
 #task-title { margin: -3px 0 4px; overflow-wrap: anywhere; }
 #task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-state:has(#task-steps:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+#task-steps { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 0; padding: 0; color: var(--muted); font-weight: 500; list-style: none; }
+#task-steps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#task-steps li:has(.badge, .spinner) { color: var(--text); }
+#task-steps .icon { color: var(--muted); }
 .status { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--muted); font-weight: 500; }
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.status.active { color: var(--accent); }
 .status.attention { color: var(--attention); }
-.status.success { color: var(--success); }
 .status.error { color: var(--error); }
 #task-error { margin-top: 6px; }
 #progress { display: grid; gap: 4px; margin-top: 4px; }
