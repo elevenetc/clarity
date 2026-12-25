@@ -66,8 +66,8 @@ existing project to `spec.md` in the project directory. **Re-Spec** in its **Spe
 
 Click a task or a project name in the sidebar to open it. The header shows its path and status. The status of a task is
 a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and all sub-tasks. A finished step has
-a check icon, the step the agent works on a spinner, and other steps have no icon. While the agent is not working on an
-unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`. For a draft it is `Draft`.
+a check icon, the step the agent works on a spinner, and other steps have no icon. The pipeline does not say why an
+unfinished task is not running: the icons in the sidebar do, and the header shows the error of a failed run.
 
 The **Spec** and **Board** tabs switch between the spec and the cards. **Board** is shown only if the task or project has
 cards, including hidden ones. A draft or a task whose first spec is not finished has only **Spec**. With cards **Board**
@@ -112,9 +112,9 @@ never hidden. Turn off **Show sub-task details** to hide the note on sub-task ca
 it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns on the
 task and project boards.
 
-**Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the task shows why
-it stopped. **Resume** in the same corner continues from the saved state. Tasks interrupted by closing the app, or by the
-app crashing, resume on their own at the next start.
+**Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the icon at the end
+of the sidebar row shows why the task stopped. **Resume** in the same corner continues from the saved state. Tasks
+interrupted by closing the app, or by the app crashing, resume on their own at the next start.
 
 ## Permissions
 

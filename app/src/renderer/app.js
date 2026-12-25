@@ -19,11 +19,6 @@ const STATUS_ICONS = {
   Failed: 'failed',
   'Ready to start': 'play',
 }
-const STATUS_TONES = {
-  'Ready to start': 'attention',
-  'Needs you': 'attention',
-  Failed: 'error',
-}
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
 const MIN_LOG_HEIGHT_PX = 80
@@ -242,7 +237,6 @@ const EMPTY_VIEW = {
   title: 'No tasks yet',
   steps: [],
   status: '',
-  tone: '',
   path: '',
   brief: null,
   attachments: [],
@@ -266,7 +260,6 @@ function projectView(project) {
     dir: project.dir,
     title: '',
     status: running ? 'Describing project' : '',
-    tone: 'attention',
     path: project.path,
     errors: [project.specError],
     canStop: running,
@@ -296,15 +289,12 @@ function taskSteps(task, progress) {
 
 function taskView(project, task) {
   const running = task.status === 'running'
-  const status = statusText(task)
   const progress = taskProgress(task)
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: task.title,
     steps: taskSteps(task, progress),
-    status: running || status === 'Done' ? '' : status,
-    tone: STATUS_TONES[status] ?? '',
     path: project.path,
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
@@ -340,7 +330,7 @@ function renderSteps(steps) {
 function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   renderSteps(view.steps)
-  Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
+  Object.assign(byId('task-status'), { textContent: view.status, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
 }

@@ -183,15 +183,12 @@ main > .titlebar { padding: 0 16px; border-bottom: 1px solid var(--border); colo
 main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 16px 16px 8px; }
 #task-title { flex: 1 1 200px; margin-top: -3px; overflow-wrap: anywhere; }
 #task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-state:has(#task-steps:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
 #task-steps { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 0; padding: 0; color: var(--muted); font-weight: 500; list-style: none; }
 #task-steps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 #task-steps li:has(.badge, .spinner) { color: var(--text); }
 #task-steps .icon { color: var(--muted); }
-.status { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--muted); font-weight: 500; }
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--attention); font-weight: 500; }
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.status.attention { color: var(--attention); }
-.status.error { color: var(--error); }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
