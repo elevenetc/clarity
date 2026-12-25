@@ -47,14 +47,17 @@
       <label>Hide empty columns<input type="checkbox" role="switch" name="hideEmptyColumns" data-setting></label>
       <p class="muted">Applies to project and task boards</p>
     </div>
-    <div id="board" role="tabpanel"></div>
-    <article id="spec" class="markdown" role="tabpanel" hidden></article>
-    <div id="tab-actions">
-      <button id="stop" hidden><svg class="icon"><use href="#i-stop"/></svg>Stop</button>
-      <button id="clarify" class="primary" hidden>Re-Spec</button>
-      <button id="resume" class="primary" hidden>Resume</button>
-      <button id="implement" class="primary" hidden>Implement</button>
-      <button id="start-all" class="primary" hidden>Start ToDo</button>
+    <div id="tab-content">
+      <div id="board" role="tabpanel"></div>
+      <article id="spec" class="markdown" role="tabpanel" hidden></article>
+      <div id="tab-actions">
+        <button id="stop" hidden><svg class="icon"><use href="#i-stop"/></svg>Stop</button>
+        <button id="clarify" class="primary" hidden>Re-Spec</button>
+        <button id="resume" class="primary" hidden>Resume</button>
+        <button id="implement" class="primary" hidden>Implement</button>
+        <button id="start-all" class="primary" hidden>Start ToDo</button>
+      </div>
+      <div id="draft-drop-overlay" class="drop-overlay" hidden>Drop here</div>
     </div>
     <div id="log-divider" class="divider" role="separator" aria-orientation="horizontal"></div>
     <details id="task-log" hidden>
@@ -88,7 +91,7 @@
         <button class="primary" data-needs-text>Implement</button>
       </div>
     </form>
-    <div id="drop-overlay" hidden>Drop here</div>
+    <div id="dialog-drop-overlay" class="drop-overlay" hidden>Drop here</div>
   </dialog>
 
   <dialog id="sub-task-dialog">

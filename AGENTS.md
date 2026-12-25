@@ -41,7 +41,8 @@ things out.
   `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
   `app/README.md`.
 - Task statuses: `store.js` and `agent.js` write `status` to `state.json`, `statusText` in `renderer/app.js` turns it into
-  text. Only `implementDraft` in `store.js` ends the status `draft`. The description changes only while a task is a draft.
+  text. Only `implementDraft` in `store.js` ends the status `draft`. The description and the attachments change only while
+  a task is a draft.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.

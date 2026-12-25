@@ -59,7 +59,6 @@ const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
 const attachmentList = byId('attachments')
-const dropOverlay = byId('drop-overlay')
 const settingInputs = document.querySelectorAll('[data-setting]')
 const branchSelect = byId('branch')
 const taskLog = byId('task-log')
@@ -84,6 +83,9 @@ let attachments = []
 // `projects` can be older than the last typed text or a pressed Implement.
 const draftTexts = new Map()
 const implementedDrafts = new Set()
+// Implement waits for the last change of the files, otherwise the agent could miss a file that is still being added.
+const draftFileChanges = new Map()
+const draftFileErrors = new Map()
 const rendered = {}
 
 function element(tag, properties = {}, ...children) {
@@ -285,7 +287,7 @@ function taskView(project, task) {
     path: project.path,
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
-    errors: [task.error, ...task.problems],
+    errors: [task.error, draftFileErrors.get(task.dir), ...task.problems],
     canStop: running,
     canResume: canResume(task),
     clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
@@ -383,12 +385,18 @@ function renderTabActions(view) {
   byId('implement').hidden = tab !== 'spec' || !view.isDraft
 }
 
-function attachedFiles({ dir, attachments }) {
+function removeButton(name, onclick, disabled = false) {
+  const properties = { type: 'button', className: 'icon-button', ariaLabel: `Remove ${name}`, onclick, disabled }
+  return element('button', properties, symbolIcon('close'))
+}
+
+function attachedFiles({ dir, attachments, isDraft }) {
   if (!attachments.length) return []
   const error = element('p', { className: 'error' })
   const chips = attachments.map((name) => {
     const onclick = () => runShowingError(() => window.clarity.openAttachment(dir, name), error)
-    return element('li', {}, element('button', { title: name, onclick }, element('span', { textContent: name })))
+    const open = element('button', { title: name, onclick }, element('span', { textContent: name }))
+    return element('li', {}, open, ...(isDraft ? [draftRemoveButton(dir, name)] : []))
   })
   return [element('ul', { className: 'attachments', ariaLabel: 'Attachments' }, ...chips), error]
 }
@@ -421,15 +429,46 @@ function saveDraftText(taskDir, text, error) {
   )
 }
 
+async function applyDraftFileChange(taskDir, previousChange, change) {
+  await previousChange
+  try {
+    await change()
+  } catch (error) {
+    draftFileErrors.set(taskDir, error.message)
+    delete rendered['draft-files']
+  }
+}
+
+function changeDraftFiles(taskDir, change) {
+  draftFileErrors.delete(taskDir)
+  const applied = applyDraftFileChange(taskDir, draftFileChanges.get(taskDir), change)
+  draftFileChanges.set(taskDir, applied)
+  return runAction(() => applied)
+}
+
+const attachToDraft = (taskDir, files) =>
+  changeDraftFiles(taskDir, async () => window.clarity.attachToDraft(taskDir, await Promise.all(files.map(attachmentInput))))
+
+function draftRemoveButton(taskDir, name) {
+  const remove = ({ currentTarget }) => {
+    currentTarget.disabled = true
+    byId('draft-text').focus({ preventScroll: true })
+    changeDraftFiles(taskDir, () => window.clarity.detachFromDraft(taskDir, name))
+  }
+  return removeButton(name, remove, implementedDrafts.has(taskDir))
+}
+
 function draftContent({ dir, brief }) {
   const error = element('p', { className: 'error' })
   const oninput = ({ target }) => {
     saveDraftText(dir, target.value, error)
     updateDraftControls(dir)
   }
+  const field = element('textarea', { id: 'draft-text', ariaLabel: 'Brief', value: draftTexts.get(dir) ?? brief, oninput })
+  field.dataset.taskDir = dir
   return [
     sectionTitle('Brief'),
-    element('textarea', { id: 'draft-text', ariaLabel: 'Brief', value: draftTexts.get(dir) ?? brief, oninput }),
+    field,
     error,
     element('div', { id: 'draft-files' }),
   ]
@@ -448,7 +487,9 @@ function renderDraft(view) {
     byId('implement').onclick = () => runAction(() => implementDraft(view.dir))
     delete rendered['draft-files']
   })
-  renderIfChanged('draft-files', view.attachments, () => byId('draft-files').replaceChildren(...attachedFiles(view)))
+  renderIfChanged('draft-files', [view.attachments, implementedDrafts.has(view.dir)], () => {
+    byId('draft-files').replaceChildren(...attachedFiles(view))
+  })
   updateDraftControls(view.dir)
 }
 
@@ -678,10 +719,14 @@ async function runAction(action) {
 }
 
 async function implementDraft(taskDir) {
+  const text = byId('draft-text').value
   implementedDrafts.add(taskDir)
-  updateDraftControls(taskDir)
+  draftFileErrors.delete(taskDir)
+  render()
   try {
-    await window.clarity.implementDraft(taskDir, byId('draft-text').value)
+    await draftFileChanges.get(taskDir)
+    if (draftFileErrors.has(taskDir)) throw new Error(draftFileErrors.get(taskDir))
+    await window.clarity.implementDraft(taskDir, text)
   } catch (error) {
     implementedDrafts.delete(taskDir)
     render()
@@ -817,7 +862,7 @@ function attachmentBlock(attachment) {
     'li',
     { title: name },
     element('span', { textContent: name }),
-    element('button', { type: 'button', className: 'icon-button', ariaLabel: `Remove ${name}`, onclick: remove }, symbolIcon('close')),
+    removeButton(name, remove),
   )
 }
 
@@ -837,29 +882,49 @@ submitWith(taskDialog, async (data, submitter) => {
   selectedTaskDir = taskDir
 })
 
-for (const type of ['dragover', 'drop']) {
-  taskDialog.addEventListener(type, (event) => {
-    if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    dropOverlay.hidden = type === 'drop'
-    if (type === 'drop') setAttachments([...attachments, ...attachmentsFrom(event.dataTransfer)])
-    else event.dataTransfer.dropEffect = 'copy'
+const attachToDialog = (files) => setAttachments([...attachments, ...files])
+
+function openDraftDir() {
+  const field = byId('draft-text')
+  const accepts = field && !field.readOnly && !byId('spec').hidden && !document.querySelector('dialog[open]')
+  return accepts ? field.dataset.taskDir : null
+}
+
+function draftReceiver() {
+  const taskDir = openDraftDir()
+  return taskDir && ((files) => attachToDraft(taskDir, files))
+}
+
+function acceptDrops(target, overlay, findReceiver) {
+  for (const type of ['dragover', 'drop']) {
+    target.addEventListener(type, (event) => {
+      if (!event.dataTransfer.types.includes('Files')) return
+      const receive = findReceiver()
+      overlay.hidden = type === 'drop' || !receive
+      if (!receive) return
+      event.preventDefault()
+      if (type === 'drop') receive(attachmentsFrom(event.dataTransfer))
+      else event.dataTransfer.dropEffect = 'copy'
+    })
+  }
+  target.addEventListener('dragleave', ({ relatedTarget }) => {
+    if (!target.contains(relatedTarget)) overlay.hidden = true
   })
 }
 
-taskDialog.addEventListener('dragleave', ({ relatedTarget }) => {
-  if (!taskDialog.contains(relatedTarget)) dropOverlay.hidden = true
-})
-taskDialog.addEventListener('close', () => { dropOverlay.hidden = true })
+acceptDrops(taskDialog, byId('dialog-drop-overlay'), () => attachToDialog)
+acceptDrops(byId('tab-content'), byId('draft-drop-overlay'), draftReceiver)
+taskDialog.addEventListener('close', () => { byId('dialog-drop-overlay').hidden = true })
 
 // Without a focused field the event is dispatched on the body, outside the dialog.
 document.addEventListener('paste', (event) => {
-  if (!taskDialog.open) return
+  const receive = taskDialog.open ? attachToDialog : draftReceiver()
+  if (!receive) return
   const pasted = attachmentsFrom(event.clipboardData)
   const isText = event.clipboardData.types.includes('text/plain') && !pasted.some(({ path }) => path)
   if (!pasted.length || isText) return
   event.preventDefault()
-  setAttachments([...attachments, ...pasted])
+  receive(pasted)
 })
 
 submitWith(subTaskDialog, (data, submitter) =>
