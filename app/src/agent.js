@@ -6,7 +6,16 @@ const { childEnvironment } = require('./environment')
 const { recordChanges, recordEvent } = require('./events')
 const { switchBranch } = require('./git')
 const { parseEvent } = require('./log')
-const { briefOf, moveReplies, readState, sourceDirOf, startDecisions, updateState } = require('./store')
+const {
+  briefOf,
+  listSubTaskIds,
+  moveReplies,
+  readState,
+  recordNewSubTasks,
+  sourceDirOf,
+  startDecisions,
+  updateState,
+} = require('./store')
 
 const ORCHESTRATOR_PROMPT = fs.readFileSync(path.join(__dirname, 'orchestrator.md'), 'utf8')
 
@@ -119,9 +128,18 @@ function runClaude(dir, { args, cwd, message, onSession, onToolResult, onStop, o
   })
 }
 
+function tryRecordNewSubTasks(taskDir, knownIds) {
+  try {
+    recordNewSubTasks(taskDir, knownIds)
+  } catch (error) {
+    console.error(`Cannot record new sub-tasks of ${taskDir}: ${error.message}`)
+  }
+}
+
 function startAgent(taskDir) {
   if (isRunning(taskDir)) return
 
+  const knownIds = listSubTaskIds(taskDir)
   const { sessionId, stopReason } = readState(taskDir)
   if (stopReason === 'crash') recordEvent(taskDir, { kind: 'run-stopped', reason: 'crash' })
   recordChanges(taskDir)
@@ -139,12 +157,16 @@ function startAgent(taskDir) {
     cwd: sourceDirOf(taskDir),
     message: buildMessage(state),
     onSession: (sessionId) => updateState(taskDir, { sessionId }),
-    onToolResult: () => recordChanges(taskDir),
+    onToolResult: () => {
+      tryRecordNewSubTasks(taskDir, knownIds)
+      recordChanges(taskDir)
+    },
     onStop: (stopReason) => {
       if (!readState(taskDir).stopReason) recordEvent(taskDir, { kind: 'run-stopped', reason: stopReason })
       updateState(taskDir, { stopReason })
     },
     onClose: ({ stopped, error }) => {
+      tryRecordNewSubTasks(taskDir, knownIds)
       recordChanges(taskDir)
       if (!stopped) recordEvent(taskDir, error ? { kind: 'run-failed', error } : { kind: 'run-finished' })
       const clean = !stopped && !error
