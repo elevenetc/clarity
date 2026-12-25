@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('clarity', {
   readSpec: (directory) => call('read-spec', directory),
   readSubTaskLog: (taskDir, subTaskId) => call('read-sub-task-log', taskDir, subTaskId),
   readTaskEvents: (taskDir) => call('read-task-events', taskDir),
+  readResults: (taskDir) => call('read-results', taskDir),
   reply: (taskDir, reply) => call('reply', taskDir, reply),
   startAll: (taskDir) => call('start-all', taskDir),
   clarifyTask: (taskDir) => call('clarify-task', taskDir),

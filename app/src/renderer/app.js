@@ -73,6 +73,7 @@ let selectedProjectDir = null
 let manualTab = null
 let spec = null
 let taskEvents = null
+let results = null
 let openTaskDir = null
 let openSubTaskId = null
 let logDir = null
@@ -260,6 +261,7 @@ const EMPTY_VIEW = {
   stoppableTaskDirs: [],
   isWritingSpec: false,
   isDraft: false,
+  hasResults: false,
 }
 
 function projectView(project) {
@@ -319,6 +321,7 @@ function taskView(project, task) {
     stoppableTaskDirs: stoppableTaskDirs([task]),
     isWritingSpec: running && !progress,
     isDraft: isDraft(task),
+    hasResults: progress?.done > 0,
   }
 }
 
@@ -370,7 +373,8 @@ const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }
 
 function currentTab(view) {
   if (!hasCards(view)) return 'spec'
-  return manualTab?.dir === view.dir ? manualTab.tab : 'board'
+  const tab = manualTab?.dir === view.dir ? manualTab.tab : 'board'
+  return tab === 'result' && !view.hasResults ? 'board' : tab
 }
 
 function renderTabs(view) {
@@ -380,8 +384,10 @@ function renderTabs(view) {
     button.ariaSelected = String(button.dataset.tab === tab)
   })
   byId('board-tab').hidden = !hasCards(view)
+  byId('result-tab').hidden = !view.hasResults
   byId('board').hidden = !view.dir || tab !== 'board'
   byId('spec').hidden = !view.dir || tab !== 'spec'
+  byId('result').hidden = !view.dir || tab !== 'result'
 }
 
 function renderTabActions(view) {
@@ -391,7 +397,7 @@ function renderTabActions(view) {
   byId('stop-all').onclick = () => runAction(() => window.clarity.stopAll(view.stoppableTaskDirs))
   byId('stop').hidden = tab !== 'spec' || !view.canStopSpec
   Object.assign(byId('clarify'), { textContent: view.clarifyLabel, hidden: tab !== 'spec' || !view.clarifyLabel })
-  byId('resume').hidden = tab === 'spec' ? !view.canResumeSpec : !view.canResumeBoard
+  byId('resume').hidden = !(tab === 'spec' && view.canResumeSpec) && !(tab === 'board' && view.canResumeBoard)
   byId('implement').hidden = tab !== 'spec' || !view.isDraft
 }
 
@@ -573,7 +579,7 @@ taskLog.addEventListener('toggle', () => {
 function dragLogDivider(divider, { button, pointerId, clientY: startY }) {
   if (button !== 0) return
   const startHeight = logList.getBoundingClientRect().height
-  const contentHeight = (byId('board').hidden ? byId('spec') : byId('board')).getBoundingClientRect().height
+  const contentHeight = document.querySelector('[role=tabpanel]:not([hidden])').getBoundingClientRect().height
   const maxHeight = Math.max(MIN_LOG_HEIGHT_PX, startHeight + contentHeight - MIN_CONTENT_HEIGHT_PX)
   divider.setPointerCapture(pointerId)
   divider.onpointermove = ({ clientY }) => {
@@ -661,6 +667,45 @@ function renderBoard(view) {
   renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard()])))
 }
 
+function formatDuration(ms) {
+  const seconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(seconds / 60)
+  if (seconds < 1) return '<1s'
+  if (minutes < 1) return `${seconds}s`
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+}
+
+function renderCommit({ hash, subject, added, removed }) {
+  const code = element('code', { textContent: hash.slice(0, 7), title: hash })
+  if (subject === null) return element('li', {}, code, element('span', { className: 'muted', textContent: 'Commit not found' }))
+  return element(
+    'li',
+    {},
+    code,
+    element('span', { textContent: subject }),
+    element('code', { className: 'added', textContent: `+${added}` }),
+    element('code', { className: 'removed', textContent: `−${removed}` }),
+  )
+}
+
+function renderResult({ id, title, note, commits, spentMs }) {
+  const top = element('div', { className: 'top' }, element('h4', { textContent: title ?? id }))
+  if (spentMs !== null) {
+    top.append(element('span', { className: 'spent', title: 'Time the agent spent' }, symbolIcon('clock'), formatDuration(spentMs)))
+  }
+  const entry = element('li', { className: 'result' }, top)
+  if (note) entry.append(element('p', { className: 'text', textContent: note }))
+  if (commits.length) entry.append(element('ul', { ariaLabel: 'Commits' }, ...commits.map(renderCommit)))
+  return entry
+}
+
+function renderResults(view) {
+  renderIfChanged('results', [view.dir, results], () => {
+    byId('result').replaceChildren(...(results ? [element('ol', {}, ...results.entries.map(renderResult))] : []))
+  })
+}
+
 function renderSettings() {
   settingInputs.forEach((input) => { input.checked = settings[input.name] })
 }
@@ -679,12 +724,14 @@ function render() {
   const view = selectedView(project)
   if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
+  if (results?.dir !== view.dir) results = null
   renderBreadcrumb(project)
   renderHeader(view)
   renderTabs(view)
   renderTabActions(view)
   renderBoard(view)
   renderSpec(view)
+  renderResults(view)
   renderTaskLog(view, selectedTask(project))
   renderLogLayout()
   renderSettings()
@@ -712,13 +759,16 @@ async function refresh() {
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
   const dir = selectedDir()
-  const [text, events] = await Promise.all([
+  const showsResults = currentTab(selectedView(projectInView())) === 'result'
+  const [text, events, entries] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
+    showsResults && window.clarity.readResults(dir),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, text }
   taskEvents = events && { dir, events }
+  if (entries) results = { dir, entries }
   render()
   await refreshLog()
 }
@@ -989,6 +1039,7 @@ byId('tabs').querySelectorAll('[role=tab]').forEach((button) =>
   button.addEventListener('click', () => {
     manualTab = { dir: selectedDir(), tab: button.dataset.tab }
     render()
+    if (button.dataset.tab === 'result') runAction(() => {})
   }),
 )
 
