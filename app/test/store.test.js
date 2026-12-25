@@ -50,6 +50,35 @@ test('draft becomes a normal task once and keeps its content', () => {
   assert.throws(() => store.implementDraft(taskDir), /not a draft/)
 })
 
+test('changes the description and title of a draft, but not its id and directory', () => {
+  const taskDir = createTask({ draft: true, auto: false, attachments: [pasted('notes.txt', 'notes')] })
+  const draft = store.readState(taskDir)
+  store.describeDraft(taskDir, '\n  Ping service \nIn Rust\n\n')
+  assert.deepEqual(store.readState(taskDir), { ...draft, title: 'Ping service', description: 'Ping service \nIn Rust' })
+  const [task] = store.listProjects(projectsDir)[0].tasks
+  assert.equal(task.dir, taskDir)
+  assert.equal(task.title, 'Ping service')
+})
+
+test('blank description of a draft is rejected and the last one is kept', () => {
+  const taskDir = createTask({ draft: true })
+  const draft = store.readState(taskDir)
+  for (const blank of ['', ' \n\t', undefined]) {
+    assert.throws(() => store.describeDraft(taskDir, blank), /Description is empty/)
+  }
+  assert.deepEqual(store.readState(taskDir), draft)
+})
+
+test('only the description of a draft can be changed', () => {
+  const taskDir = createTask({ draft: true })
+  store.implementDraft(taskDir)
+  for (const status of ['idle', 'running', 'interrupted', 'failed']) {
+    const state = store.updateState(taskDir, { status })
+    assert.throws(() => store.describeDraft(taskDir, 'Ping service'), /not a draft/)
+    assert.deepEqual(store.readState(taskDir), state)
+  }
+})
+
 test('only a draft can be implemented', () => {
   const taskDir = createTask()
   for (const status of ['idle', 'running', 'interrupted', 'failed']) {

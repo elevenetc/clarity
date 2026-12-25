@@ -11,6 +11,7 @@ const {
   attachmentPath,
   createProject,
   createTask,
+  describeDraft,
   implementDraft,
   listProjects,
   readSettings,
@@ -75,7 +76,9 @@ function registerHandlers() {
     if (!input.draft) startAgent(taskDir)
     return taskDir
   })
-  handle('implement-draft', (taskDir) => {
+  handle('describe-draft', (taskDir, description) => { describeDraft(taskDir, description) })
+  handle('implement-draft', (taskDir, description) => {
+    describeDraft(taskDir, description)
     implementDraft(taskDir)
     startAgent(taskDir)
   })
