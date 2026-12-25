@@ -85,6 +85,7 @@ would need a prompt is denied. Use it on code you trust.
       tasks/
         <task-id>/
           state.json
+          events.jsonl
           title.txt
           sub-task-<slug>.json
           ...
@@ -95,6 +96,7 @@ would need a prompt is denied. Use it on code you trust.
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**  |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
+| `events.jsonl`         | app        | Runs, sub-task state changes and brief changes, one event per line |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
 | `brief.md`             | agent      | Output of `/clarify`, in a project or a task                       |

@@ -3,7 +3,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const readline = require('node:readline')
 const { childEnvironment } = require('./environment')
+const { recordChanges, recordEvent } = require('./events')
 const { switchBranch } = require('./git')
+const { parseEvent } = require('./log')
 const {
   briefOf,
   listSubTaskIds,
@@ -83,14 +85,6 @@ function describeActivity(event) {
   return [block.name, block.input?.description ?? block.input?.file_path].filter(Boolean).join(': ')
 }
 
-function parseEvent(line) {
-  try {
-    return JSON.parse(line)
-  } catch {
-    return null
-  }
-}
-
 function failureReason({ code, signal, spawnError, result, stderr }) {
   if (spawnError) return `Cannot start claude: ${spawnError.message}`
   if (result?.is_error) return result.result || result.errors?.join('\n') || result.subtype
@@ -99,7 +93,7 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
   return null
 }
 
-function runClaude(dir, { args, cwd, message, onSession, onEvent, onStop, onClose }) {
+function runClaude(dir, { args, cwd, message, onSession, onToolResult, onStop, onClose }) {
   const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
   const child = spawn('claude', args, { cwd, env: childEnvironment() })
   const run = { child, activity: 'Starting', stopped: false, onStop }
@@ -121,9 +115,9 @@ function runClaude(dir, { args, cwd, message, onSession, onEvent, onStop, onClos
     const event = parseEvent(line)
     if (!event) return
     if (event.type === 'system' && event.subtype === 'init') onSession?.(event.session_id)
+    if (event.type === 'user') onToolResult?.()
     if (event.type === 'result') result = event
     run.activity = describeActivity(event) || run.activity
-    onEvent?.()
   })
 
   child.on('close', (code, signal) => {
@@ -146,6 +140,11 @@ function startAgent(taskDir) {
   if (isRunning(taskDir)) return
 
   const knownIds = listSubTaskIds(taskDir)
+  const { sessionId, stopReason } = readState(taskDir)
+  if (stopReason === 'crash') recordEvent(taskDir, { kind: 'run-stopped', reason: 'crash' })
+  recordChanges(taskDir)
+  recordEvent(taskDir, { kind: 'run-started', resumed: Boolean(sessionId) })
+
   const state = updateState(taskDir, ({ replies }) => ({
     status: 'running',
     error: null,
@@ -158,10 +157,18 @@ function startAgent(taskDir) {
     cwd: sourceDirOf(taskDir),
     message: buildMessage(state),
     onSession: (sessionId) => updateState(taskDir, { sessionId }),
-    onEvent: () => tryRecordNewSubTasks(taskDir, knownIds),
-    onStop: (stopReason) => updateState(taskDir, { stopReason }),
+    onToolResult: () => {
+      tryRecordNewSubTasks(taskDir, knownIds)
+      recordChanges(taskDir)
+    },
+    onStop: (stopReason) => {
+      if (!readState(taskDir).stopReason) recordEvent(taskDir, { kind: 'run-stopped', reason: stopReason })
+      updateState(taskDir, { stopReason })
+    },
     onClose: ({ stopped, error }) => {
       tryRecordNewSubTasks(taskDir, knownIds)
+      recordChanges(taskDir)
+      if (!stopped) recordEvent(taskDir, error ? { kind: 'run-failed', error } : { kind: 'run-finished' })
       const clean = !stopped && !error
       updateState(taskDir, ({ replies }) => ({
         status: stopped ? 'interrupted' : error ? 'failed' : 'idle',

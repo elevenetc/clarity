@@ -74,4 +74,4 @@ async function readSubTaskLog(taskDir, subTaskId) {
   return { source, entries: entries.slice(-MAX_ENTRIES) }
 }
 
-module.exports = { readSubTaskLog }
+module.exports = { parseEvent, readSubTaskLog }

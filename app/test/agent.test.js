@@ -12,6 +12,7 @@ const {
   stopAllAgents,
   switchProjectBranch,
 } = require('../src/agent')
+const { readTaskEvents } = require('../src/events')
 const store = require('../src/store')
 
 const originalPath = process.env.PATH
@@ -278,6 +279,107 @@ test('answer lets the sub-task be implemented once it is clear, also in manual m
   assert.match(calls().at(-1).input, /only the started sub-tasks: a\./)
 })
 
+const taskEvents = () => readTaskEvents(taskDir).map(({ at, ...event }) => event)
+const kinds = () => taskEvents().map(({ kind }) => kind)
+const toolResult = `emit({ type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } })`
+const writeInTask = (name, text) =>
+  `fs.writeFileSync(${JSON.stringify(path.join(taskDir, name))}, ${JSON.stringify(text)})`
+
+test('run records its start, the changes behind each tool result and its end', async () => {
+  const todo = JSON.stringify({ title: 'Add echo', state: 'todo' })
+  const done = JSON.stringify({ title: 'Add echo', state: 'done' })
+  fakeClaude(`
+${writeInTask('brief.md', '# Echo service')}
+${toolResult}
+setTimeout(() => { ${writeInTask('sub-task-echo.json', todo)}; ${toolResult} }, 300)
+setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 1000)`)
+  startAgent(taskDir)
+  await until(() => kinds().includes('sub-task'))
+  assert.ok(isRunning(taskDir))
+  await finished()
+  const subTask = { kind: 'sub-task', subTaskId: 'echo', title: 'Add echo' }
+  assert.deepEqual(taskEvents(), [
+    { kind: 'created' },
+    { kind: 'run-started', resumed: false },
+    { kind: 'brief', change: 'written' },
+    { ...subTask, from: null, to: 'todo' },
+    { ...subTask, from: 'todo', to: 'done' },
+    { kind: 'all-done' },
+    { kind: 'run-finished' },
+  ])
+})
+
+test('run that rechecks the brief on request records it', async () => {
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  const yesterday = Date.now() / 1000 - 86400
+  fs.writeFileSync(store.briefOf(taskDir), '# Echo service')
+  fs.utimesSync(store.briefOf(taskDir), yesterday, yesterday)
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
+  store.requestClarification(taskDir)
+  fakeClaude(`${writeInTask('brief.md', '# Echo service v2')}\n${success}`)
+  startAgent(taskDir)
+  await finished()
+  const briefEvents = taskEvents().filter(({ kind }) => kind === 'brief')
+  assert.deepEqual(briefEvents.map(({ change }) => change), ['written', 'rechecked'])
+})
+
+test('changes made between runs are recorded before the next start', async () => {
+  fakeClaude(success)
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
+  startAgent(taskDir)
+  assert.deepEqual(kinds(), ['created', 'sub-task', 'run-started'])
+  await finished()
+})
+
+test('run restarted for a queued reply finishes in the log before the next one starts', async () => {
+  fakeClaude(`setTimeout(() => { ${success} }, 300)`)
+  startAgent(taskDir)
+  addAnswer('Yes')
+  await until(() => state().replies[0].status === 'handled')
+  await finished()
+  const runEvents = taskEvents().filter(({ kind }) => kind.startsWith('run-'))
+  assert.deepEqual(runEvents, [
+    { kind: 'run-started', resumed: false },
+    { kind: 'run-finished' },
+    { kind: 'run-started', resumed: true },
+    { kind: 'run-finished' },
+  ])
+})
+
+test('failed run records the error', async () => {
+  fakeClaude(`console.error('boom'); process.exitCode = 3`)
+  startAgent(taskDir)
+  await finished()
+  assert.deepEqual(taskEvents().at(-1), { kind: 'run-failed', error: 'boom' })
+})
+
+test('stopped run records the reason once, before the agent exits', async () => {
+  fakeClaude('setInterval(() => {}, 1000)')
+  for (const [stop, reason] of [[() => stopAgent(taskDir), 'user'], [stopAllAgents, 'app-quit']]) {
+    startAgent(taskDir)
+    stop()
+    assert.deepEqual(taskEvents().at(-1), { kind: 'run-stopped', reason })
+    stop()
+    await finished()
+    assert.deepEqual(taskEvents().slice(-2).map(({ kind }) => kind), ['run-started', 'run-stopped'])
+  }
+})
+
+test('crash is recorded when the task is resumed', async () => {
+  fakeClaude(success)
+  store.updateState(taskDir, { status: 'running', sessionId: 'session-1' })
+  store.recoverInterrupted(path.join(root, 'projects'))
+  startAgent(taskDir)
+  await finished()
+  assert.deepEqual(taskEvents().slice(1), [
+    { kind: 'run-stopped', reason: 'crash' },
+    { kind: 'run-started', resumed: true },
+    { kind: 'run-finished' },
+  ])
+})
+
 test('project clarify runs the skill on the source directory and writes the brief to the project', async () => {
   const projectDir = path.resolve(taskDir, '../..')
   fakeClaude(success)
@@ -292,6 +394,7 @@ test('project clarify runs the skill on the source directory and writes the brie
   assert.ok(!call.args.includes('--append-system-prompt'))
   assert.ok(call.input.startsWith(`/clarify ${fs.realpathSync(root)}\n`))
   assert.ok(call.input.includes(store.briefOf(projectDir)))
+  assert.ok(!fs.existsSync(path.join(projectDir, 'events.jsonl')))
 })
 
 test('failed project clarify keeps the reason', async () => {
