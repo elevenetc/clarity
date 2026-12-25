@@ -119,6 +119,85 @@ test('rejects invalid input', () => {
   assert.deepEqual(store.listProjects(projectsDir), [])
 })
 
+const attachmentsOf = (taskDir) => {
+  const directory = path.join(taskDir, 'attachments')
+  return fs.readdirSync(directory).sort().map((name) => [name, fs.readFileSync(path.join(directory, name), 'utf8')])
+}
+
+function writeSource(name, text) {
+  const file = path.join(sourceDir, name)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
+  return { name: path.basename(name), path: file }
+}
+
+const pasted = (name, text) => ({ name, data: new Uint8Array(Buffer.from(text)) })
+
+test('copies attached files and writes pasted ones to the task', () => {
+  const taskDir = createTask({ attachments: [writeSource('notes.txt', 'notes'), pasted('image.png', 'pixels')] })
+  assert.deepEqual(attachmentsOf(taskDir), [['image.png', 'pixels'], ['notes.txt', 'notes']])
+  assert.deepEqual(store.readState(taskDir).attachments, ['notes.txt', 'image.png'])
+  assert.deepEqual(
+    store.attachmentPaths(taskDir),
+    ['notes.txt', 'image.png'].map((name) => path.join(taskDir, 'attachments', name)),
+  )
+  assert.equal(fs.readFileSync(path.join(sourceDir, 'notes.txt'), 'utf8'), 'notes')
+})
+
+test('task without attachments has no directory for them', () => {
+  const taskDir = createTask()
+  assert.ok(!fs.existsSync(path.join(taskDir, 'attachments')))
+  assert.deepEqual(store.attachmentPaths(taskDir), [])
+})
+
+test('attachments with equal names get a free suffix', () => {
+  const taskDir = createTask({
+    attachments: [
+      writeSource('a/image.png', '1'),
+      pasted('image-2.png', '2'),
+      writeSource('b/image.png', '3'),
+      pasted('image.png', '4'),
+      pasted('LICENSE', '5'),
+      pasted('LICENSE', '6'),
+    ],
+  })
+  assert.deepEqual(store.readState(taskDir).attachments, [
+    'image.png',
+    'image-2.png',
+    'image-3.png',
+    'image-4.png',
+    'LICENSE',
+    'LICENSE-2',
+  ])
+  assert.deepEqual(attachmentsOf(taskDir).map(([, text]) => text).sort(), ['1', '2', '3', '4', '5', '6'])
+})
+
+test('attachments whose names differ only in case do not overwrite each other', () => {
+  const taskDir = createTask({ attachments: [pasted('Image.png', '1'), pasted('image.png', '2')] })
+  assert.deepEqual(attachmentsOf(taskDir).map(([, text]) => text).sort(), ['1', '2'])
+})
+
+test('attachment names cannot leave the attachments directory or break lines', () => {
+  const names = ['../../evil.txt', '/etc/passwd', '..', '', 'two\nlines.txt']
+  const taskDir = createTask({ attachments: names.map((name) => pasted(name, 'x')) })
+  assert.deepEqual(store.readState(taskDir).attachments, ['evil.txt', 'passwd', 'attachment', 'attachment-2', 'two-lines.txt'])
+  assert.equal(attachmentsOf(taskDir).length, names.length)
+})
+
+test('folder or missing file is rejected before anything is created', () => {
+  const missing = { name: 'gone.txt', path: path.join(sourceDir, 'gone.txt') }
+  const valid = writeSource('notes.txt', 'notes')
+  assert.throws(() => createTask({ attachments: [valid, missing] }), /File not found: .*gone\.txt/)
+  assert.throws(() => createTask({ attachments: [valid, { name: 'source', path: sourceDir }] }), /Only files can be attached/)
+  assert.deepEqual(store.listProjects(projectsDir), [])
+})
+
+test('failure to save an attachment leaves no task directory', () => {
+  assert.throws(() => createTask({ attachments: [pasted('ok.txt', 'ok'), { name: 'broken.txt' }] }))
+  const [project] = store.listProjects(projectsDir)
+  assert.deepEqual(fs.readdirSync(path.join(project.dir, 'tasks')), [])
+})
+
 test('sorts sub-tasks by priority and reports broken files', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'second', { state: 'todo', priority: 2 })

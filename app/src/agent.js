@@ -7,6 +7,7 @@ const { recordChanges, recordEvent } = require('./events')
 const { switchBranch } = require('./git')
 const { parseEvent } = require('./log')
 const {
+  attachmentPaths,
   listSubTaskIds,
   moveReplies,
   readState,
@@ -44,9 +45,17 @@ function describeMode({ auto, replies }) {
   return `Mode: manual. Implement only the started sub-tasks: ${started}.`
 }
 
-function buildMessage(state) {
+function buildMessage(taskDir, state) {
   const mode = describeMode(state)
-  if (!state.sessionId) return `Work on this task from phase 1.\n\n${mode}\n\n<task>\n${state.description}\n</task>`
+  if (!state.sessionId) {
+    const attachments = attachmentPaths(taskDir)
+    return [
+      'Work on this task from phase 1.',
+      mode,
+      `<task>\n${state.description}\n</task>`,
+      ...(attachments.length ? [`<attachments>\n${attachments.join('\n')}\n</attachments>`] : []),
+    ].join('\n\n')
+  }
   const sent = state.replies.filter(({ status }) => status === 'sent')
   const replies = sent.filter(({ kind }) => kind !== 'clarify-again')
   const continuation =
@@ -155,7 +164,7 @@ function startAgent(taskDir) {
   runClaude(taskDir, {
     args: buildArguments(taskDir, state),
     cwd: sourceDirOf(taskDir),
-    message: buildMessage(state),
+    message: buildMessage(taskDir, state),
     onSession: (sessionId) => updateState(taskDir, { sessionId }),
     onToolResult: () => {
       tryRecordNewSubTasks(taskDir, knownIds)

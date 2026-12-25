@@ -61,6 +61,7 @@ const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
+const attachmentList = byId('attachments')
 const settingInputs = document.querySelectorAll('[data-setting]')
 const branchSelect = byId('branch')
 const taskLog = byId('task-log')
@@ -81,6 +82,7 @@ let switchError = null
 let openTaskDir = null
 let openSubTaskId = null
 let logDir = null
+let attachments = []
 const rendered = {}
 
 function element(tag, properties = {}, ...children) {
@@ -674,8 +676,11 @@ async function refreshLog() {
 }
 
 function submitWith(dialog, action) {
+  let submitting = false
   dialog.querySelector('form').addEventListener('submit', async (event) => {
     event.preventDefault()
+    if (submitting) return
+    submitting = true
     const form = event.target
     try {
       await action(new FormData(form), event.submitter)
@@ -683,14 +688,64 @@ function submitWith(dialog, action) {
       await refresh()
     } catch (error) {
       form.querySelector('.error').textContent = error.message
+    } finally {
+      submitting = false
     }
   })
   dialog.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => dialog.close()))
 }
 
+function setAttachments(next) {
+  attachments = next
+  attachmentList.replaceChildren(...attachments.map(attachmentBlock))
+}
+
+function attachmentBlock(attachment) {
+  const { name } = attachment.file
+  const remove = () => {
+    setAttachments(attachments.filter((other) => other !== attachment))
+    taskDialog.querySelector('[name=description]').focus()
+  }
+  return element(
+    'li',
+    { title: name },
+    element('span', { textContent: name }),
+    element('button', { type: 'button', className: 'icon-button', ariaLabel: `Remove ${name}`, onclick: remove }, symbolIcon('close')),
+  )
+}
+
+const attachmentsFrom = ({ files }) => [...files].map((file) => ({ file, path: window.clarity.pathOfFile(file) }))
+
+const attachmentInput = async ({ file, path }) =>
+  path ? { name: file.name, path } : { name: file.name, data: new Uint8Array(await file.arrayBuffer()) }
+
 submitWith(taskDialog, async (data) => {
+  const taskDir = await window.clarity.createTask({
+    ...Object.fromEntries(data),
+    auto: data.has('auto'),
+    attachments: await Promise.all(attachments.map(attachmentInput)),
+  })
   selectedProjectDir = null
-  selectedTaskDir = await window.clarity.createTask({ ...Object.fromEntries(data), auto: data.has('auto') })
+  selectedTaskDir = taskDir
+})
+
+for (const type of ['dragover', 'drop']) {
+  taskDialog.addEventListener(type, (event) => {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    if (type === 'drop') setAttachments([...attachments, ...attachmentsFrom(event.dataTransfer)])
+    else event.dataTransfer.dropEffect = 'copy'
+  })
+}
+
+// Without a focused field the event is dispatched on the body, outside the dialog.
+document.addEventListener('paste', (event) => {
+  if (!taskDialog.open) return
+  const pasted = attachmentsFrom(event.clipboardData)
+  const isText = event.clipboardData.types.includes('text/plain') && !pasted.some(({ path }) => path)
+  if (!pasted.length || isText) return
+  event.preventDefault()
+  setAttachments([...attachments, ...pasted])
 })
 
 submitWith(subTaskDialog, (data, submitter) =>
@@ -716,6 +771,7 @@ byId('new-task').addEventListener('click', () => runAction(async () => {
   form.reset()
   form.elements.auto.checked = auto
   renderPaths(recentPaths())
+  setAttachments([])
   form.querySelector('.error').textContent = ''
   taskDialog.showModal()
 }))

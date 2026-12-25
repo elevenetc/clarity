@@ -31,7 +31,7 @@ things out.
 | `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
-| `src/store.js`        | All reads and writes of state files, validation of user input             |
+| `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
 | `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
 | `src/renderer/`       | UI without a framework, polls the board every second                      |
 
@@ -46,8 +46,8 @@ things out.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
-- `state.json` and `events.jsonl` files are written only by the app, `sub-task-*.json` and `title.txt` only by the
-  agent.
+- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json` and `title.txt` only by
+  the agent.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
 - Spec sections: `skill/SKILL.md` and `skill/template.md`.

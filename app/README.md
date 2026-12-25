@@ -17,6 +17,10 @@ npm test
 ## How it works
 
 1. **New task** (`Cmd+N`) takes a description and an existing directory, `Cmd+Enter` creates the task.
+   Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. They are listed under
+   the text field, the cross removes one. The files are copied to the task directory, and the session reads them before
+   it clarifies the task. Folders cannot be attached. If the clipboard has both text and an image of it, the text is
+   pasted.
    A directory is a project, and the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
@@ -98,6 +102,7 @@ would need a prompt is denied. Use it on code you trust.
           state.json
           events.jsonl
           title.txt
+          attachments/
           sub-task-<slug>.json
           ...
 ```
@@ -106,9 +111,10 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status                 |
-| Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
+| `attachments/`         | app        | Copies of the files attached to the task                           |
 | `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
 | `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |

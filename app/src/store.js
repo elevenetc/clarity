@@ -22,6 +22,7 @@ const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
 const specOf = (directory) => path.join(directory, 'spec.md')
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
+const attachmentsDirOf = (taskDir) => path.join(taskDir, 'attachments')
 
 function writeJson(file, value) {
   const temporary = `${file}.tmp`
@@ -80,26 +81,67 @@ function ensureProject(projectsDir, sourceDir) {
 
 const createProject = (projectsDir, sourceDir) => ensureProject(projectsDir, resolveSourceDir(sourceDir))
 
-function createTask(projectsDir, { description, sourceDir, auto = true }, now = new Date()) {
+function checkAttachmentSource(source) {
+  const stats = fs.statSync(source, { throwIfNoEntry: false })
+  if (!stats) throw new Error(`File not found: ${source}`)
+  if (!stats.isFile()) throw new Error(`Only files can be attached: ${source}`)
+}
+
+function safeFileName(name) {
+  const fileName = path.basename(name).replace(/\p{Cc}/gu, '-')
+  return ['', '.', '..'].includes(fileName) ? 'attachment' : fileName
+}
+
+// Asks the file system instead of comparing names, because only it knows whether they are case-sensitive.
+function unusedFileName(directory, fileName) {
+  const { name, ext } = path.parse(fileName)
+  let unused = fileName
+  for (let number = 2; fs.existsSync(path.join(directory, unused)); number++) unused = `${name}-${number}${ext}`
+  return unused
+}
+
+function saveAttachments(taskDir, attachments) {
+  const directory = attachmentsDirOf(taskDir)
+  if (attachments.length) fs.mkdirSync(directory)
+  return attachments.map(({ name, path: source, data }) => {
+    const fileName = unusedFileName(directory, safeFileName(name))
+    const target = path.join(directory, fileName)
+    if (source) fs.copyFileSync(source, target)
+    else fs.writeFileSync(target, data)
+    return fileName
+  })
+}
+
+const attachmentPaths = (taskDir) =>
+  (readState(taskDir).attachments ?? []).map((name) => path.join(attachmentsDirOf(taskDir), name))
+
+function createTask(projectsDir, { description, sourceDir, auto = true, attachments = [] }, now = new Date()) {
   const text = (description ?? '').trim()
   if (!text) throw new Error('Description is empty')
+  attachments.filter((attachment) => attachment.path).forEach((attachment) => checkAttachmentSource(attachment.path))
   const projectDir = createProject(projectsDir, sourceDir)
 
   const title = titleFrom(text)
   const id = newTaskId(title, now)
   const taskDir = path.join(projectDir, 'tasks', id)
   fs.mkdirSync(taskDir)
-  writeJson(stateFile(taskDir), {
-    id,
-    title,
-    description: text,
-    auto,
-    status: 'idle',
-    sessionId: null,
-    error: null,
-    replies: [],
-    createdAt: now.toISOString(),
-  })
+  try {
+    writeJson(stateFile(taskDir), {
+      id,
+      title,
+      description: text,
+      attachments: saveAttachments(taskDir, attachments),
+      auto,
+      status: 'idle',
+      sessionId: null,
+      error: null,
+      replies: [],
+      createdAt: now.toISOString(),
+    })
+  } catch (error) {
+    fs.rmSync(taskDir, { recursive: true, force: true })
+    throw error
+  }
   return taskDir
 }
 
@@ -264,6 +306,7 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
+  attachmentPaths,
   createProject,
   createTask,
   listProjects,

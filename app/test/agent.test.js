@@ -84,6 +84,31 @@ test('first run starts a session, the next one resumes it with replies', async (
   assert.equal(state().replies[0].status, 'handled')
 })
 
+test('only the first message lists the attachments', async () => {
+  const attachments = [{ name: 'my notes.txt', data: Buffer.from('notes') }, { name: 'image.png', data: Buffer.from('pixels') }]
+  taskDir = store.createTask(path.join(root, 'projects'), { description: 'With files', sourceDir: root, attachments })
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  addAnswer('Yes')
+  startAgent(taskDir)
+  await finished()
+
+  const [first, second] = calls()
+  const directory = path.join(taskDir, 'attachments')
+  const block = `<attachments>\n${directory}/my notes.txt\n${directory}/image.png\n</attachments>`
+  assert.ok(first.input.endsWith(`<task>\nWith files\n</task>\n\n${block}`))
+  assert.doesNotMatch(second.input, /attachments/)
+})
+
+test('message of a task without attachments does not mention them', async () => {
+  store.updateState(taskDir, { attachments: undefined })
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  assert.ok(calls()[0].input.endsWith('<task>\nEcho service\n</task>'))
+})
+
 test('reply queued during a run is delivered right after it', async () => {
   fakeClaude(`setTimeout(() => { ${success} }, 300)`)
   startAgent(taskDir)

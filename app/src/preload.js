@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 async function call(channel, ...args) {
   const { value, error } = await ipcRenderer.invoke(channel, ...args)
@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('clarity', {
   settings: () => call('settings'),
   updateSettings: (change) => call('update-settings', change),
   chooseDirectory: () => call('choose-directory'),
+  pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
   createProject: (sourceDir) => call('create-project', sourceDir),
   copyText: (text) => call('copy-text', text),

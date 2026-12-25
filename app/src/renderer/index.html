@@ -73,7 +73,8 @@
   <dialog id="task-dialog">
     <form>
       <h2>New task</h2>
-      <textarea name="description" rows="6" required aria-label="Description" placeholder="Describe the task"></textarea>
+      <textarea name="description" rows="6" required aria-label="Description" placeholder="Describe the task, drop or paste files to attach them"></textarea>
+      <ul id="attachments" aria-label="Attachments"></ul>
       <label>Working directory
         <span class="row">
           <span class="select"><select name="sourceDir" required></select></span>

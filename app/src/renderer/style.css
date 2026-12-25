@@ -414,6 +414,10 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: margin 0.1s; }
 [role="switch"]:checked { background: var(--accent); }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
+#attachments { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-height: 30vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#attachments:empty { display: none; }
+#attachments li { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 2px 2px 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+#attachments span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 12px 14px; border-left: 3px solid var(--attention); border-radius: 0 8px 8px 0; background: var(--background); }
 #sub-task-state { display: flex; align-items: center; gap: 8px; }
