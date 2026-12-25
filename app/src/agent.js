@@ -25,7 +25,6 @@ const runs = new Map()
 const isRunning = (taskDir) => runs.has(taskDir)
 const isProjectRunning = (projectDir) =>
   [...runs.keys()].some((dir) => dir === projectDir || dir.startsWith(projectDir + path.sep))
-const activityOf = (taskDir) => runs.get(taskDir)?.activity ?? null
 
 function systemPrompt(taskDir, state) {
   const values = { SOURCE_DIR: sourceDirOf(taskDir), TASK_DIR: taskDir, TASK_ID: state.id }
@@ -86,14 +85,6 @@ const buildArguments = (taskDir, state) => [
   ...(state.sessionId ? ['--resume', state.sessionId] : []),
 ]
 
-function describeActivity(event) {
-  if (event.type !== 'assistant') return null
-  const block = event.message?.content?.findLast(({ type }) => type === 'text' || type === 'tool_use')
-  if (!block) return null
-  if (block.type === 'text') return block.text.trim().split('\n')[0]
-  return [block.name, block.input?.description ?? block.input?.file_path].filter(Boolean).join(': ')
-}
-
 function failureReason({ code, signal, spawnError, result, stderr }) {
   if (spawnError) return `Cannot start claude: ${spawnError.message}`
   if (result?.is_error) return result.result || result.errors?.join('\n') || result.subtype
@@ -105,7 +96,7 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
 function runClaude(dir, { args, cwd, message, onSession, onToolResult, onStop, onClose }) {
   const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
   const child = spawn('claude', args, { cwd, env: childEnvironment() })
-  const run = { child, activity: 'Starting', stopped: false, onStop }
+  const run = { child, stopped: false, onStop }
   runs.set(dir, run)
 
   let result = null
@@ -126,7 +117,6 @@ function runClaude(dir, { args, cwd, message, onSession, onToolResult, onStop, o
     if (event.type === 'system' && event.subtype === 'init') onSession?.(event.session_id)
     if (event.type === 'user') onToolResult?.()
     if (event.type === 'result') result = event
-    run.activity = describeActivity(event) || run.activity
   })
 
   child.on('close', (code, signal) => {
@@ -217,4 +207,4 @@ function stopAgent(taskDir, reason = 'user') {
 
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
-module.exports = { activityOf, clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents, switchProjectBranch }
+module.exports = { clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents, switchProjectBranch }

@@ -212,7 +212,6 @@ const EMPTY_VIEW = {
   status: '',
   tone: '',
   path: '',
-  activity: '',
   prompt: null,
   errors: [],
   canStop: false,
@@ -236,7 +235,6 @@ function projectView(project) {
     status: running ? 'Describing project' : '',
     tone: 'attention',
     path: project.path,
-    activity: running ? project.activity ?? 'Starting' : '',
     errors: [project.specError],
     canStop: running,
     clarifyButton: { hidden: running, className: project.spec ? '' : 'primary', textContent: project.spec ? 'Clarify again' : 'Clarify' },
@@ -258,7 +256,6 @@ function taskView(project, task) {
     status,
     tone: STATUS_TONES[status] ?? '',
     path: project.path,
-    activity: task.activity ?? '',
     prompt: task.description ?? null,
     errors: [task.error, ...task.problems],
     canStop: running,
@@ -294,7 +291,6 @@ function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
-  byId('task-activity').textContent = view.activity
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
   byId('stop').hidden = !view.canStop
   byId('resume').hidden = !view.canResume
@@ -528,11 +524,7 @@ function render() {
   const project = projectInView()
   if (switchError?.projectDir !== project?.dir) switchError = null
   if (branches?.projectDir !== project?.dir) branches = null
-  const sidebar = projects.map(({ activity, ...project }) => ({
-    ...project,
-    tasks: project.tasks.map(({ activity, ...rest }) => rest),
-  }))
-  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, settings.hideCompleted, sidebar], renderSidebar)
+  renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, settings.hideCompleted, projects], renderSidebar)
   renderBranches(project)
   const view = selectedView(project)
   if (spec?.dir !== view.dir) spec = null
