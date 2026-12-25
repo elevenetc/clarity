@@ -246,7 +246,6 @@ const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
   steps: [],
-  status: '',
   path: '',
   directories: [],
   brief: null,
@@ -273,7 +272,6 @@ function projectView(project) {
     ...EMPTY_VIEW,
     dir: project.dir,
     title: projectName(project),
-    status: running ? 'Describing project' : '',
     directories: [['Source', project.path], ['Clarity', project.dir]],
     errors: [project.specError],
     canStopSpec: running,
@@ -358,7 +356,6 @@ function renderHeader(view) {
   byId('top-bar').hidden = view.directories.length > 0
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   renderSteps(view.steps)
-  Object.assign(byId('task-status'), { textContent: view.status, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('project-actions').hidden = !view.directories.length
   renderDirectories(view.directories)

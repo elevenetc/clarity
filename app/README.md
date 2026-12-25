@@ -65,13 +65,14 @@ writing the project spec. If there are more than 3, each color that applies keep
 and other stopped tasks have no dot.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
+existing project to `spec.md` in the project directory. Until it is written, the center of the **Spec** tab shows
+"Writing the spec…". **Re-Spec** in that tab rewrites the spec.
 
 Click a task or a project name in the sidebar to open it. The header of a project shows its name, its source directory,
-its directory in `~/.clarity/projects`, and whether the agent is describing it. Hover over one of these directories to
-copy its path or open it. The header of a task shows its title and status, the bar above it the project and its source
-directory. The status of a task is a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and
-all sub-tasks. A finished step has a check icon, the step the agent works on a spinner, and other steps have no icon.
+and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it. The header
+of a task shows its title and status, the bar above it the project and its source directory. The status of a task is a
+pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and all sub-tasks. A finished step has a
+check icon, the step the agent works on a spinner, and other steps have no icon.
 The pipeline does not say why an unfinished task is not running: the icons in the sidebar do, and the header shows the
 error of a failed run.
 
