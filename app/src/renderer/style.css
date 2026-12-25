@@ -387,15 +387,12 @@ dialog {
   box-shadow: 0 24px 80px #0007;
 }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
-dialog form, dialog label { display: grid; gap: 6px; }
-dialog form { gap: 12px; }
+dialog form { display: grid; gap: 12px; }
 dialog h2 { font-size: 15px; }
 dialog form > header { display: flex; align-items: center; gap: 14px; }
 dialog form > header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 dialog form > header code { color: var(--muted); font-size: 13px; }
-dialog label { font-weight: 600; }
-dialog label > :is(textarea, select, .row) { font-weight: 400; }
-dialog label.switch { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+dialog label.switch { display: flex; align-items: center; gap: 10px; }
 .select { position: relative; flex: 1; min-width: 0; }
 .select select { appearance: none; padding-right: 30px; }
 .select::after {
@@ -447,6 +444,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .log .result { color: var(--accent); }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
+.actions .switch { margin-right: auto; }
 
 @media (max-width: 1050px) {
   main > .titlebar, main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
