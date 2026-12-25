@@ -173,7 +173,7 @@ function renderTask(task) {
   const button = element(
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
-    stateBadge(taskState(task)),
+    statusText(task) === 'Writing spec' ? spinner('Writing spec') : stateBadge(taskState(task)),
     element('span', { textContent: task.title }),
     statusIcon(statusText(task)),
   )
