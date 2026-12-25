@@ -8,6 +8,7 @@ const { readBranches } = require('./git')
 const { readSubTaskLog } = require('./log')
 const {
   addReply,
+  attachmentPath,
   createProject,
   createTask,
   listProjects,
@@ -32,6 +33,11 @@ function handle(channel, action) {
       return { error: error.message }
     }
   })
+}
+
+async function openPath(target) {
+  const error = await shell.openPath(target)
+  if (error) throw new Error(error)
 }
 
 function createWindow() {
@@ -74,11 +80,11 @@ function registerHandlers() {
     return projectDir
   })
   handle('copy-text', (text) => clipboard.writeText(String(text)))
-  handle('open-directory', async (directory) => {
+  handle('open-directory', (directory) => {
     if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)
-    const error = await shell.openPath(directory)
-    if (error) throw new Error(error)
+    return openPath(directory)
   })
+  handle('open-attachment', (taskDir, name) => openPath(attachmentPath(taskDir, name)))
   handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-branches', (projectDir) => readBranches(readState(projectDir).path))

@@ -112,8 +112,16 @@ function saveAttachments(taskDir, attachments) {
   })
 }
 
-const attachmentPaths = (taskDir) =>
-  (readState(taskDir).attachments ?? []).map((name) => path.join(attachmentsDirOf(taskDir), name))
+const attachmentNames = (taskDir) => readState(taskDir).attachments ?? []
+
+const attachmentPaths = (taskDir) => attachmentNames(taskDir).map((name) => path.join(attachmentsDirOf(taskDir), name))
+
+function attachmentPath(taskDir, name) {
+  if (!attachmentNames(taskDir).includes(name)) throw new Error(`Unknown attachment: ${name}`)
+  const file = path.join(attachmentsDirOf(taskDir), name)
+  if (!fs.existsSync(file)) throw new Error(`File not found: ${file}`)
+  return file
+}
 
 function createTask(projectsDir, { description, sourceDir, auto = true, attachments = [] }, now = new Date()) {
   const text = (description ?? '').trim()
@@ -306,6 +314,7 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
+  attachmentPath,
   attachmentPaths,
   createProject,
   createTask,

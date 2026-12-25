@@ -150,6 +150,23 @@ test('task without attachments has no directory for them', () => {
   assert.deepEqual(store.attachmentPaths(taskDir), [])
 })
 
+test('finds the file of an attachment only by its name in the task', () => {
+  const taskDir = createTask({ attachments: [pasted('notes.txt', 'notes'), pasted('gone.txt', 'gone')] })
+  fs.rmSync(path.join(taskDir, 'attachments', 'gone.txt'))
+  fs.writeFileSync(path.join(taskDir, 'attachments', 'other.txt'), 'not attached')
+  assert.equal(store.attachmentPath(taskDir, 'notes.txt'), path.join(taskDir, 'attachments', 'notes.txt'))
+  assert.throws(() => store.attachmentPath(taskDir, 'other.txt'), /Unknown attachment: other\.txt/)
+  assert.throws(() => store.attachmentPath(taskDir, '../state.json'), /Unknown attachment/)
+  assert.throws(() => store.attachmentPath(taskDir, 'gone.txt'), /File not found: .*gone\.txt/)
+})
+
+test('task without attachments has no attachment to find', () => {
+  const taskDir = createTask()
+  assert.throws(() => store.attachmentPath(taskDir, 'notes.txt'), /Unknown attachment/)
+  store.updateState(taskDir, { attachments: undefined })
+  assert.throws(() => store.attachmentPath(taskDir, 'notes.txt'), /Unknown attachment/)
+})
+
 test('attachments with equal names get a free suffix', () => {
   const taskDir = createTask({
     attachments: [
