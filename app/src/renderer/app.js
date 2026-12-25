@@ -345,7 +345,7 @@ function renderDirectories(directories) {
   list.hidden = !directories.length
   renderIfChanged('directories', directories, () => list.replaceChildren(...directories.flatMap(([label, path]) => [
     element('dt', { textContent: label }),
-    element('dd', {}, element('code', { textContent: path, title: path })),
+    element('dd', {}, element('code', { textContent: path, title: path }), ...directoryButtons(path, headerButton)),
   ])))
 }
 
@@ -753,19 +753,24 @@ function runShowingError(action, error) {
   action().catch((failure) => { error.textContent = failure.message })
 }
 
-function detailButton(icon, label, action, error) {
-  const button = element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label, autofocus: true }, symbolIcon(icon))
-  button.addEventListener('click', () => runShowingError(action, error))
-  return button
-}
+const iconButton = (icon, label, properties) =>
+  element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label, ...properties }, symbolIcon(icon))
+
+const headerButton = (icon, label, action) => iconButton(icon, label, { onclick: () => runAction(action) })
+
+const detailButton = (icon, label, action, error) =>
+  iconButton(icon, label, { onclick: () => runShowingError(action, error), autofocus: true })
+
+const directoryButtons = (directory, createButton) => [
+  createButton('copy', 'Copy directory path', () => window.clarity.copyText(directory)),
+  createButton('folder', 'Open directory', () => window.clarity.openDirectory(directory)),
+]
 
 const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
   ['Created', createdAt && formatTime(createdAt)],
   ['Updated', formatTime(updatedAt)],
   ['Branch', branch, detailButton('copy', 'Copy branch', () => window.clarity.copyText(branch), error)],
-  ['Directory', worktree,
-    detailButton('copy', 'Copy directory path', () => window.clarity.copyText(worktree), error),
-    detailButton('folder', 'Open directory', () => window.clarity.openDirectory(worktree), error)],
+  ['Directory', worktree, ...directoryButtons(worktree, (icon, label, action) => detailButton(icon, label, action, error))],
 ].filter(([, value]) => value).flatMap(([label, value, ...buttons]) => [
   element('dt', { textContent: label }),
   element('dd', {}, element('span', { textContent: value, title: value }), ...buttons),

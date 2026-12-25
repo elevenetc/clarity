@@ -187,10 +187,12 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
 #project-directories { display: grid; flex: 1 0 100%; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; color: var(--muted); font-size: 12px; line-height: 20px; }
-#project-directories dd { display: flex; min-width: 0; margin: 0; }
-#project-directories code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#project-directories dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
+#project-directories code { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#project-directories button { flex: none; padding: 2px; opacity: 0; }
+#project-directories dd:is(:hover, :has(:focus-visible)) button { opacity: 1; }
 #top-bar[hidden] + header { -webkit-app-region: drag; }
-#top-bar[hidden] + header :is(code, .error) { -webkit-app-region: no-drag; }
+#top-bar[hidden] + header :is(dd, .error) { -webkit-app-region: no-drag; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
