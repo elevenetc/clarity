@@ -627,6 +627,7 @@ function openSubTask(task, subTask) {
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
   const form = subTaskDialog.querySelector('form')
   form.reset()
+  updateTextButtons(form)
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
@@ -669,8 +670,14 @@ async function refreshLog() {
   renderIfChanged('log', log, () => renderLog(log))
 }
 
+function updateTextButtons(form) {
+  const isBlank = !form.querySelector('textarea').value.trim()
+  form.querySelectorAll('[data-needs-text]').forEach((button) => { button.disabled = isBlank })
+}
+
 function submitWith(dialog, action) {
   let submitting = false
+  dialog.addEventListener('input', () => updateTextButtons(dialog.querySelector('form')))
   dialog.querySelector('form').addEventListener('submit', async (event) => {
     event.preventDefault()
     if (submitting) return
@@ -763,6 +770,7 @@ byId('new-task').addEventListener('click', () => runAction(async () => {
   const { auto } = await window.clarity.settings()
   const form = taskDialog.querySelector('form')
   form.reset()
+  updateTextButtons(form)
   form.elements.auto.checked = auto
   renderPaths(recentPaths())
   setAttachments([])
