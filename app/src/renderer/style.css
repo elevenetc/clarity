@@ -184,8 +184,6 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #task-steps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 #task-steps li:has(.badge, .spinner) { color: var(--text); }
 #task-steps .icon { color: var(--muted); }
-.status { display: inline-flex; align-items: center; gap: 8px; color: var(--attention); font-weight: 500; }
-.status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
 #project-directories { display: grid; flex: 1 0 100%; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; color: var(--muted); font-size: 12px; line-height: 20px; }
 #project-directories dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
@@ -347,7 +345,8 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #spec .attachments .icon-button:enabled:hover { color: var(--text); }
 #spec .attachments button:hover { background: var(--hover); }
 #spec .writing { display: flex; align-items: center; gap: 10px; }
-#spec .writing:first-child { margin-top: 24px; }
+#spec:has(> .writing:first-child) { display: grid; place-content: center; padding-block: var(--tab-actions-clearance); }
+#spec > .writing:first-child { margin: 0; }
 .markdown :is(h1, h2, h3) { margin: 1.3em 0 0.4em; color: var(--text); }
 .markdown h1 { font-size: 20px; }
 .markdown h2 { font-size: 16px; }
