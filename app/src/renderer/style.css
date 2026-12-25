@@ -118,11 +118,14 @@ header > div { flex: 1; min-width: 0; }
 #branch:disabled { opacity: 0.6; }
 #task-activity small { font-size: inherit; }
 
-#content { flex: 1; min-height: 0; display: flex; }
+#content { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+
+.divider { position: relative; z-index: 1; background: var(--border); cursor: col-resize; user-select: none; touch-action: none; }
+.divider::before { content: ''; position: absolute; inset: 0 -4px; }
+.divider:is(:hover, :active) { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+[hidden] + .divider, .divider:has(+ [hidden]) { display: none; }
 
 #board {
-  flex: 3;
-  min-width: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(170px, 1fr);
@@ -230,15 +233,9 @@ dialog label.checkbox { display: flex; align-items: center; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-#brief { flex: 2; min-width: 240px; overflow: auto; padding: 0 24px 24px; max-width: 960px; line-height: 1.5; }
-#board:not([hidden]) + #brief { border-left: 1px solid var(--border); }
-#task-log {
-  flex: 0 0 clamp(220px, 18vw, 300px);
-  display: flex;
-  flex-direction: column;
-  margin-left: auto;
-  border-left: 1px solid var(--border);
-}
+#brief { overflow: auto; padding: 0 24px 24px; line-height: 1.5; }
+#brief > * { max-width: 912px; }
+#task-log { display: flex; flex-direction: column; }
 #task-log h3 { padding: 4px 16px 8px; color: var(--muted); }
 #task-log ol { flex: 1; min-height: 0; margin: 0; padding: 0 16px 16px; overflow-y: auto; list-style: none; }
 #task-log li { overflow-wrap: anywhere; }

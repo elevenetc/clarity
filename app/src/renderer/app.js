@@ -19,6 +19,8 @@ const STATUS_ICONS = {
 }
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
+const CONTENT_COLUMN_IDS = { board: 'board', brief: 'brief', log: 'task-log' }
+const MIN_COLUMN_WIDTH_PX = 150
 const REPLY_TEXTS = {
   start: (name) => `You started ${name}`,
   answer: (name) => `You answered ${name}`,
@@ -57,6 +59,7 @@ const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(
 
 let projects = []
 let settings = { hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true }
+let columnWidths = null
 let selectedTaskDir = null
 let selectedProjectDir = null
 let brief = null
@@ -397,6 +400,40 @@ function renderBoard(view) {
   renderIfChanged('board', snapshot, () => board.replaceChildren(...boardColumns(view)))
 }
 
+const visibleColumns = () => Object.keys(CONTENT_COLUMN_IDS).filter((name) => !byId(CONTENT_COLUMN_IDS[name]).hidden)
+
+function renderColumnWidths() {
+  byId('content').style.gridTemplateColumns = visibleColumns()
+    .map((name) => `minmax(${MIN_COLUMN_WIDTH_PX}px, ${columnWidths[name]}fr)`)
+    .join(' 1px ')
+}
+
+function dragDivider(divider, { button, pointerId, clientX: startX }) {
+  if (button !== 0) return
+  const { left, right } = divider.dataset
+  const initialWidths = columnWidths
+  const widthOf = (name) => byId(CONTENT_COLUMN_IDS[name]).getBoundingClientRect().width
+  const leftWidth = widthOf(left)
+  const available = leftWidth + widthOf(right)
+  // Columns held at the minimum width are wider than their weight, the smallest ratio belongs to the others.
+  const pixelsPerWeight = Math.min(...visibleColumns().map((name) => widthOf(name) / columnWidths[name]))
+  divider.setPointerCapture(pointerId)
+  divider.onpointermove = ({ clientX }) => {
+    const wanted = leftWidth + clientX - startX
+    const width = Math.min(Math.max(wanted, MIN_COLUMN_WIDTH_PX), available - MIN_COLUMN_WIDTH_PX)
+    columnWidths = {
+      ...columnWidths,
+      [left]: width / pixelsPerWeight,
+      [right]: (available - width) / pixelsPerWeight,
+    }
+    renderColumnWidths()
+  }
+  divider.onlostpointercapture = () => {
+    divider.onpointermove = null
+    if (columnWidths !== initialWidths) runAction(() => window.clarity.updateSettings({ columnWidths }))
+  }
+}
+
 // Untouched parts keep their DOM nodes, otherwise a click is lost when a refresh lands in the middle of it.
 function renderIfChanged(part, data, renderPart) {
   const snapshot = JSON.stringify(data)
@@ -422,6 +459,7 @@ function render() {
   renderBoard(view)
   renderBrief(view)
   renderTaskLog(view)
+  renderColumnWidths()
 }
 
 function selectTask(taskDir) {
@@ -440,6 +478,7 @@ function selectProject(projectDir) {
 async function refresh() {
   projects = await window.clarity.board()
   settings = await window.clarity.settings()
+  columnWidths ??= settings.columnWidths
   if (!selectedTaskDir && !selectedProjectDir) {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
@@ -648,6 +687,10 @@ byId('clarify').addEventListener('click', () => runAction(() => {
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedDir())))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
+
+document.querySelectorAll('.divider').forEach((divider) =>
+  divider.addEventListener('pointerdown', (event) => dragDivider(divider, event)),
+)
 
 async function poll() {
   try {

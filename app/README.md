@@ -53,6 +53,9 @@ its log on the right. The board leaves out empty columns by default, and without
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
+Drag the dividers between the board, the brief and the log to change their widths. All tasks and projects share the same
+widths, and they are kept after a restart.
+
 The log lists what happened to the task, newest first: its creation, your replies, starts and requests to clarify again,
 changes of the brief, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
@@ -99,7 +102,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns** |
+| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, column widths |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and brief changes, one event per line |

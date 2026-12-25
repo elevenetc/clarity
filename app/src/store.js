@@ -8,7 +8,13 @@ const COMPLEXITIES = ['easy', 'mid', 'hard']
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], review: ['approve', 'changes'] }
 const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve']
-const DEFAULT_SETTINGS = { auto: true, hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true }
+const DEFAULT_SETTINGS = {
+  auto: true,
+  hideCompleted: false,
+  showSubTaskDetails: true,
+  hideEmptyColumns: true,
+  columnWidths: { board: 46, brief: 33, log: 21 },
+}
 
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')
