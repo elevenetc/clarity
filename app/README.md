@@ -33,7 +33,7 @@ npm test
    Subagents get at most 3 attempts to verify their work. A subagent that gets stuck, or whose checks stay flaky, stops
    and the sub-task moves to `Clarify` with what was tried. Apps started for checks stay hidden and never take focus.
    With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
-   **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
+   **Start** on a card, or **Implement** in its details, implements that sub-task once its dependencies are done.
    **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
