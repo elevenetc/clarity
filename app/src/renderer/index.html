@@ -30,7 +30,10 @@
     <header>
       <div>
         <h1 id="task-title">No tasks yet</h1>
-        <span id="task-status" class="status"></span>
+        <div class="task-state">
+          <ol id="task-steps" aria-label="Task progress" hidden></ol>
+          <span id="task-status" class="status"></span>
+        </div>
         <p id="task-error" class="error"></p>
       </div>
       <div id="progress" hidden>
