@@ -64,9 +64,13 @@ function subAgentIds(events, subTaskId) {
   )
 }
 
+const isRunStart = (event) => event.type === 'system' && event.subtype === 'init' && !event.parent_tool_use_id
+
+const currentRun = (events) => events.slice(Math.max(0, events.findLastIndex(isRunStart)))
+
 async function readSubTaskLog(taskDir, subTaskId) {
   const events = await readEvents(taskDir)
-  const ids = subAgentIds(events, subTaskId)
+  const ids = subAgentIds(currentRun(events), subTaskId)
   const source = ids.size ? 'sub-task' : 'task'
   const entries = events
     .filter((event) => (ids.size ? ids.has(event.parent_tool_use_id) : !event.parent_tool_use_id))

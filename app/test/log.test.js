@@ -70,6 +70,32 @@ test('falls back to the main agent before a subagent starts', async () => {
   })
 })
 
+test('falls back to the main agent when no subagent worked on the sub-task since the last resume', async () => {
+  writeLog(
+    { type: 'system', subtype: 'init', session_id: 'session-1' },
+    assistant(null, spawnAgent('agent-1', 'echo')),
+    assistant('agent-1', text('Interrupted work')),
+    { type: 'system', subtype: 'init', session_id: 'session-1' },
+    assistant(null, text('Finishing echo myself')),
+  )
+  assert.deepEqual(await readSubTaskLog(taskDir, 'echo'), {
+    source: 'task',
+    entries: [{ kind: 'tool', text: 'Agent: Implement echo' }, { kind: 'text', text: 'Finishing echo myself' }],
+  })
+  writeLog(
+    { type: 'system', subtype: 'init', session_id: 'session-1' },
+    assistant(null, spawnAgent('agent-1', 'echo')),
+    assistant('agent-1', text('Interrupted work')),
+    { type: 'system', subtype: 'init', session_id: 'session-1' },
+    assistant(null, spawnAgent('agent-2', 'echo')),
+    assistant('agent-2', text('Continuing work')),
+  )
+  assert.deepEqual(await readSubTaskLog(taskDir, 'echo'), {
+    source: 'sub-task',
+    entries: [{ kind: 'text', text: 'Continuing work' }],
+  })
+})
+
 test('keeps the latest entries of a long log', async () => {
   writeLog(...Array.from({ length: 600 }, (_, index) => assistant(null, text(`step ${index}`))))
   const { entries } = await readSubTaskLog(taskDir, 'echo')

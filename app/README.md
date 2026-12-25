@@ -36,8 +36,8 @@ npm test
    **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
    **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
-   Click an `In progress` card to follow its subagent: the details show its live log. Before a subagent works on the
-   sub-task, the log of the main agent is shown instead.
+   Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
+   sub-task in the current run, the log of the main agent is shown instead, for example after a resume.
    The details show the state in the top right corner and, under the title, when the sub-task was created and last
    updated, its branch and its directory. Hover over the branch or the directory to show the buttons that copy the branch
    or the path and open the directory. Values that are not known are left out, for example the branch before the work
