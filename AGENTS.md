@@ -53,6 +53,8 @@ things out.
   them in each message, `orchestrator.md` says what that means. `readTask` in `store.js` turns them into `stopped`.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
+- Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `describeSubTask` in `store.js` must allow it for the same
+  sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js`, `result.js` and `renderer/app.js` read them. `commits`
   is the only link from a done sub-task to its commits, its branch is gone by then.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
@@ -62,7 +64,8 @@ things out.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
 - `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt` and
-  `new-project.json` only by the agent.
+  `new-project.json` only by the agent. The one exception is the `description` of a `todo` sub-task, which the app changes
+  too.
 - New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
   `createNewProjectTask` in `store.js` turns it into one manual task, once per project (`newProjectTask` in the project
   `state.json`).

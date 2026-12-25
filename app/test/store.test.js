@@ -523,6 +523,47 @@ test('sent reply is pending until the agent updates the sub-task', () => {
   assert.equal(pending(), false)
 })
 
+test('reply sent in the same millisecond as the last change of the sub-task is pending', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'todo' })
+  const at = Date.now()
+  const modifiedAt = (at + 0.5) / 1000
+  fs.utimesSync(path.join(taskDir, 'sub-task-a.json'), modifiedAt, modifiedAt)
+  assert.ok(store.readTask(taskDir).subTasks[0].updatedAt > at)
+  const pendingWhenSentAt = (time) => {
+    store.updateState(taskDir, { replies: [{ subTaskId: 'a', kind: 'start', text: '', at: time, status: 'sent' }] })
+    return store.readTask(taskDir).subTasks[0].replyPending
+  }
+  assert.equal(pendingWhenSentAt(at), true)
+  assert.equal(pendingWhenSentAt(at - 1), false)
+})
+
+test('changes only the description of a sub-task', () => {
+  const taskDir = createTask()
+  const content = { title: 'A', description: 'Old', state: 'todo', complexity: 'unknown', dependsOn: ['b'], extra: { kept: true } }
+  writeSubTask(taskDir, 'a', content)
+  const state = store.readState(taskDir)
+  store.describeSubTask(taskDir, 'a', '\n New brief\nVerify: run it \n')
+  const saved = JSON.parse(fs.readFileSync(path.join(taskDir, 'sub-task-a.json'), 'utf8'))
+  assert.deepEqual(saved, { ...content, description: 'New brief\nVerify: run it' })
+  assert.deepEqual(store.readState(taskDir), state)
+})
+
+test('description of a sub-task cannot be changed to blank, after todo or while a reply is pending', () => {
+  const taskDir = createTask()
+  const describe = (slug, text = 'New') => store.describeSubTask(taskDir, slug, text)
+  const states = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
+  states.forEach((state) => writeSubTask(taskDir, state, { state, description: 'Old' }))
+  for (const blank of ['', ' \n\t', undefined]) {
+    assert.throws(() => store.describeSubTask(taskDir, 'todo', blank), /Description is empty/)
+  }
+  assert.throws(() => describe('unknown'), /Unknown sub-task/)
+  states.slice(1).forEach((state) => assert.throws(() => describe(state), /not in To do/))
+  store.addReply(taskDir, { subTaskId: 'todo', kind: 'start' })
+  assert.throws(() => describe('todo'), /not processed/)
+  assert.ok(store.readTask(taskDir).subTasks.every(({ description }) => description === 'Old'))
+})
+
 test('interrupted run does not make a processed reply pending again', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'a', { state: 'todo' })

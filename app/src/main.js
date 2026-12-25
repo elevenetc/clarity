@@ -22,6 +22,7 @@ const {
   createProject,
   createTask,
   describeDraft,
+  describeSubTask,
   detachFromDraft,
   implementDraft,
   listProjects,
@@ -110,6 +111,7 @@ function registerHandlers() {
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-task-events', readTaskEvents)
   handle('read-results', readResults)
+  handle('describe-sub-task', describeSubTask)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)
     startAgent(taskDir)

@@ -35,6 +35,9 @@ npm test
    With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Implement** in its details, implements that sub-task once its dependencies are done.
    **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
+   The details of a `To do` card show its brief in a text field until the agent picks the sub-task up or a reply is in
+   flight. **Save and close** stores your changes without starting anything, **Implement** stores them and starts the
+   sub-task, **Close** and `Esc` discard them. The agent implements the edited brief, even if it differs from the spec.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
    sub-task in the current run, the log of the main agent is shown instead, for example after a resume.
@@ -180,7 +183,7 @@ would need a prompt is denied. Use it on code you trust.
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
-| `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, commits, note |
+| `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note. The app changes only the brief of a `todo` sub-task |
 | `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |

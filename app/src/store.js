@@ -278,12 +278,13 @@ function recordNewSubTasks(taskDir, knownIds) {
 }
 
 // A reply of a kind that the current state does not accept is already processed, even if an interrupted run put it back
-// into the queue. The agent does not have to change the file of a resumed sub-task.
+// into the queue. The agent does not have to change the file of a resumed sub-task. `at` has no fractions: an unrounded
+// modification time would sort after a reply sent later in the same millisecond.
 function isReplyPending(state, subTask) {
   return state.replies.some(({ subTaskId, kind, status, at }) => {
     if (subTaskId !== subTask.id || !REPLY_KINDS[subTask.state]?.includes(kind)) return false
     if (kind === 'resume') return status === 'queued' && state.status === 'running'
-    return status === 'queued' || (status === 'sent' && at > subTask.updatedAt)
+    return status === 'queued' || (status === 'sent' && at >= Math.floor(subTask.updatedAt))
   })
 }
 
@@ -377,9 +378,23 @@ function deletableProjectDir(projectsDir, projectDir) {
 const removeProject = (projectsDir, projectDir) =>
   fs.rmSync(deletableProjectDir(projectsDir, projectDir), { recursive: true, maxRetries: 3 })
 
-function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
+function findSubTask(taskDir, subTaskId) {
   const subTask = readTask(taskDir).subTasks.find(({ id }) => id === subTaskId)
   if (!subTask) throw new Error(`Unknown sub-task: ${subTaskId}`)
+  return subTask
+}
+
+function describeSubTask(taskDir, subTaskId, description) {
+  const text = parseDescription(description)
+  const { state, replyPending } = findSubTask(taskDir, subTaskId)
+  if (state !== 'todo') throw new Error('Sub-task is not in To do anymore')
+  if (replyPending) throw new Error('Previous reply is not processed yet')
+  const file = path.join(taskDir, `sub-task-${subTaskId}.json`)
+  writeJson(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), description: text })
+}
+
+function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
+  const subTask = findSubTask(taskDir, subTaskId)
   if (!REPLY_KINDS[subTask.state]?.includes(kind)) throw new Error('Sub-task does not need this reply anymore')
   if (subTask.replyPending) throw new Error('Previous reply is not processed yet')
   if (kind === 'resume' && !subTask.stopped) throw new Error('Sub-task is not stopped')
@@ -476,6 +491,7 @@ module.exports = {
   createTask,
   deletableProjectDir,
   describeDraft,
+  describeSubTask,
   detachFromDraft,
   hasWorkLeft,
   implementDraft,
