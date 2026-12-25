@@ -176,8 +176,7 @@ main > .titlebar { padding: 0 16px; border-bottom: 1px solid var(--border); colo
 #branch:hover { background: var(--hover); }
 #branch:disabled { opacity: 0.6; }
 
-main > header { display: flex; align-items: flex-start; gap: 8px; padding: 16px 16px 8px; }
-main > header > div:first-child { flex: 1; min-width: 0; }
+main > header { padding: 16px 16px 8px; }
 #task-title { margin: -3px 0 4px; overflow-wrap: anywhere; }
 #task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-state:has(#task-steps:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
@@ -190,11 +189,6 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .status.attention { color: var(--attention); }
 .status.error { color: var(--error); }
 #task-error { margin-top: 6px; }
-#progress { display: grid; gap: 4px; margin-top: 4px; }
-#progress .segments { display: flex; gap: 3px; width: 140px; }
-#progress .segments span { flex: 1; height: 5px; border-radius: 3px; background: var(--border); }
-#progress .segments .filled { background: var(--success); }
-#progress small { color: var(--sub); font-size: 12px; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
@@ -468,6 +462,5 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 
 @media (max-width: 1050px) {
   main > .titlebar, main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
-  #progress { display: none !important; }
   h1 { font-size: 17px; }
 }

@@ -54,11 +54,10 @@ whether the agent stopped or failed, or whether the task is ready to start.
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
 
-Click a task or a project name in the sidebar to open it. The header shows its path and status and, for a task, how many
-sub-tasks are done. The status of a task is a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the
-done and all sub-tasks. A finished step has a check icon, the step the agent works on a spinner, and other steps have no
-icon. While the agent is not working on an unfinished task, the reason follows the pipeline, for example `Needs you` or
-`Failed`.
+Click a task or a project name in the sidebar to open it. The header shows its path and status. The status of a task is
+a pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and all sub-tasks. A finished step has
+a check icon, the step the agent works on a spinner, and other steps have no icon. While the agent is not working on an
+unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`.
 
 The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
 tab opens first, a tab you pick stays selected while the task updates. Until a task has a spec, the tab shows its

@@ -216,7 +216,6 @@ const EMPTY_VIEW = {
   clarifyLabel: null,
   tasks: [],
   hiddenTasks: 0,
-  progress: null,
   showTaskNames: false,
   startAllTaskDir: null,
   isWritingSpec: false,
@@ -277,7 +276,6 @@ function taskView(project, task) {
     canResume: canResume(task),
     clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
     tasks: [task],
-    progress,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
     isWritingSpec: running && !progress,
   }
@@ -287,19 +285,6 @@ function selectedView(project) {
   if (!project) return EMPTY_VIEW
   if (selectedProjectDir) return projectView(project)
   return taskView(project, selectedTask(project))
-}
-
-function renderProgress(progress) {
-  const node = byId('progress')
-  node.hidden = !progress
-  if (!progress) return
-  renderIfChanged('progress', progress, () => {
-    const segments = Array.from({ length: progress.total }, (_, index) =>
-      element('span', { className: index < progress.done ? 'filled' : '' }),
-    )
-    node.querySelector('.segments').replaceChildren(...segments)
-    node.querySelector('small').textContent = `${progress.done} of ${progress.total} done`
-  })
 }
 
 function renderStep({ name, state }, index, steps) {
@@ -320,7 +305,6 @@ function renderHeader(view) {
   Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
-  renderProgress(view.progress)
 }
 
 function renderBreadcrumb(project) {
