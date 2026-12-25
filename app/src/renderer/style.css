@@ -441,7 +441,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 #sub-task-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; font-size: 12px; line-height: 24px; }
 #sub-task-details dt { color: var(--muted); }
 #sub-task-details dd { display: flex; align-items: center; min-width: 0; margin: 0; color: var(--sub); }
-#sub-task-details span { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sub-task-details span { flex: 1; margin-right: 4px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 #sub-task-log { display: grid; gap: 6px; }
 .log {
   max-height: 50vh;

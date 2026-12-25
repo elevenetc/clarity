@@ -617,7 +617,7 @@ function runShowingError(action, error) {
 }
 
 function detailButton(icon, label, action, error) {
-  const button = element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label }, symbolIcon(icon))
+  const button = element('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label, autofocus: true }, symbolIcon(icon))
   button.addEventListener('click', () => runShowingError(action, error))
   return button
 }
