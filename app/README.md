@@ -17,10 +17,10 @@ npm test
 ## How it works
 
 1. **New task** (`Cmd+N`) takes a description and an existing directory, `Cmd+Enter` creates the task.
-   Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. They are listed under
-   the text field, the cross removes one. The files are copied to the task directory, and the session reads them before
-   it clarifies the task. Folders cannot be attached. If the clipboard has both text and an image of it, the text is
-   pasted.
+   Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
+   files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field, the cross removes
+   one. The files are copied to the task directory, and the session reads them before it clarifies the task. Folders
+   cannot be attached. If the clipboard has both text and an image of it, the text is pasted.
    A directory is a project, and the task is stored under it in `~/.clarity/projects`. The app starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own

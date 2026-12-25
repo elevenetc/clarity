@@ -413,6 +413,20 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: margin 0.1s; }
 [role="switch"]:checked { background: var(--accent); }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
+#task-dialog { anchor-name: --task-dialog; }
+#drop-overlay {
+  position: fixed;
+  inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+  position-anchor: --task-dialog;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  pointer-events: none;
+}
 #attachments { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-height: 30vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 #attachments:empty { display: none; }
 #attachments li { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 2px 2px 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }

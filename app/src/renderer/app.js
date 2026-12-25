@@ -62,6 +62,7 @@ const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
 const attachmentList = byId('attachments')
+const dropOverlay = byId('drop-overlay')
 const settingInputs = document.querySelectorAll('[data-setting]')
 const branchSelect = byId('branch')
 const taskLog = byId('task-log')
@@ -727,10 +728,16 @@ for (const type of ['dragover', 'drop']) {
   taskDialog.addEventListener(type, (event) => {
     if (!event.dataTransfer.types.includes('Files')) return
     event.preventDefault()
+    dropOverlay.hidden = type === 'drop'
     if (type === 'drop') setAttachments([...attachments, ...attachmentsFrom(event.dataTransfer)])
     else event.dataTransfer.dropEffect = 'copy'
   })
 }
+
+taskDialog.addEventListener('dragleave', ({ relatedTarget }) => {
+  if (!taskDialog.contains(relatedTarget)) dropOverlay.hidden = true
+})
+taskDialog.addEventListener('close', () => { dropOverlay.hidden = true })
 
 // Without a focused field the event is dispatched on the body, outside the dialog.
 document.addEventListener('paste', (event) => {
