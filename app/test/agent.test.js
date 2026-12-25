@@ -326,7 +326,7 @@ setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 100
   const subTask = { kind: 'sub-task', subTaskId: 'echo', title: 'Add echo' }
   assert.deepEqual(taskEvents(), [
     { kind: 'created' },
-    { kind: 'run-started', resumed: false },
+    { kind: 'run-started', resumed: false, stoppedSubTasks: [] },
     { kind: 'spec', change: 'written' },
     { ...subTask, from: null, to: 'todo' },
     { ...subTask, from: 'todo', to: 'done' },
@@ -367,9 +367,9 @@ test('run restarted for a queued reply finishes in the log before the next one s
   await finished()
   const runEvents = taskEvents().filter(({ kind }) => kind.startsWith('run-'))
   assert.deepEqual(runEvents, [
-    { kind: 'run-started', resumed: false },
+    { kind: 'run-started', resumed: false, stoppedSubTasks: [] },
     { kind: 'run-finished' },
-    { kind: 'run-started', resumed: true },
+    { kind: 'run-started', resumed: true, stoppedSubTasks: [] },
     { kind: 'run-finished' },
   ])
 })
@@ -401,7 +401,7 @@ test('crash is recorded when the task is resumed', async () => {
   await finished()
   assert.deepEqual(taskEvents().slice(1), [
     { kind: 'run-stopped', reason: 'crash' },
-    { kind: 'run-started', resumed: true },
+    { kind: 'run-started', resumed: true, stoppedSubTasks: [] },
     { kind: 'run-finished' },
   ])
 })
@@ -443,9 +443,9 @@ test('stopping a sub-task resumes the session for the others and holds the stopp
   assert.match(input, /stopped these sub-tasks: a\. Do not work on them/)
   await stopRun()
   assert.deepEqual(taskEvents().slice(-4), [
-    { kind: 'run-started', resumed: false },
+    { kind: 'run-started', resumed: false, stoppedSubTasks: [] },
     { kind: 'sub-task-stopped', subTaskId: 'a', title: 'A' },
-    { kind: 'run-started', resumed: true },
+    { kind: 'run-started', resumed: true, stoppedSubTasks: ['a'] },
     { kind: 'run-stopped', reason: 'user' },
   ])
 })

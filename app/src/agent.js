@@ -166,14 +166,15 @@ function startAgent(taskDir) {
   const { sessionId, stopReason } = readState(taskDir)
   if (stopReason === 'crash') recordEvent(taskDir, { kind: 'run-stopped', reason: 'crash' })
   recordChanges(taskDir)
-  recordEvent(taskDir, { kind: 'run-started', resumed: Boolean(sessionId) })
+  const stoppedSubTasks = stillStopped(taskDir)
+  recordEvent(taskDir, { kind: 'run-started', resumed: Boolean(sessionId), stoppedSubTasks })
 
   const state = updateState(taskDir, ({ replies }) => ({
     status: 'running',
     error: null,
     stopReason: null,
     replies: moveReplies(replies, 'queued', 'sent'),
-    stoppedSubTasks: stillStopped(taskDir),
+    stoppedSubTasks,
   }))
 
   runClaude(taskDir, {

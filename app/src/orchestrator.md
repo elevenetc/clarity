@@ -33,6 +33,7 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
   "dependsOn": ["service-skeleton"],
   "branch": null,
   "worktree": null,
+  "commits": [],
   "note": null
 }
 ```
@@ -41,6 +42,8 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 - `complexity`: `easy`, `mid` or `hard`. Take it from the matching implementation step of the spec, re-estimate it if a
   sub-task merges or splits steps.
 - `dependsOn`: slugs of sub-tasks that must be merged first.
+- `commits`: full hashes of the commits made for the sub-task, oldest first, without the merge commit. Set it together
+  with `done`, also for a sub-task done directly in the source directory. Empty if nothing was built.
 - `note`: what the user must know in the current state. Required for `clarify`, `review` and `waiting`.
 
 | State         | Meaning                                                | `note`                                             |
@@ -104,7 +107,7 @@ Repeat until no sub-task can move:
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: set `waiting`. Come back to it when that one is merged.
    - Ready: merge the branch into the base branch in the source directory, remove the worktree, delete the merged
-     branch, set `done`.
+     branch, set `done` and `commits`.
 
 If the source directory has no git repository or no commits yet, the first sub-task is to initialize it. Do that one
 directly in the source directory, without a branch and worktree.
@@ -173,7 +176,7 @@ removed.
     `note`.
   - Still unclear: keep `clarify` and replace `note` with the remaining questions, with options and your default.
   If the answer says to drop the sub-task, remove it instead.
-- `approve`: merge it.
+- `approve`: merge it as in "Ready" of phase 2.
 - `changes`: set `in_progress`, let a subagent fix it in the same worktree with a new commit, then decide again.
 
 A reply may be delivered twice after an interruption. Skip what is already done.

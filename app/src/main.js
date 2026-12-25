@@ -13,6 +13,7 @@ const {
 } = require('./agent')
 const { readTaskEvents } = require('./events')
 const { readSubTaskLog } = require('./log')
+const { readResults } = require('./result')
 const {
   addReply,
   attachToDraft,
@@ -106,6 +107,7 @@ function registerHandlers() {
   handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-task-events', readTaskEvents)
+  handle('read-results', readResults)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)
     startAgent(taskDir)

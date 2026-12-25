@@ -75,9 +75,9 @@ all sub-tasks. A finished step has a check icon, the step the agent works on a s
 The pipeline does not say why an unfinished task is not running: the icons in the sidebar do, and the header shows the
 error of a failed run.
 
-The **Spec** and **Board** tabs switch between the spec and the cards. **Board** is shown only if the task or project has
-cards, including hidden ones. A draft or a task whose first spec is not finished has only **Spec**. With cards **Board**
-opens first, a tab you pick stays selected while the task updates.
+The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
+the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only
+**Spec**. With cards **Board** opens first, a tab you pick stays selected while the task updates.
 
 The **Spec** tab of a task starts with the brief: its description as you wrote it and the attached files, click a file to
 open it in its default app. The spec, or the progress of writing it, follows.
@@ -91,6 +91,13 @@ Drop files on the **Spec** tab of a draft or paste them to attach them, with the
 The cross next to a file removes it from the draft, your original file stays. **Implement** waits for files that are still
 being added. If one of them cannot be attached, the error is shown and the task stays a draft. After **Implement** the
 files cannot be changed.
+
+The **Result** tab is shown for a task, not for a project, once at least one of its sub-tasks is done. It lists each done
+sub-task with its note, its commits with the number of added and removed lines, and the time spent on it. The time counts
+while the sub-task is `In progress`, the agent runs and you have not stopped the sub-task. The stretch before a crash of
+the app is not counted, because its length is unknown. What is not known is left out, for example the commits of
+sub-tasks from before this feature. A commit that is gone from the repository, for example after a rebase, is shown as
+**Commit not found**.
 
 The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
@@ -157,7 +164,7 @@ would need a prompt is denied. Use it on code you trust.
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
-| `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
+| `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, commits, note |
 | `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |
 | `agent.log`            | app        | Raw output of `claude`                                             |

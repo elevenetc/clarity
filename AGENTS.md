@@ -29,6 +29,7 @@ things out.
 | `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
 | `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
+| `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
 | `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
@@ -52,9 +53,11 @@ things out.
   them in each message, `orchestrator.md` says what that means. `readTask` in `store.js` turns them into `stopped`.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
-- Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
+- Sub-task file fields: `orchestrator.md` defines them, `store.js`, `result.js` and `renderer/app.js` read them. `commits`
+  is the only link from a done sub-task to its commits, its branch is gone by then.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
-  them into text. The renderer skips unknown kinds.
+  them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
+  sub-task events, including `stoppedSubTasks` of `run-started`.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
@@ -71,5 +74,5 @@ things out.
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exception is `spec.md`, rendered with `marked`
   with raw HTML escaped.
-- Cover changes in `store.js`, `agent.js`, `events.js` and `log.js` with tests.
+- Cover changes in `store.js`, `agent.js`, `events.js`, `log.js` and `result.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.
