@@ -634,11 +634,7 @@ function openSubTask(task, subTask) {
   byId('sub-task-links').replaceChildren(...subTaskLinks(subTask, form.querySelector('.error')))
   const withLog = showsLog(subTask)
   byId('sub-task-state').append(statusLabel(timesText(subTask)))
-  const descriptionDetails = byId('sub-task-description-details')
   byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
-  descriptionDetails.hidden = !withLog || !subTask.description
-  descriptionDetails.open = false
-  descriptionDetails.querySelector('.text').textContent = subTask.description ?? ''
   byId('sub-task-log').hidden = !withLog
   byId('sub-task-log').querySelector('ol').replaceChildren()
   delete rendered.log

@@ -30,8 +30,8 @@ npm test
    **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
    **Start implementation** in the header implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
-   Click an `In progress` card to follow its subagent: the details show its live log, the description is folded. Before
-   a subagent works on the sub-task, the log of the main agent is shown instead.
+   Click an `In progress` card to follow its subagent: the details show its live log. Before a subagent works on the
+   sub-task, the log of the main agent is shown instead.
    The details show next to the state when the sub-task was created and last updated. Sub-tasks from before this was
    recorded show only the update time.
    A task is named after its description at first. After the first commit the session replaces that with a short name.

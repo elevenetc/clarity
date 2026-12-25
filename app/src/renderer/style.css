@@ -426,8 +426,6 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 #sub-task-links button { min-width: 0; max-width: 260px; padding: 4px 8px; color: var(--muted); font-weight: 400; }
 #sub-task-links button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sub-task-links svg { flex: none; width: 14px; height: 14px; }
-#sub-task-description-details summary { cursor: pointer; }
-#sub-task-description-details .text { margin-top: 8px; }
 #sub-task-log { display: grid; gap: 6px; }
 .log {
   max-height: 50vh;
