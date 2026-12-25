@@ -40,6 +40,8 @@ things out.
 - Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` and `TASK_STATE_PRIORITY` in
   `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
   `app/README.md`.
+- Task statuses: `store.js` and `agent.js` write `status` to `state.json`, `statusText` in `renderer/app.js` turns it into
+  text. Only `implementDraft` in `store.js` ends the status `draft`.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds.

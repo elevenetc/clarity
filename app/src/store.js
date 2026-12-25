@@ -123,7 +123,7 @@ function attachmentPath(taskDir, name) {
   return file
 }
 
-function createTask(projectsDir, { description, sourceDir, auto = true, attachments = [] }, now = new Date()) {
+function createTask(projectsDir, { description, sourceDir, auto = true, draft = false, attachments = [] }, now = new Date()) {
   const text = (description ?? '').trim()
   if (!text) throw new Error('Description is empty')
   attachments.filter((attachment) => attachment.path).forEach((attachment) => checkAttachmentSource(attachment.path))
@@ -140,7 +140,7 @@ function createTask(projectsDir, { description, sourceDir, auto = true, attachme
       description: text,
       attachments: saveAttachments(taskDir, attachments),
       auto,
-      status: 'idle',
+      status: draft ? 'draft' : 'idle',
       sessionId: null,
       error: null,
       replies: [],
@@ -151,6 +151,13 @@ function createTask(projectsDir, { description, sourceDir, auto = true, attachme
     throw error
   }
   return taskDir
+}
+
+function implementDraft(taskDir) {
+  return updateState(taskDir, ({ status }) => {
+    if (status !== 'draft') throw new Error('Task is not a draft')
+    return { status: 'idle' }
+  })
 }
 
 const subTaskFiles = (directory) => fs.readdirSync(directory).filter((name) => SUB_TASK_FILE.test(name))
@@ -318,6 +325,7 @@ module.exports = {
   attachmentPaths,
   createProject,
   createTask,
+  implementDraft,
   listProjects,
   listSubTaskIds,
   moveReplies,
