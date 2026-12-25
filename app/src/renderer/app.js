@@ -8,6 +8,8 @@ const COLUMNS = [
 ]
 const COLUMN_NAMES = Object.fromEntries(COLUMNS)
 const TASK_STATE_PRIORITY = ['clarify', 'review', 'in_progress', 'waiting', 'todo', 'done']
+const PROJECT_DOTS = { attention: 'Needs you', running: 'Running' }
+const MAX_PROJECT_DOTS = 3
 const STOP_REASONS = {
   user: 'Stopped by you',
   'app-quit': 'Stopped: app closed',
@@ -196,15 +198,34 @@ function renderTask(task) {
   return button
 }
 
+function taskDot(task) {
+  if (isDraft(task)) return null
+  if (task.status === 'running') return task.subTasks.some(needsUser) ? 'attention' : 'running'
+  return ['clarify', 'review'].includes(taskState(task)) ? 'attention' : null
+}
+
+function projectDots({ specStatus, tasks }) {
+  const dots = [...tasks.map(taskDot), specStatus === 'running' ? 'running' : null]
+  const attention = dots.filter((dot) => dot === 'attention')
+  const running = dots.filter((dot) => dot === 'running')
+  const attentionLimit = MAX_PROJECT_DOTS - Math.min(running.length, 1)
+  return [...attention.slice(0, attentionLimit), ...running].slice(0, MAX_PROJECT_DOTS)
+}
+
+function renderDot(dot) {
+  const label = PROJECT_DOTS[dot]
+  return element('small', { className: dot, title: label, role: 'img', ariaLabel: label })
+}
+
 function renderProject(project) {
-  const title = element('button', { className: 'project', textContent: projectName(project) })
+  const dots = element('span', { className: 'dots' }, ...projectDots(project).map(renderDot))
+  const title = element('button', { className: 'project' }, projectName(project), dots)
   title.setAttribute('aria-current', project.dir === selectedProjectDir)
   title.addEventListener('click', (event) => {
     event.preventDefault()
     selectProject(project.dir)
   })
   const summary = element('summary', { title: project.path }, symbolIcon('chevron-right'), symbolIcon('folder'), title)
-  if (isProjectRunning(project)) summary.append(element('small', { className: 'running', textContent: 'Running' }))
   const tasks = element('div', { className: 'tasks' }, ...project.tasks.filter(isListed).map(renderTask))
   const details = element('details', { open: !project.collapsed }, summary, tasks)
   details.addEventListener('toggle', () => {

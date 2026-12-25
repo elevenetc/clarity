@@ -145,7 +145,6 @@ nav summary::-webkit-details-marker { display: none; }
 nav summary:hover { background: var(--hover); }
 nav summary > .icon:first-child { color: var(--muted); transition: transform 0.1s; }
 nav details[open] > summary > .icon:first-child { transform: rotate(90deg); }
-nav summary small.running { margin-left: auto; color: var(--accent); font-size: 11px; }
 nav button {
   width: 100%;
   border: none;
@@ -155,9 +154,14 @@ nav button {
   overflow-wrap: anywhere;
 }
 nav button:hover { background: var(--hover); }
-nav button.project { min-width: 0; padding: 0; color: var(--text); font-weight: 600; }
+nav button.project { display: block; min-width: 0; padding: 0; color: var(--text); font-weight: 600; }
 nav button.project:hover { background: none; }
 nav button.project[aria-current="true"] { color: var(--accent); }
+nav .dots { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+nav .dots:empty { display: none; }
+nav .dots small { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+nav .dots .attention { background: var(--attention); }
+nav .dots .running { background: var(--accent); }
 nav .tasks { margin: 0 0 6px 12px; padding-left: 6px; border-left: 1px solid; border-image: linear-gradient(transparent, var(--border) 5%, var(--border) 80%, transparent) 1; }
 nav .tasks:empty { display: none; }
 nav button.task { align-items: flex-start; gap: 6px; padding: 4px 6px; color: var(--sub); }
