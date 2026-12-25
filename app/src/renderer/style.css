@@ -251,7 +251,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   border-radius: 8px;
   background: var(--surface);
 }
-.column.in_progress .card { border-color: light-dark(#c4d5f8, #3a4866); background: light-dark(#f7faff, #22252e); }
+.column.in_progress .card { border-color: light-dark(#c4d5f8, #3a4866); background-color: light-dark(#f7faff, #22252e); }
 .card .open {
   display: block;
   width: 100%;
@@ -263,7 +263,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   text-align: left;
   overflow-wrap: anywhere;
 }
-.card .open:hover { background: var(--hover); }
+.card:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
 .card .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .card .top .badge { margin-top: 1px; }
 .card h4 { margin: 0 0 1px; font-size: 13px; font-weight: 400; }
