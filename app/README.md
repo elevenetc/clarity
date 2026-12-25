@@ -105,12 +105,11 @@ Select another local branch to switch the directory to it with `git switch`. Unc
 they conflict, the branch stays and git's message is shown. Branches checked out in other worktrees cannot be selected.
 The drop-down is disabled while an agent of the project runs, because agents merge into the checked out branch.
 
-**View** above the board holds the board options, **Settings** at the bottom of the sidebar the default of **Start
-implementation automatically**. **Hide completed** removes tasks with the status `Done`
+**Settings** at the bottom of the sidebar holds the default of **Start implementation automatically** and, under **Board
+view**, the options that apply to all task and project boards. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
 never hidden. Turn off **Show sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
-it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns on the
-task and project boards.
+it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns.
 
 **Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the icon at the end
 of the sidebar row shows why the task stopped. **Resume** in the same corner continues from the saved state. Tasks
