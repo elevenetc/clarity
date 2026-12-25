@@ -63,7 +63,7 @@ const logList = taskLog.querySelector('ol')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
-let settings = { hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true, logOpen: true, logHeight: 220 }
+let settings = { hideCompleted: false, hideSubTaskDetails: false, hideEmptyColumns: true, logOpen: true, logHeight: 220 }
 let logHeight = null
 let selectedTaskDir = null
 let selectedProjectDir = null
@@ -612,7 +612,7 @@ function renderCard(task, subTask, showTask) {
   if (subTask.complexity) top.append(complexityBadge(subTask.complexity))
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, top)
   if (showTask && task.title !== title) open.append(element('div', { className: 'parent', textContent: task.title }))
-  if (settings.showSubTaskDetails && subTask.note) open.append(element('p', { className: 'note', textContent: subTask.note }))
+  if (!settings.hideSubTaskDetails && subTask.note) open.append(element('p', { className: 'note', textContent: subTask.note }))
   if (status) {
     const footer = element('footer', { className: status.action ? 'action' : '' }, ...(status.icon ? [status.icon] : []), status.text)
     if (status.action) footer.append(symbolIcon('chevron-right'))
@@ -649,7 +649,7 @@ function emptyBoard() {
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  const snapshot = [view.dir, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
+  const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, cards]
   renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard()])))
 }
 

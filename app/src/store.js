@@ -11,7 +11,7 @@ const KINDS_WITHOUT_TEXT = ['start', 'approve']
 const DEFAULT_SETTINGS = {
   auto: true,
   hideCompleted: false,
-  showSubTaskDetails: true,
+  hideSubTaskDetails: false,
   hideEmptyColumns: true,
   logOpen: true,
   logHeight: 220,
@@ -54,7 +54,9 @@ function updateState(directory, change) {
 }
 
 function readSettings(clarityHome) {
-  return fs.existsSync(stateFile(clarityHome)) ? { ...DEFAULT_SETTINGS, ...readState(clarityHome) } : DEFAULT_SETTINGS
+  if (!fs.existsSync(stateFile(clarityHome))) return DEFAULT_SETTINGS
+  const { showSubTaskDetails = true, ...saved } = readState(clarityHome)
+  return { ...DEFAULT_SETTINGS, hideSubTaskDetails: !showSubTaskDetails, ...saved }
 }
 
 function updateSettings(clarityHome, change) {
