@@ -48,10 +48,15 @@ whether the agent stopped or failed, or whether the task is ready to start.
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
 
-Click a task or a project name in the sidebar to open it: the board on the left, the brief on the right. The board leaves
-out empty columns, and without any cards the brief takes the full width. The board of a task shows its own sub-tasks, the
-board of a project shows the sub-tasks of all its tasks, each with the name of its task. The arrow next to the project
-name collapses the project.
+Click a task or a project name in the sidebar to open it: the board on the left, the brief next to it, and for a task
+its log on the right. The board leaves out empty columns, and without any cards the brief takes its place. The board of
+a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the name of its
+task. The arrow next to the project name collapses the project.
+
+The log lists what happened to the task, newest first: its creation, your replies, starts and requests to clarify again,
+changes of the brief, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
+finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
+before this feature show only their creation and your replies until their next run.
 
 If the directory is in a git repository, the drop-down next to its path shows the current branch. The project view and
 the task view both have it. All tasks of a project share its directory, so they show the same branch.

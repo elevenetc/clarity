@@ -41,6 +41,8 @@ things out.
   `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
   `app/README.md`.
 - Sub-task file fields: `orchestrator.md` defines them, `store.js` and `renderer/app.js` read them.
+- Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
+  them into text. The renderer skips unknown kinds.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
