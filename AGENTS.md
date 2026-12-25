@@ -43,9 +43,9 @@ things out.
 - Task statuses: `store.js` and `agent.js` write `status` to `state.json`, `statusText` in `renderer/app.js` turns it into
   text. Only `implementDraft` in `store.js` ends the status `draft`. The description and the attachments change only while
   a task is a draft.
-- Spec phase: `isSpecPhase` in `renderer/app.js` decides whether **Stop** and **Resume** belong to the **Spec** tab. It
-  relies on `isRechecking` in `store.js`, which knows the states a recheck may change, see "Clarify again" in
-  `orchestrator.md`.
+- Spec phase: `isSpecPhase` in `renderer/app.js` decides whether **Stop**, **Resume** and the spinner of a running task
+  belong to the **Spec** tab. It relies on `isRechecking` in `store.js`, which knows the states a recheck may change, see
+  "Clarify again" in `orchestrator.md`.
 - Stop reasons: `agent.js` writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
   `RESUMABLE_STOP_REASONS` in `store.js` lists those that resume at the next start. A task with a `stopReason` that still
   has the status `running` is being stopped. `restart` starts the agent again once the process has exited.
