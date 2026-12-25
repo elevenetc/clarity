@@ -245,7 +245,6 @@ const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(render
 const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
-  steps: [],
   path: '',
   directories: [],
   brief: null,
@@ -257,6 +256,7 @@ const EMPTY_VIEW = {
   clarifyLabel: null,
   tasks: [],
   hiddenTasks: 0,
+  progress: { running: false, done: 0, notDone: 0 },
   showTaskNames: false,
   startAllTaskDir: null,
   stoppableTaskDirs: [],
@@ -278,36 +278,31 @@ function projectView(project) {
     clarifyLabel: running ? null : project.spec ? 'Re-Spec' : 'Clarify',
     tasks,
     hiddenTasks: project.tasks.length - tasks.length,
+    progress: boardProgress(project.tasks),
     showTaskNames: true,
     stoppableTaskDirs: stoppableTaskDirs(tasks),
     isWritingSpec: running,
   }
 }
 
-function taskProgress({ subTasks }) {
-  if (!subTasks.length) return null
-  return { done: subTasks.filter(({ state }) => state === 'done').length, total: subTasks.length }
-}
+const isWorkedOn = (task, { state, stopped }) => task.status === 'running' && state === 'in_progress' && !stopped
 
-function taskSteps(task, progress) {
-  const running = task.status === 'running'
-  const finished = statusText(task) === 'Done'
-  const counter = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [
-    { name: 'Spec', state: progress ? 'finished' : running ? 'running' : null },
-    { name: `In progress${counter}`, state: finished ? 'finished' : running && progress ? 'running' : null },
-    { name: 'Done', state: finished ? 'finished' : null },
-  ]
+function boardProgress(tasks) {
+  const subTasks = tasks.flatMap((task) => task.subTasks)
+  const done = subTasks.filter(({ state }) => state === 'done').length
+  return {
+    running: tasks.some((task) => task.subTasks.some((subTask) => isWorkedOn(task, subTask))),
+    done,
+    notDone: subTasks.length - done,
+  }
 }
 
 function taskView(project, task) {
-  const running = task.status === 'running'
-  const progress = taskProgress(task)
+  const progress = boardProgress([task])
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: task.title,
-    steps: taskSteps(task, progress),
     path: project.path,
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
@@ -317,11 +312,12 @@ function taskView(project, task) {
     canResumeBoard: canResume(task),
     clarifyLabel: canClarifyAgain(task) ? 'Re-Spec' : null,
     tasks: [task],
+    progress,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
     stoppableTaskDirs: stoppableTaskDirs([task]),
-    isWritingSpec: running && !progress,
+    isWritingSpec: task.status === 'running' && isSpecPhase(task),
     isDraft: isDraft(task),
-    hasResults: progress?.done > 0,
+    hasResults: progress.done > 0,
   }
 }
 
@@ -329,18 +325,6 @@ function selectedView(project) {
   if (!project) return EMPTY_VIEW
   if (selectedProjectDir) return projectView(project)
   return taskView(project, selectedTask(project))
-}
-
-function renderStep({ name, state }, index, steps) {
-  const icon = state && (state === 'finished' ? iconBadge('done', 'Finished') : spinner('Running'))
-  const isLast = index === steps.length - 1
-  return element('li', {}, ...(icon ? [icon] : []), name, ...(isLast ? [] : [symbolIcon('chevron-right')]))
-}
-
-function renderSteps(steps) {
-  const list = byId('task-steps')
-  list.hidden = !steps.length
-  renderIfChanged('steps', steps, () => list.replaceChildren(...steps.map(renderStep)))
 }
 
 function renderDirectories(directories) {
@@ -355,7 +339,6 @@ function renderDirectories(directories) {
 function renderHeader(view) {
   byId('top-bar').hidden = view.directories.length > 0
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
-  renderSteps(view.steps)
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('project-actions').hidden = !view.directories.length
   renderDirectories(view.directories)
@@ -377,8 +360,17 @@ function currentTab(view) {
   return tab === 'result' && !view.hasResults ? 'board' : tab
 }
 
+function renderTabTitle(tab, title, icon, runningLabel) {
+  renderIfChanged(`${tab}-tab`, [title, runningLabel], () =>
+    byId(`${tab}-tab`).replaceChildren(runningLabel ? spinner(runningLabel) : symbolIcon(icon), title),
+  )
+}
+
 function renderTabs(view) {
   const tab = currentTab(view)
+  const { running, done, notDone } = view.progress
+  renderTabTitle('spec', 'Spec', 'document', view.isWritingSpec && 'Writing the spec')
+  renderTabTitle('board', `Board (${notDone}/${done})`, 'board', running && 'Working on sub-tasks')
   byId('tabs').hidden = !view.dir
   byId('tabs').querySelectorAll('[role=tab]').forEach((button) => {
     button.ariaSelected = String(button.dataset.tab === tab)

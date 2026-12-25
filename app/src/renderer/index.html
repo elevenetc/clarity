@@ -25,7 +25,6 @@
     </div>
     <header>
       <h1 id="task-title">No tasks yet</h1>
-      <ol id="task-steps" aria-label="Task progress" hidden></ol>
       <div id="project-actions" hidden>
         <button id="project-menu-button" class="icon-button" popovertarget="project-menu" aria-haspopup="menu" title="Project actions" aria-label="Project actions"><svg class="icon"><use href="#i-more"/></svg></button>
         <div id="project-menu" popover role="menu" aria-label="Project actions">
@@ -36,7 +35,7 @@
       <p id="task-error" class="error"></p>
     </header>
     <div id="tabs" role="tablist">
-      <button role="tab" data-tab="spec"><svg class="icon"><use href="#i-document"/></svg>Spec</button>
+      <button role="tab" id="spec-tab" data-tab="spec"><svg class="icon"><use href="#i-document"/></svg>Spec</button>
       <button role="tab" id="board-tab" data-tab="board"><svg class="icon"><use href="#i-board"/></svg>Board</button>
       <button role="tab" id="result-tab" data-tab="result"><svg class="icon"><use href="#i-result"/></svg>Result</button>
     </div>

@@ -76,11 +76,7 @@ task.
 
 Click a task or a project name in the sidebar to open it. The header of a project shows its name, its source directory,
 and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it. The header
-of a task shows its title and status, the bar above it the project and its source directory. The status of a task is a
-pipeline, `Spec > In progress (1/10) > Done`, where the numbers count the done and all sub-tasks. A finished step has a
-check icon, the step the agent works on a spinner, and other steps have no icon.
-The pipeline does not say why an unfinished task is not running: the icons in the sidebar do, and the header shows the
-error of a failed run.
+of a task shows its title and the error of a failed run, the bar above it the project and its source directory.
 
 The menu at the right of the project header has one action, **Delete**. After you confirm, the app stops the running agents
 of the project and deletes its directory in `~/.clarity/projects` with all tasks, specs, logs, attached files and
@@ -91,6 +87,12 @@ project, for example a worktree that was added as a project, cannot be deleted.
 The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
 the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only
 **Spec**. With cards **Board** opens first, a tab you pick stays selected while the task updates.
+
+The tab titles show the progress. The icon of **Spec** turns into a spinner while the agent writes the spec, the first one
+or a **Re-Spec**. The icon of **Board** turns into a spinner while the agent works on at least one sub-task. The numbers
+after **Board** count the sub-tasks that are not done and those that are: `Board (9/1)` means 9 not done and 1 done. For a
+project they cover all its tasks, including those hidden by **Hide completed**. The tabs do not say why an unfinished task
+is not running, the icons in the sidebar do.
 
 The **Spec** tab of a task starts with the brief: its description as you wrote it and the attached files, click a file to
 open it in its default app. The spec, or the progress of writing it, follows.
