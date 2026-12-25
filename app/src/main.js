@@ -10,10 +10,8 @@ const {
   stopAllAgents,
   stopSubTask,
   stopTask,
-  switchProjectBranch,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
-const { readBranches } = require('./git')
 const { readSubTaskLog } = require('./log')
 const {
   addReply,
@@ -27,7 +25,6 @@ const {
   listProjects,
   readSettings,
   readSpec,
-  readState,
   recoverInterrupted,
   requestClarification,
   startAll,
@@ -108,9 +105,7 @@ function registerHandlers() {
   handle('open-attachment', (taskDir, name) => openPath(attachmentPath(taskDir, name)))
   handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
-  handle('read-branches', (projectDir) => readBranches(readState(projectDir).path))
   handle('read-task-events', readTaskEvents)
-  handle('switch-branch', switchProjectBranch)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)
     startAgent(taskDir)

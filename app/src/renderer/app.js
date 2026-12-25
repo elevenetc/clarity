@@ -61,7 +61,6 @@ const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
 const attachmentList = byId('attachments')
 const settingInputs = document.querySelectorAll('[data-setting]')
-const branchSelect = byId('branch')
 const taskLog = byId('task-log')
 const logList = taskLog.querySelector('ol')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
@@ -74,9 +73,6 @@ let selectedProjectDir = null
 let manualTab = null
 let spec = null
 let taskEvents = null
-let branches = null
-let pendingSwitch = null
-let switchError = null
 let openTaskDir = null
 let openSubTaskId = null
 let logDir = null
@@ -184,9 +180,6 @@ const stoppableTaskDirs = (tasks) =>
 
 const canClarifyAgain = (task) =>
   task.status !== 'running' && task.subTasks.some(({ state }) => RECHECKED_STATES.includes(state))
-
-const isProjectRunning = ({ specStatus, tasks }) =>
-  specStatus === 'running' || tasks.some(({ status }) => status === 'running')
 
 function taskIcon(task) {
   const status = statusText(task)
@@ -351,7 +344,7 @@ function renderHeader(view) {
   renderSteps(view.steps)
   Object.assign(byId('task-status'), { textContent: view.status, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
-  byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
+  byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
 
 function renderBreadcrumb(project) {
@@ -359,37 +352,6 @@ function renderBreadcrumb(project) {
     const projectButton = project && element('button', { onclick: () => selectProject(project.dir) }, symbolIcon('folder'), projectName(project))
     byId('breadcrumb').replaceChildren(...(project ? [projectButton] : []))
   })
-}
-
-function branchOptions({ current, detachedAt, branches }) {
-  const options = branches.map(({ name, inOtherWorktree }) =>
-    element('option', {
-      value: name,
-      textContent: inOtherWorktree ? `${name} (in another worktree)` : name,
-      disabled: inOtherWorktree,
-    }),
-  )
-  if (detachedAt) return [element('option', { value: '', textContent: `Detached at ${detachedAt}` }), ...options]
-  if (branches.some(({ name }) => name === current)) return options
-  return [element('option', { value: current, textContent: current }), ...options]
-}
-
-function renderBranchOptions(project, running, pendingName) {
-  branchSelect.replaceChildren(...branchOptions(branches))
-  branchSelect.value = pendingName ?? branches.current ?? ''
-  branchSelect.disabled = running || Boolean(pendingName)
-  branchSelect.title = running
-    ? 'Cannot switch branch while an agent of this project is running'
-    : branchSelect.selectedOptions[0]?.textContent ?? ''
-  branchSelect.onchange = () => switchBranch(project.dir, branchSelect.value)
-}
-
-function renderBranches(project) {
-  byId('branch-picker').hidden = !branches
-  if (!branches || branchSelect.matches(':open')) return
-  const running = isProjectRunning(project)
-  const pendingName = pendingSwitch?.projectDir === project.dir ? pendingSwitch.name : null
-  renderIfChanged('branches', [branches, running, pendingName], () => renderBranchOptions(project, running, pendingName))
 }
 
 const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
@@ -701,10 +663,7 @@ function renderIfChanged(part, data, renderPart) {
 
 function render() {
   const project = projectInView()
-  if (switchError?.projectDir !== project?.dir) switchError = null
-  if (branches?.projectDir !== project?.dir) branches = null
   renderIfChanged('sidebar', [selectedTaskDir, selectedProjectDir, settings.hideCompleted, projects], renderSidebar)
-  renderBranches(project)
   const view = selectedView(project)
   if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
@@ -740,16 +699,14 @@ async function refresh() {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
-  const [dir, projectDir] = [selectedDir(), projectInView()?.dir]
-  const [text, events, projectBranches] = await Promise.all([
+  const dir = selectedDir()
+  const [text, events] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
-    projectDir && window.clarity.readBranches(projectDir),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, text }
   taskEvents = events && { dir, events }
-  branches = projectBranches && { ...projectBranches, projectDir }
   render()
   await refreshLog()
 }
@@ -777,20 +734,6 @@ async function implementDraft(taskDir) {
     render()
     throw error
   }
-}
-
-async function switchBranch(projectDir, name) {
-  pendingSwitch = { projectDir, name }
-  render()
-  try {
-    await window.clarity.switchBranch(projectDir, name)
-    switchError = null
-  } catch (error) {
-    switchError = { projectDir, message: error.message }
-  }
-  await runAction(() => {})
-  pendingSwitch = null
-  render()
 }
 
 function runShowingError(action, error) {

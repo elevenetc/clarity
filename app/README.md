@@ -98,13 +98,6 @@ changes of the spec, sub-tasks that were added, removed or changed their state, 
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
 
-If the directory is in a git repository, the drop-down next to its path shows the current branch. The project view and
-the task view both have it. All tasks of a project share its directory, so they show the same branch.
-
-Select another local branch to switch the directory to it with `git switch`. Uncommitted changes are never discarded: if
-they conflict, the branch stays and git's message is shown. Branches checked out in other worktrees cannot be selected.
-The drop-down is disabled while an agent of the project runs, because agents merge into the checked out branch.
-
 **Settings** at the bottom of the sidebar holds the default of **Start implementation automatically** and, under **Board
 view**, the options that apply to all task and project boards. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
