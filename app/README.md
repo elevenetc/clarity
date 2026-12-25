@@ -49,9 +49,9 @@ whether the agent stopped or failed, or whether the task is ready to start.
 existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
 
 Click a task or a project name in the sidebar to open it: the board on the left, the brief next to it, and for a task
-its log on the right. The board leaves out empty columns, and without any cards the brief takes its place. The board of
-a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the name of its
-task. The arrow next to the project name collapses the project.
+its log on the right. The board leaves out empty columns by default, and without any cards the brief takes its place.
+The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
+name of its task. The arrow next to the project name collapses the project.
 
 The log lists what happened to the task, newest first: its creation, your replies, starts and requests to clarify again,
 changes of the brief, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
@@ -68,7 +68,8 @@ The drop-down is disabled while an agent of the project runs, because agents mer
 The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
 never hidden. Turn off **Show sub-task details** to hide the note, blockers and reply status on sub-task cards. The
-sub-task dialog still shows the note and the blockers.
+sub-task dialog still shows the note and the blockers. Turn off **Hide empty columns** to show all six columns on the
+task and project boards.
 
 **Stop** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
 state. Tasks interrupted by closing the app, or by the app crashing, resume on their own at the next start.
@@ -98,7 +99,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**  |
+| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns** |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and brief changes, one event per line |

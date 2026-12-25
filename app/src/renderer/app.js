@@ -56,7 +56,7 @@ const branchSelect = byId('branch')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
-let settings = { hideCompleted: false, showSubTaskDetails: true }
+let settings = { hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true }
 let selectedTaskDir = null
 let selectedProjectDir = null
 let brief = null
@@ -382,7 +382,7 @@ const cardsIn = (state, { tasks, showTaskNames }) =>
 
 const boardColumns = (view) =>
   COLUMNS.map(([state]) => [state, cardsIn(state, view)])
-    .filter(([, cards]) => cards.length)
+    .filter(([, cards]) => cards.length || !settings.hideEmptyColumns)
     .map(([state, cards]) => {
       const actions = state === 'todo' && view.startAllTaskDir ? [startAllButton(view.startAllTaskDir)] : []
       return renderColumn(state, cards, ...actions)
@@ -393,7 +393,7 @@ function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   board.hidden = !tasks.length
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  const snapshot = [view.dir, view.startAllTaskDir, settings.showSubTaskDetails, cards]
+  const snapshot = [view.dir, view.startAllTaskDir, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
   renderIfChanged('board', snapshot, () => board.replaceChildren(...boardColumns(view)))
 }
 
