@@ -325,12 +325,14 @@ main > header > div:first-child { flex: 1; min-width: 0; }
   line-height: 1.6;
 }
 #spec h5 { margin-bottom: 8px; color: var(--muted); font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; }
+#spec > .section-title:not(:first-child) { margin-top: 32px; }
 #spec > blockquote.text { color: var(--text); font-size: 15px; }
 #spec .attachments { font-size: 13px; line-height: 1.45; }
 #spec .attachments li { padding: 0; }
 #spec .attachments button { min-width: 0; min-height: 28px; padding: 0 8px; border: none; background: none; color: var(--text); font-weight: 400; }
 #spec .attachments button:hover { background: var(--hover); }
-#spec .writing { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
+#spec .writing { display: flex; align-items: center; gap: 10px; }
+#spec .writing:first-child { margin-top: 24px; }
 .markdown :is(h1, h2, h3) { margin: 1.3em 0 0.4em; color: var(--text); }
 .markdown h1 { font-size: 20px; }
 .markdown h2 { font-size: 16px; }
