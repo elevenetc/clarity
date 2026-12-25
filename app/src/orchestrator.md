@@ -95,9 +95,11 @@ Repeat until no sub-task can move:
 3. Start one subagent per sub-task. Tell it to work only in its worktree, to verify the result, and to commit it as one
    commit with a subject of at most 50 characters where possible. Give it the spec path, the sub-task description and
    the paths of the attachments it needs. Ask it to stop and return a question if something is unclear, instead of
-   guessing.
+   guessing. Pass on the rules under "Subagent limits" below. If the sub-task was worked on before, tell it what is
+   already done and verified, so it does not start over.
 4. Check the subagent's result yourself, then:
-   - Unclear: set `clarify`.
+   - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried, what was
+     observed and what you need from the user. Leave its uncommitted changes in the worktree.
    - Needs a human decision before merge: set `review`. Use it if the user asked for review, or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: set `waiting`. Come back to it when that one is merged.
@@ -115,6 +117,22 @@ most 50 characters. Write it once, never replace an existing one.
 - Otherwise: generate a name for the whole task in the same style, imperative and without a trailing period.
 
 If uncommitted user changes prevent a merge, set `review` and explain that in `note`.
+
+### Subagent limits
+
+The user works on the same machine while subagents run, often with several tasks at once. Tell every subagent:
+
+- Verification gets at most 3 attempts. If the result is still flaky, contradictory or inconclusive, stop, do not
+  commit, and return what was tried and observed together with a question. Do not collect more samples, write larger
+  test harnesses or chase the cause of a flaky check.
+- Running the same command or script again with small changes more than 3 times means being stuck: stop and return
+  the same way.
+- Never steal focus or input from the user. Start GUI apps for checks hidden, not focusable and without a dock icon,
+  for example in Electron with `setOpacity(0)`, `setFocusable(false)`, `setIgnoreMouseEvents(true)` and `app.dock.hide()`.
+  Run one instance at a time and close it when the check is done. If a check needs real focus or real input devices,
+  do not run it: describe it in the result for the user to do.
+- Create scratch directories with `mktemp -d` and keep using the exact path it printed. Never find them again with a
+  glob, other tasks create similar ones. Never write files outside the worktree and the scratch directory.
 
 Finish the session when every sub-task is `done`, or the rest needs the user, is stopped or is not started. Do not wait for
 the user.
@@ -145,7 +163,7 @@ removed.
 
 - `start`: the sub-task may be implemented now.
 - `resume`: the user had stopped this sub-task. Continue it in its existing worktree with what is already there, or create
-  the worktree if it has none.
+  the worktree if it has none. Check what the worktree already has and pass that on to the new subagent.
 - `answer`: update the spec and the sub-task description with it, then decide on one outcome. The app shows the reply
   as pending until the sub-task file changes, so always rewrite the file, even if the state stays the same.
   - Clear and there is something to build: clear `note`, set `todo` and continue with phase 2. If the sub-task already
