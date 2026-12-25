@@ -57,10 +57,10 @@ button {
   font-weight: 500;
   cursor: pointer;
 }
-button:hover { background: var(--surface-raised); }
+button:where(:enabled):hover { background: var(--surface-raised); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-button.primary:hover { background: var(--accent-hover); }
+button.primary:where(:enabled):hover { background: var(--accent-hover); }
 .icon-button { padding: 4px; border-color: transparent; background: none; color: var(--muted); }
 .icon-button:hover { background: var(--hover); color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
