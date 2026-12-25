@@ -20,6 +20,7 @@ const STATUS_ICONS = {
   Failed: 'failed',
   'Ready to start': 'play',
 }
+const PENDING_TEXTS = { todo: 'Start requested', in_progress: 'Resume requested' }
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
 const MIN_LOG_HEIGHT_PX = 80
@@ -29,6 +30,7 @@ const REPLY_TEXTS = {
   answer: (name) => `You answered ${name}`,
   approve: (name) => `You approved ${name}`,
   changes: (name) => `You requested changes in ${name}`,
+  resume: (name) => `You resumed ${name}`,
   'clarify-again': () => 'You asked to clarify again',
 }
 const SPEC_TEXTS = {
@@ -44,6 +46,7 @@ const EVENT_ENTRIES = {
   'run-failed': ({ error }) => ({ label: 'Agent', text: 'Agent failed', detail: error, tone: 'failed' }),
   'run-stopped': ({ reason }) => ({ label: 'Agent', text: STOP_REASONS[reason] ?? 'Stopped', tone: 'agent' }),
   spec: ({ change }) => ({ label: 'Spec', text: SPEC_TEXTS[change] }),
+  'sub-task-stopped': (_, name) => ({ label: 'You', text: `You stopped ${name}`, tone: 'you' }),
   'sub-task': ({ from, to }, name) => ({ label: to ? columnName(to) : 'Removed', text: subTaskChangeText(from, to, name), tone: to }),
   'all-done': () => ({ label: 'Done', text: 'All sub-tasks done', tone: 'done' }),
 }
@@ -169,14 +172,12 @@ const projectInView = () =>
 
 const selectedTask = (project) => project?.tasks.find(({ dir }) => dir === selectedTaskDir) ?? null
 
-// The first spec has no sub-tasks yet. A recheck ends with the first change of a sub-task that it does not touch itself.
-function isSpecPhase({ subTasks, replies }) {
-  if (!subTasks.length) return true
-  const recheck = replies.findLast(({ kind, status }) => kind === 'clarify-again' && status !== 'handled')
-  return Boolean(recheck) && !subTasks.some(({ state, updatedAt }) => !RECHECKED_STATES.includes(state) && updatedAt > recheck.at)
-}
+const isSpecPhase = ({ subTasks, rechecking }) => !subTasks.length || rechecking
 
 const canStop = (task) => task.status === 'running' && !task.stopReason
+
+const canStopSubTask = (task, { state, stopped, replyPending }) =>
+  canStop(task) && state === 'in_progress' && !stopped && !replyPending
 
 const stoppableTaskDirs = (tasks) =>
   tasks.filter((task) => task.subTasks.length && canStop(task)).map(({ dir }) => dir)
@@ -614,7 +615,8 @@ function dragLogDivider(divider, { button, pointerId, clientY: startY }) {
 const blockersNote = (blockers) => `After ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
 
 function cardStatus(subTask, blockers) {
-  if (subTask.replyPending) return { icon: spinner('Agent is processing your reply'), text: subTask.state === 'todo' ? 'Start requested' : 'Reply sent, waiting for agent' }
+  if (subTask.replyPending) return { icon: spinner('Agent is processing your reply'), text: PENDING_TEXTS[subTask.state] ?? 'Reply sent, waiting for agent' }
+  if (subTask.stopped) return { icon: decorativeIcon('stopped'), text: 'Stopped', className: 'muted' }
   if (blockers.length) return { icon: decorativeIcon('clock'), text: blockersNote(blockers) }
   if (subTask.state === 'clarify') return { text: 'Answer questions', action: true }
   if (subTask.state === 'review') return { text: 'Review changes', action: true }
@@ -623,6 +625,18 @@ function cardStatus(subTask, blockers) {
 
 const decorativeIcon = (icon) => element('small', { className: 'badge' }, iconImage(icon))
 const spinner = (label) => element('small', { className: 'spinner', title: label, role: 'img', ariaLabel: label })
+
+function cardControl(icon, label, action) {
+  const properties = { className: 'icon-button control', title: label, ariaLabel: label, onclick: () => runAction(action) }
+  return element('button', properties, iconImage(icon))
+}
+
+function runControls(task, subTask, title) {
+  const { id: subTaskId, stopped } = subTask
+  if (canStopSubTask(task, subTask)) return [cardControl('stopped', `Stop ${title}`, () => window.clarity.stopSubTask(task.dir, subTaskId))]
+  if (stopped) return [cardControl('play', `Resume ${title}`, () => window.clarity.reply(task.dir, { subTaskId, kind: 'resume' }))]
+  return []
+}
 
 function renderCard(task, subTask, showTask) {
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
@@ -634,11 +648,11 @@ function renderCard(task, subTask, showTask) {
   if (showTask && task.title !== title) open.append(element('div', { className: 'parent', textContent: task.title }))
   if (!settings.hideSubTaskDetails && subTask.note) open.append(element('p', { className: 'note', textContent: subTask.note }))
   if (status) {
-    const footer = element('footer', { className: status.action ? 'action' : '' }, ...(status.icon ? [status.icon] : []), status.text)
+    const footer = element('footer', { className: status.action ? 'action' : status.className ?? '' }, ...(status.icon ? [status.icon] : []), status.text)
     if (status.action) footer.append(symbolIcon('chevron-right'))
     open.append(footer)
   }
-  const card = element('div', { className: 'card' }, open)
+  const card = element('div', { className: 'card' }, open, ...runControls(task, subTask, title))
   if (isStartable(subTask)) {
     const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
     card.append(element('button', { className: 'start', disabled: blockers.length > 0, onclick }, iconImage('play'), 'Start'))
@@ -668,7 +682,7 @@ function emptyBoard() {
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
-  const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
+  const cards = tasks.map((task) => [task.dir, task.title, task.subTasks, canStop(task)])
   const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, cards]
   renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard()])))
 }

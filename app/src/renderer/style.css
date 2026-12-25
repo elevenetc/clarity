@@ -227,6 +227,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 .column h3 .badge { color: var(--status); }
 
 .card {
+  position: relative;
   margin-bottom: 8px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
@@ -259,8 +260,12 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   -webkit-line-clamp: 4;
 }
 .card footer { display: flex; align-items: center; gap: 5px; margin-top: 8px; color: var(--status); font-size: 12px; }
+.card footer.muted { color: var(--muted); }
 .card footer.action { font-size: 12px; font-weight: 600; }
 .card footer .icon { width: 12px; height: 12px; }
+.card .control { position: absolute; top: 6px; right: 6px; }
+.card .control svg { width: 14px; height: 14px; }
+.card:has(.control) .top { padding-right: 22px; }
 .card .start { margin: 0 11px 9px; padding: 2px 8px; color: var(--accent); font-size: 12px; }
 .card .start svg { width: 12px; height: 12px; }
 

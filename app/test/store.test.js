@@ -487,6 +487,95 @@ test('sent reply is pending until the agent updates the sub-task', () => {
   assert.equal(pending(), false)
 })
 
+test('interrupted run does not make a processed reply pending again', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'todo' })
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'start' })
+  assert.equal(store.readTask(taskDir).subTasks[0].replyPending, true)
+  writeSubTask(taskDir, 'a', { state: 'in_progress' })
+  assert.equal(store.readTask(taskDir).subTasks[0].replyPending, false)
+})
+
+test('sub-task in progress is stopped while the task does not run or if the user stopped it', () => {
+  const taskDir = createTask()
+  for (const id of ['a', 'b']) writeSubTask(taskDir, id, { state: 'in_progress' })
+  writeSubTask(taskDir, 'c', { state: 'todo' })
+  const stopped = () => store.readTask(taskDir).subTasks.filter((subTask) => subTask.stopped).map(({ id }) => id)
+  assert.deepEqual(stopped(), ['a', 'b'])
+  store.updateState(taskDir, { status: 'running' })
+  assert.deepEqual(stopped(), [])
+  store.markStopped(taskDir, ['a'])
+  assert.deepEqual(stopped(), ['a'])
+  store.markAllStopped(taskDir)
+  assert.deepEqual(stopped(), ['a', 'b'])
+  store.resumeAllStopped(taskDir)
+  assert.deepEqual(stopped(), [])
+})
+
+test('only a stopped sub-task can be resumed, which is pending until it is sent', () => {
+  const taskDir = createTask({ auto: false })
+  writeSubTask(taskDir, 'a', { state: 'in_progress' })
+  const resume = () => store.addReply(taskDir, { subTaskId: 'a', kind: 'resume' })
+  const subTask = () => store.readTask(taskDir).subTasks[0]
+  store.updateState(taskDir, { status: 'running' })
+  assert.throws(resume, /not stopped/)
+  store.markStopped(taskDir, ['a'])
+  resume()
+  assert.deepEqual(store.readState(taskDir).stoppedSubTasks, [])
+  assert.equal(store.startDecisions(store.readState(taskDir).replies).size, 0)
+  assert.deepEqual([subTask().replyPending, subTask().stopped], [true, false])
+  assert.throws(resume, /not processed/)
+  store.updateState(taskDir, ({ replies }) => ({ replies: store.moveReplies(replies, 'queued', 'sent') }))
+  assert.deepEqual([subTask().replyPending, subTask().stopped], [false, false])
+
+  store.markStopped(taskDir, ['a'])
+  assert.deepEqual(store.readState(taskDir).replies.map(({ status }) => status), ['handled'])
+  assert.equal(subTask().stopped, true)
+})
+
+test('mark of a stopped sub-task expires when it leaves in progress', () => {
+  const taskDir = createTask()
+  for (const id of ['a', 'b', 'c']) writeSubTask(taskDir, id, { state: 'in_progress' })
+  store.markAllStopped(taskDir)
+  writeSubTask(taskDir, 'a', { state: 'review' })
+  writeSubTask(taskDir, 'b', '{ broken')
+  assert.deepEqual(store.stillStopped(taskDir), ['b', 'c'])
+})
+
+test('work is left if a sub-task can move without the stopped ones and the user', () => {
+  const workLeft = (others, change = {}) => {
+    const taskDir = createTask({ description: `x${Math.random()}` })
+    const subTasks = { a: { state: 'in_progress' }, ...others }
+    Object.entries(subTasks).forEach(([id, content]) => writeSubTask(taskDir, id, content))
+    store.updateState(taskDir, { status: 'running', stoppedSubTasks: ['a'], ...change })
+    return store.hasWorkLeft(taskDir)
+  }
+  const reply = { subTaskId: 'b', at: Date.now() + 1000 }
+  assert.equal(workLeft({}), false)
+  assert.equal(workLeft({ b: { state: 'done' }, c: { state: 'review' }, d: { state: 'clarify' } }), false)
+  assert.equal(workLeft({ b: { state: 'in_progress' } }), true)
+  assert.equal(workLeft({ b: { state: 'waiting' } }), true)
+  assert.equal(workLeft({ b: { state: 'todo' } }), true)
+  assert.equal(workLeft({ b: { state: 'todo' } }, { auto: false }), false)
+  assert.equal(workLeft({ b: { state: 'todo', dependsOn: ['a'] }, c: { state: 'todo', dependsOn: ['b'] } }), false)
+  assert.equal(workLeft({ b: { state: 'review' }, c: { state: 'todo', dependsOn: ['b'] } }), false)
+  assert.equal(workLeft({ b: { state: 'todo', dependsOn: ['a', 'c'] }, c: { state: 'todo', dependsOn: ['b'] } }), false)
+  assert.equal(workLeft({ b: { state: 'clarify' } }, { replies: [{ ...reply, kind: 'answer', status: 'queued' }] }), true)
+  assert.equal(workLeft({ b: { state: 'clarify' } }, { replies: [{ ...reply, kind: 'answer', status: 'handled' }] }), false)
+  assert.equal(workLeft({}, { replies: [{ kind: 'clarify-again', at: Date.now() + 1000, status: 'sent' }] }), true)
+  assert.equal(workLeft({}, { replies: [{ kind: 'clarify-again', at: Date.now() - 60000, status: 'sent' }] }), false)
+})
+
+test('task is rechecked until a sub-task moves on after the request', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'todo' })
+  assert.equal(store.readTask(taskDir).rechecking, false)
+  store.requestClarification(taskDir, Date.now() - 60000)
+  assert.equal(store.readTask(taskDir).rechecking, true)
+  writeSubTask(taskDir, 'a', { state: 'in_progress' })
+  assert.equal(store.readTask(taskDir).rechecking, false)
+})
+
 test('records the creation time of new sub-tasks once, also of a file that is not valid yet', () => {
   const taskDir = createTask()
   const setModified = (slug, time) => fs.utimesSync(path.join(taskDir, `sub-task-${slug}.json`), time, time)
@@ -537,6 +626,13 @@ test('returns tasks to resume: stopped by app quit or crash, not by the user', (
   const resumed = store.recoverInterrupted(projectsDir)
   assert.deepEqual(resumed.sort(), [quit, crashed].sort())
   assert.equal(store.readState(quit).stopReason, 'app-quit')
+})
+
+test('app that died before it restarted the agent resumes the task', () => {
+  const taskDir = createTask()
+  store.updateState(taskDir, { status: 'running', stopReason: 'restart', stoppedSubTasks: ['a'] })
+  assert.deepEqual(store.recoverInterrupted(projectsDir), [taskDir])
+  assert.deepEqual(store.readState(taskDir).stoppedSubTasks, ['a'])
 })
 
 test('app start neither changes nor resumes a draft', () => {

@@ -8,13 +8,19 @@ const { switchBranch } = require('./git')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
+  hasWorkLeft,
   listSubTaskIds,
+  markAllStopped,
+  markStopped,
   moveReplies,
   readState,
+  readTask,
   recordNewSubTasks,
+  resumeAllStopped,
   sourceDirOf,
   specOf,
   startDecisions,
+  stillStopped,
   updateState,
 } = require('./store')
 
@@ -61,11 +67,18 @@ function buildMessage(taskDir, state) {
     'Continue the task. The previous run may have been interrupted: compare the sub-task files with the actual git state first.'
   const clarifyAgain =
     'The user asked to clarify the task again: follow "Clarify again" of your instructions before implementing anything.'
+  const stopped =
+    `The user stopped these sub-tasks: ${state.stoppedSubTasks?.join(', ')}. Do not work on them and do not wait for them. ` +
+    'Leave their sub-task files, branches and worktrees as they are until the user resumes them. Continue with the others.'
+  const resumed =
+    'Continue the sub-tasks with a "resume" reply in their existing worktrees. The user had stopped them before.'
   const lines = replies.map(({ subTaskId, kind, text }) => `<reply sub-task="${subTaskId}" kind="${kind}">${text}</reply>`)
   return [
     continuation,
     mode,
+    ...(state.stoppedSubTasks?.length ? [stopped] : []),
     ...(replies.length < sent.length ? [clarifyAgain] : []),
+    ...(replies.some(({ kind }) => kind === 'resume') ? [resumed] : []),
     ...(replies.length ? [`User replies:\n${lines.join('\n')}`] : []),
   ].join('\n\n')
 }
@@ -135,8 +148,22 @@ function tryRecordNewSubTasks(taskDir, knownIds) {
   }
 }
 
+// The stop reason `restart` starts the agent again as soon as the stopped process has exited.
+function restartIfStopping(taskDir) {
+  if (readState(taskDir).stopReason === 'user') updateState(taskDir, { stopReason: 'restart' })
+}
+
+function recordStop(taskDir, reason) {
+  if (['user', 'app-quit'].includes(readState(taskDir).stopReason)) return
+  if (reason !== 'restart') recordEvent(taskDir, { kind: 'run-stopped', reason })
+  updateState(taskDir, { stopReason: reason })
+}
+
 function startAgent(taskDir) {
-  if (isRunning(taskDir)) return
+  if (isRunning(taskDir)) {
+    restartIfStopping(taskDir)
+    return
+  }
 
   const knownIds = listSubTaskIds(taskDir)
   const { sessionId, stopReason } = readState(taskDir)
@@ -149,6 +176,7 @@ function startAgent(taskDir) {
     error: null,
     stopReason: null,
     replies: moveReplies(replies, 'queued', 'sent'),
+    stoppedSubTasks: stillStopped(taskDir),
   }))
 
   runClaude(taskDir, {
@@ -160,10 +188,7 @@ function startAgent(taskDir) {
       tryRecordNewSubTasks(taskDir, knownIds)
       recordChanges(taskDir)
     },
-    onStop: (stopReason) => {
-      if (!readState(taskDir).stopReason) recordEvent(taskDir, { kind: 'run-stopped', reason: stopReason })
-      updateState(taskDir, { stopReason })
-    },
+    onStop: (reason) => recordStop(taskDir, reason),
     onClose: ({ stopped, error }) => {
       tryRecordNewSubTasks(taskDir, knownIds)
       recordChanges(taskDir)
@@ -174,8 +199,9 @@ function startAgent(taskDir) {
         error,
         replies: moveReplies(replies, 'sent', clean ? 'handled' : 'queued'),
       }))
-      const hasNewReplies = readState(taskDir).replies.some(({ status }) => status === 'queued')
-      if (clean && hasNewReplies) startAgent(taskDir)
+      const { replies, stopReason } = readState(taskDir)
+      const hasNewReplies = replies.some(({ status }) => status === 'queued')
+      if ((clean && hasNewReplies) || stopReason === 'restart') startAgent(taskDir)
     },
   })
 }
@@ -205,6 +231,38 @@ function stopAgent(taskDir, reason = 'user') {
   run.child.kill('SIGTERM')
 }
 
+function stopTask(taskDir) {
+  if (!isRunning(taskDir)) return
+  markAllStopped(taskDir)
+  stopAgent(taskDir)
+}
+
+function stopSubTask(taskDir, subTaskId) {
+  const { status, stopReason, subTasks } = readTask(taskDir)
+  if (!isRunning(taskDir) || status !== 'running' || stopReason) throw new Error('Task is not running')
+  const subTask = subTasks.find(({ id }) => id === subTaskId)
+  if (!subTask) throw new Error(`Unknown sub-task: ${subTaskId}`)
+  if (subTask.state !== 'in_progress' || subTask.stopped) throw new Error('Sub-task is not in progress')
+  markStopped(taskDir, [subTaskId])
+  recordEvent(taskDir, { kind: 'sub-task-stopped', subTaskId, title: subTask.title })
+  stopAgent(taskDir, hasWorkLeft(taskDir) ? 'restart' : 'user')
+}
+
+function resumeTask(taskDir) {
+  resumeAllStopped(taskDir)
+  startAgent(taskDir)
+}
+
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
-module.exports = { clarifyProject, isRunning, startAgent, stopAgent, stopAllAgents, switchProjectBranch }
+module.exports = {
+  clarifyProject,
+  isRunning,
+  resumeTask,
+  startAgent,
+  stopAgent,
+  stopAllAgents,
+  stopSubTask,
+  stopTask,
+  switchProjectBranch,
+}

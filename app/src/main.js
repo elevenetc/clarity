@@ -2,7 +2,16 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require('elect
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
+const {
+  clarifyProject,
+  resumeTask,
+  startAgent,
+  stopAgent,
+  stopAllAgents,
+  stopSubTask,
+  stopTask,
+  switchProjectBranch,
+} = require('./agent')
 const { readTaskEvents } = require('./events')
 const { readBranches } = require('./git')
 const { readSubTaskLog } = require('./log')
@@ -114,9 +123,10 @@ function registerHandlers() {
     requestClarification(taskDir)
     startAgent(taskDir)
   })
-  handle('resume', startAgent)
+  handle('resume', resumeTask)
   handle('stop', (dir) => stopAgent(dir))
-  handle('stop-all', (taskDirs) => taskDirs.forEach((taskDir) => stopAgent(taskDir)))
+  handle('stop-all', (taskDirs) => taskDirs.forEach(stopTask))
+  handle('stop-sub-task', stopSubTask)
   handle('collapse', (projectDir, collapsed) => { updateState(projectDir, { collapsed }) })
 }
 

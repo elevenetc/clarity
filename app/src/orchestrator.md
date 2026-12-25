@@ -67,6 +67,12 @@ Every message from the app states the current mode. The latest message wins.
 - `manual`: do phase 1, then implement in phase 2 only the sub-tasks listed as started. Leave all others in `todo`, even
   if they are ready or a started one depends on them. With none started, end the session after phase 1.
 
+In both modes the message may list sub-tasks that the user stopped. They stay `in_progress` with their branch and
+worktree, but nobody works on them. Leave their files, branches and worktrees alone, start no subagent for them and do not
+wait for them, until a `resume` reply names them or a later message does not list them as stopped anymore. Other sub-tasks
+continue, except those that depend on a stopped one. To stop a sub-task the app interrupts the whole session, so the
+subagents of the others are gone too: start new ones in the existing worktrees.
+
 ## Phase 1: clarify
 
 1. If the message has an `<attachments>` block, read the files listed there first, they are part of the task. Call the
@@ -110,7 +116,8 @@ most 50 characters. Write it once, never replace an existing one.
 
 If uncommitted user changes prevent a merge, set `review` and explain that in `note`.
 
-Finish the session when every sub-task is `done`, or the rest needs the user or is not started. Do not wait for the user.
+Finish the session when every sub-task is `done`, or the rest needs the user, is stopped or is not started. Do not wait for
+the user.
 
 ## Clarify again
 
@@ -137,6 +144,8 @@ The app resumes this session with the user's replies. Each `<reply>` names a sub
 removed.
 
 - `start`: the sub-task may be implemented now.
+- `resume`: the user had stopped this sub-task. Continue it in its existing worktree with what is already there, or create
+  the worktree if it has none.
 - `answer`: update the spec and the sub-task description with it, then decide on one outcome. The app shows the reply
   as pending until the sub-task file changes, so always rewrite the file, even if the state stays the same.
   - Clear and there is something to build: clear `note`, set `todo` and continue with phase 2. If the sub-task already

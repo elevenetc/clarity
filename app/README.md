@@ -93,7 +93,7 @@ name of its task. The arrow next to the project name collapses the project.
 The task log is docked below the tabs. Click its title to fold it, drag its top edge to change its height. Both are
 kept after a restart. It follows new entries while it is scrolled to the bottom.
 
-The log lists what happened to the task, oldest first: its creation, your replies, starts and requests to clarify again,
+The log lists what happened to the task, oldest first: its creation, your replies, starts, stops and requests to clarify again,
 changes of the spec, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
@@ -115,6 +115,12 @@ it. If filters hide every card, the board offers **Show all**. Turn off **Hide e
 **Re-Spec**. Once the implementation has started, only **Stop All** in the same corner of the **Board** tab stops it. On
 the board of a project it stops all running tasks that have cards. Both buttons are shown only while there is something to
 stop.
+
+The stop icon on an `In progress` card stops only that sub-task: the card stays in its column, marked **Stopped**, and keeps
+its branch and worktree. All sub-tasks of a task share one session, so the app interrupts it and resumes it at once if other
+work is left. Sub-tasks that ran in parallel continue from their worktrees. The play icon on a stopped card resumes it. If
+the agent works on other sub-tasks, that happens after its current run. **Stop All** stops every `In progress` card. They
+stay stopped until you resume them one by one, or all together with **Resume**.
 
 Closing the app interrupts the agents too. The icon at the end of the sidebar row shows why a task stopped. **Resume** on
 the **Board** tab of a task, or on its **Spec** tab if the spec is not finished, continues from the saved state. Tasks
@@ -148,7 +154,7 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status                 |
-| Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, stopped sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |

@@ -7,9 +7,12 @@ const { beforeEach, test } = require('node:test')
 const {
   clarifyProject,
   isRunning,
+  resumeTask,
   startAgent,
   stopAgent,
   stopAllAgents,
+  stopSubTask,
+  stopTask,
   switchProjectBranch,
 } = require('../src/agent')
 const { readTaskEvents } = require('../src/events')
@@ -403,6 +406,148 @@ test('crash is recorded when the task is resumed', async () => {
     { kind: 'run-started', resumed: true },
     { kind: 'run-finished' },
   ])
+})
+
+const slowToStop = `
+process.on('SIGTERM', () => setTimeout(() => process.exit(143), 400))
+setInterval(() => {}, 1000)`
+const writeSubTask = (id, content) =>
+  fs.writeFileSync(path.join(taskDir, `sub-task-${id}.json`), JSON.stringify({ title: id.toUpperCase(), ...content }))
+const callCount = () => (fs.existsSync(path.join(root, 'calls.jsonl')) ? calls().length : 0)
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function startRun(body) {
+  const before = callCount()
+  fakeClaude(body)
+  startAgent(taskDir)
+  await until(() => callCount() > before && state().sessionId)
+}
+
+async function stopRun() {
+  stopAgent(taskDir)
+  await finished()
+}
+
+test('stopping a sub-task resumes the session for the others and holds the stopped one', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopSubTask(taskDir, 'a')
+  assert.equal(state().stopReason, 'restart')
+  assert.throws(() => stopSubTask(taskDir, 'b'), /not running/)
+  await until(() => callCount() === 2)
+  assert.equal(state().status, 'running')
+  assert.equal(state().stopReason, null)
+  assert.deepEqual(store.readTask(taskDir).subTasks.map(({ stopped }) => stopped), [true, false])
+  assert.throws(() => stopSubTask(taskDir, 'a'), /not in progress/)
+  const { args, input } = calls()[1]
+  assert.equal(args[args.indexOf('--resume') + 1], 'session-1')
+  assert.match(input, /stopped these sub-tasks: a\. Do not work on them/)
+  await stopRun()
+  assert.deepEqual(taskEvents().slice(-4), [
+    { kind: 'run-started', resumed: false },
+    { kind: 'sub-task-stopped', subTaskId: 'a', title: 'A' },
+    { kind: 'run-started', resumed: true },
+    { kind: 'run-stopped', reason: 'user' },
+  ])
+})
+
+test('stopping the only sub-task that can move stops the task', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'todo', dependsOn: ['a'] })
+  await startRun(slowToStop)
+  stopSubTask(taskDir, 'a')
+  await finished()
+  await pause(200)
+  assert.equal(callCount(), 1)
+  assert.equal(state().status, 'interrupted')
+  assert.equal(state().stopReason, 'user')
+  assert.deepEqual(kinds().slice(-2), ['sub-task-stopped', 'run-stopped'])
+})
+
+test('only a sub-task in progress of a running task can be stopped', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'todo' })
+  assert.throws(() => stopSubTask(taskDir, 'a'), /not running/)
+  await startRun(slowToStop)
+  assert.throws(() => stopSubTask(taskDir, 'b'), /not in progress/)
+  assert.throws(() => stopSubTask(taskDir, 'c'), /Unknown/)
+  assert.equal(state().stopReason, null)
+  await stopRun()
+})
+
+test('after stopping all sub-tasks a single one can be resumed, or all with the task', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopTask(taskDir)
+  await finished()
+  assert.deepEqual(state().stoppedSubTasks, ['a', 'b'])
+  assert.equal(state().stopReason, 'user')
+  assert.equal(callCount(), 1)
+
+  fakeClaude(success)
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'resume' })
+  startAgent(taskDir)
+  await finished()
+  assert.match(calls()[1].input, /stopped these sub-tasks: b\./)
+  assert.match(calls()[1].input, /<reply sub-task="a" kind="resume"><\/reply>/)
+
+  resumeTask(taskDir)
+  await finished()
+  assert.doesNotMatch(calls()[2].input, /stopped these sub-tasks|undefined/)
+})
+
+test('sub-task resumed while the agent works on others is continued after that run', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'in_progress' })
+  store.markStopped(taskDir, ['a'])
+  await startRun(`setTimeout(() => { ${success} }, 400)`)
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'resume' })
+  startAgent(taskDir)
+  assert.equal(state().stopReason, null)
+  assert.equal(store.readTask(taskDir).subTasks[0].replyPending, true)
+  await until(() => callCount() === 2)
+  assert.match(calls()[1].input, /<reply sub-task="a" kind="resume">/)
+  await finished()
+})
+
+test('resume while the agent is being stopped starts it again after the exit', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopTask(taskDir)
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'resume' })
+  startAgent(taskDir)
+  assert.equal(callCount(), 1)
+  await until(() => callCount() === 2)
+  assert.deepEqual(state().stoppedSubTasks, [])
+  await stopRun()
+})
+
+test('app quit cancels a restart and lets the task resume at the next start', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopSubTask(taskDir, 'a')
+  stopAllAgents()
+  startAgent(taskDir)
+  assert.equal(state().stopReason, 'app-quit')
+  await finished()
+  await pause(200)
+  assert.equal(callCount(), 1)
+  assert.equal(state().status, 'interrupted')
+  assert.deepEqual(store.recoverInterrupted(path.join(root, 'projects')), [taskDir])
+  assert.deepEqual(state().stoppedSubTasks, ['a'])
+})
+
+test('app quit right after a stop by the user does not resume the task at the next start', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopTask(taskDir)
+  stopAllAgents()
+  await finished()
+  assert.equal(state().stopReason, 'user')
+  assert.deepEqual(store.recoverInterrupted(path.join(root, 'projects')), [])
 })
 
 test('project clarify runs the skill on the source directory and writes the spec to the project', async () => {
