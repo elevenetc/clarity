@@ -56,6 +56,11 @@ its sub-tasks is in. While it has none, it shows a spinner if the agent is writi
 A draft has a pencil icon instead. The icon at the end of a sidebar row is different: it shows whether the agent stopped
 or failed, or whether the task is ready to start.
 
+Up to 3 dots after a project name show what happens in its tasks, one dot per task. Amber dots come first: the task
+needs you, because it shows `Clarify` or `Review`. A blue dot is a running task that does not need you, or the agent
+writing the project spec. If there are more than 3, each color that applies keeps at least one dot. Drafts, done tasks
+and other stopped tasks have no dot.
+
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
 
