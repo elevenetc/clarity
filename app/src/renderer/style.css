@@ -185,8 +185,6 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .status.attention { color: var(--attention); }
 .status.success { color: var(--success); }
 .status.error { color: var(--error); }
-#task-activity { margin-top: 6px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#task-activity:empty { display: none; }
 #task-error { margin-top: 6px; }
 #progress { display: grid; gap: 4px; margin: 4px 12px 0 0; }
 #progress .segments { display: flex; gap: 3px; width: 140px; }

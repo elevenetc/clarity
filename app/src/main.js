@@ -2,7 +2,7 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require('elect
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { activityOf, clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
+const { clarifyProject, startAgent, stopAgent, stopAllAgents, switchProjectBranch } = require('./agent')
 const { readTaskEvents } = require('./events')
 const { readBranches } = require('./git')
 const { readSubTaskLog } = require('./log')
@@ -23,13 +23,6 @@ const {
 
 const clarityHome = process.env.CLARITY_HOME ?? path.join(os.homedir(), '.clarity')
 const projectsDir = path.join(clarityHome, 'projects')
-
-const readBoard = () =>
-  listProjects(projectsDir).map((project) => ({
-    ...project,
-    activity: activityOf(project.dir),
-    tasks: project.tasks.map((task) => ({ ...task, activity: activityOf(task.dir) })),
-  }))
 
 function handle(channel, action) {
   ipcMain.handle(channel, async (_, ...args) => {
@@ -63,7 +56,7 @@ function createWindow() {
 }
 
 function registerHandlers() {
-  handle('board', readBoard)
+  handle('board', () => listProjects(projectsDir))
   handle('settings', () => readSettings(clarityHome))
   handle('update-settings', (change) => updateSettings(clarityHome, change))
   handle('choose-directory', async () => {
