@@ -57,7 +57,7 @@ npm test
    the task's `spec.md`.
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
-the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
+the first of `Clarify`, `Review`, `In progress`, `To do`, `Done` that any of
 its sub-tasks is in. While it has none, it shows a spinner if the agent is writing the spec, and `Clarify` otherwise.
 A draft has a pencil icon instead. The icon at the end of a sidebar row is different: it shows whether the agent stopped
 or failed, or whether the task is ready to start.
@@ -191,6 +191,6 @@ would need a prompt is denied. Use it on code you trust.
 
 Do not move a project directory while it has unfinished tasks: their sessions and worktrees contain absolute paths.
 
-Sub-task states: `todo`, `clarify`, `in_progress`, `review`, `waiting`, `done`.
+Sub-task states: `todo`, `clarify`, `in_progress`, `review`, `done`.
 
 `CLARITY_HOME` replaces `~/.clarity`, which is useful for trying things out.

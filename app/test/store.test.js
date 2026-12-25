@@ -419,6 +419,14 @@ test('sorts sub-tasks by priority and reports broken files', () => {
   assert.match(task.problems.join(), /sub-task-odd.json: unknown state "paused"/)
 })
 
+test('reads the removed state waiting as todo', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'waiting', dependsOn: ['b'] })
+  const task = store.readTask(taskDir)
+  assert.equal(task.subTasks[0].state, 'todo')
+  assert.deepEqual(task.problems, [])
+})
+
 test('keeps only known complexity levels', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'a', { state: 'todo', priority: 1, complexity: 'hard' })
@@ -469,7 +477,7 @@ test('clarify again is queued once and only for a task with todo or clarify', ()
   const taskDir = createTask({ auto: false })
   const queue = () => store.readState(taskDir).replies.map(({ kind, status }) => [kind, status])
   assert.throws(() => store.requestClarification(taskDir), /No sub-task to clarify again/)
-  for (const state of ['in_progress', 'review', 'waiting', 'done']) writeSubTask(taskDir, state, { state })
+  for (const state of ['in_progress', 'review', 'done']) writeSubTask(taskDir, state, { state })
   assert.throws(() => store.requestClarification(taskDir), /No sub-task to clarify again/)
   assert.deepEqual(queue(), [])
 
@@ -552,7 +560,7 @@ test('changes only the description of a sub-task', () => {
 test('description of a sub-task cannot be changed to blank, after todo or while a reply is pending', () => {
   const taskDir = createTask()
   const describe = (slug, text = 'New') => store.describeSubTask(taskDir, slug, text)
-  const states = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
+  const states = ['todo', 'clarify', 'in_progress', 'review', 'done']
   states.forEach((state) => writeSubTask(taskDir, state, { state, description: 'Old' }))
   for (const blank of ['', ' \n\t', undefined]) {
     assert.throws(() => store.describeSubTask(taskDir, 'todo', blank), /Description is empty/)
@@ -631,7 +639,6 @@ test('work is left if a sub-task can move without the stopped ones and the user'
   assert.equal(workLeft({}), false)
   assert.equal(workLeft({ b: { state: 'done' }, c: { state: 'review' }, d: { state: 'clarify' } }), false)
   assert.equal(workLeft({ b: { state: 'in_progress' } }), true)
-  assert.equal(workLeft({ b: { state: 'waiting' } }), true)
   assert.equal(workLeft({ b: { state: 'todo' } }), true)
   assert.equal(workLeft({ b: { state: 'todo' } }, { auto: false }), false)
   assert.equal(workLeft({ b: { state: 'todo', dependsOn: ['a'] }, c: { state: 'todo', dependsOn: ['b'] } }), false)

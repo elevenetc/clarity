@@ -3,11 +3,10 @@ const COLUMNS = [
   ['clarify', 'Clarify'],
   ['in_progress', 'In progress'],
   ['review', 'Review'],
-  ['waiting', 'Waiting'],
   ['done', 'Done'],
 ]
 const COLUMN_NAMES = Object.fromEntries(COLUMNS)
-const TASK_STATE_PRIORITY = ['clarify', 'review', 'in_progress', 'waiting', 'todo', 'done']
+const TASK_STATE_PRIORITY = ['clarify', 'review', 'in_progress', 'todo', 'done']
 const RECHECKED_STATES = ['todo', 'clarify']
 const PROJECT_DOTS = { attention: 'Needs you', running: 'Running' }
 const MAX_PROJECT_DOTS = 3

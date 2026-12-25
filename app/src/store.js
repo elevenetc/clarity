@@ -2,7 +2,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'waiting', 'done']
+const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
 const COMPLEXITIES = ['easy', 'mid', 'hard']
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], in_progress: ['resume'], review: ['approve', 'changes'] }
@@ -241,9 +241,11 @@ const listSubTaskIds = (taskDir) => subTaskFiles(taskDir).map(subTaskIdOf)
 function parseSubTask(directory, name) {
   const file = path.join(directory, name)
   const content = JSON.parse(fs.readFileSync(file, 'utf8'))
-  if (!SUB_TASK_STATES.includes(content?.state)) throw new Error(`unknown state ${JSON.stringify(content?.state)}`)
+  const state = content?.state === 'waiting' ? 'todo' : content?.state
+  if (!SUB_TASK_STATES.includes(state)) throw new Error(`unknown state ${JSON.stringify(content?.state)}`)
   return {
     ...content,
+    state,
     complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
     id: subTaskIdOf(name),
     updatedAt: fs.statSync(file).mtimeMs,
@@ -437,7 +439,7 @@ function hasWorkLeft(taskDir) {
   const held = subTasks.filter(({ state, stopped }) => stopped || ['clarify', 'review'].includes(state)).map(({ id }) => id)
   const blocked = withDependents(subTasks, held)
   return subTasks.some(
-    ({ id, state, started }) => !blocked.includes(id) && (['in_progress', 'waiting'].includes(state) || (state === 'todo' && started)),
+    ({ id, state, started }) => !blocked.includes(id) && (state === 'in_progress' || (state === 'todo' && started)),
   )
 }
 

@@ -44,15 +44,15 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 - `dependsOn`: slugs of sub-tasks that must be merged first.
 - `commits`: full hashes of the commits made for the sub-task, oldest first, without the merge commit. Set it together
   with `done`, also for a sub-task done directly in the source directory. Empty if nothing was built.
-- `note`: what the user must know in the current state. Required for `clarify`, `review` and `waiting`.
+- `note`: what the user must know in the current state. Required for `clarify` and `review`, and for `todo` after
+  `in_progress`.
 
 | State         | Meaning                                                | `note`                                             |
 |---------------|--------------------------------------------------------|----------------------------------------------------|
-| `todo`        | Ready to be picked up, or behind a `todo` dependency   |                                                    |
+| `todo`        | Ready to be picked up, or behind a dependency          | After `in_progress`: what is done and what it waits for |
 | `clarify`     | Cannot continue without an answer from the user        | The questions, with options and your default       |
 | `in_progress` | Being implemented                                      |                                                    |
 | `review`      | Implemented and committed on its branch, needs a human decision before merge | What changed, how it was verified, what to decide |
-| `waiting`     | Implemented or started, blocked by another sub-task    | Which sub-task and why                             |
 | `done`        | Merged into the base branch, or nothing left to do     | One line with the result                           |
 
 The board shows only these files, so write each state change at the moment it happens, before starting the next step.
@@ -98,7 +98,8 @@ Repeat until no sub-task can move:
 
 1. Pick `todo` sub-tasks that the mode allows and whose dependencies are all `done`, by priority. Run independent ones in parallel only if they
    touch different parts of the code. Otherwise go one by one.
-2. Create a branch and a worktree from the current base branch, set `branch` and `worktree`, set `in_progress`.
+2. Create a branch and a worktree from the current base branch, set `branch` and `worktree`, set `in_progress`. A
+   sub-task that already has them keeps them: merge the current base branch into its branch instead.
 3. Start one subagent per sub-task. Tell it to work only in its worktree, to verify the result, and to commit it as one
    commit with a subject of at most 50 characters where possible. Give it the spec path, the current sub-task
    description from the file, which wins over the spec, and the paths of the attachments it needs. Ask it to stop and
@@ -109,7 +110,8 @@ Repeat until no sub-task can move:
      observed and what you need from the user. Leave its uncommitted changes in the worktree.
    - Needs a human decision before merge: set `review`. Use it if the user asked for review, or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
-   - Has to wait for another sub-task: set `waiting`. Come back to it when that one is merged.
+   - Has to wait for another sub-task: add its slug to `dependsOn` and set `todo`. Keep the branch, the worktree and
+     the uncommitted changes, say in `note` what is done and what it waits for. Step 1 picks it up again.
    - Ready: merge the branch into the base branch in the source directory, remove the worktree, delete the merged
      branch, set `done` and `commits`.
 
