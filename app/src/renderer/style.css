@@ -225,6 +225,8 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #view label { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; cursor: pointer; }
 #view p { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
 
+#tab-content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
 #board {
   flex: 1;
   min-height: 0;
@@ -337,6 +339,8 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #spec .attachments { font-size: 13px; line-height: 1.45; }
 #spec .attachments li { padding: 0; }
 #spec .attachments button { min-width: 0; min-height: 28px; padding: 0 8px; border: none; background: none; color: var(--text); font-weight: 400; }
+#spec .attachments .icon-button { padding: 0 6px; color: var(--muted); }
+#spec .attachments .icon-button:enabled:hover { color: var(--text); }
 #spec .attachments button:hover { background: var(--hover); }
 #spec .writing { display: flex; align-items: center; gap: 10px; }
 #spec .writing:first-child { margin-top: 24px; }
@@ -358,6 +362,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 
 #tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; flex: none; height: 0; padding: 0 16px; }
 #tab-actions button { margin-bottom: 12px; }
+#tab-actions button:disabled { pointer-events: none; }
 
 .divider { position: relative; z-index: 1; flex: none; height: 1px; background: var(--border); cursor: row-resize; user-select: none; touch-action: none; }
 .divider::before { content: ''; position: absolute; inset: -4px 0; }
@@ -428,10 +433,12 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]:checked { background: var(--accent); }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
 #task-dialog { anchor-name: --task-dialog; }
-#drop-overlay {
+#dialog-drop-overlay { position-anchor: --task-dialog; }
+#tab-content { anchor-name: --tab-content; }
+#draft-drop-overlay { position-anchor: --tab-content; }
+.drop-overlay {
   position: fixed;
   inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-  position-anchor: --task-dialog;
   display: grid;
   place-items: center;
   border-radius: inherit;

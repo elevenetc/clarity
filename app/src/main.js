@@ -8,10 +8,12 @@ const { readBranches } = require('./git')
 const { readSubTaskLog } = require('./log')
 const {
   addReply,
+  attachToDraft,
   attachmentPath,
   createProject,
   createTask,
   describeDraft,
+  detachFromDraft,
   implementDraft,
   listProjects,
   readSettings,
@@ -77,6 +79,8 @@ function registerHandlers() {
     return taskDir
   })
   handle('describe-draft', (taskDir, description) => { describeDraft(taskDir, description) })
+  handle('attach-to-draft', (taskDir, attachments) => { attachToDraft(taskDir, attachments) })
+  handle('detach-from-draft', (taskDir, name) => { detachFromDraft(taskDir, name) })
   handle('implement-draft', (taskDir, description) => {
     describeDraft(taskDir, description)
     implementDraft(taskDir)

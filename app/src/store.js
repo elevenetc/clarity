@@ -87,6 +87,9 @@ function checkAttachmentSource(source) {
   if (!stats.isFile()) throw new Error(`Only files can be attached: ${source}`)
 }
 
+const checkAttachmentSources = (attachments) =>
+  attachments.filter((attachment) => attachment.path).forEach((attachment) => checkAttachmentSource(attachment.path))
+
 function safeFileName(name) {
   const fileName = path.basename(name).replace(/\p{Cc}/gu, '-')
   return ['', '.', '..'].includes(fileName) ? 'attachment' : fileName
@@ -100,16 +103,26 @@ function unusedFileName(directory, fileName) {
   return unused
 }
 
+const deleteAttachments = (taskDir, names) =>
+  names.forEach((name) => fs.rmSync(path.join(attachmentsDirOf(taskDir), name), { force: true }))
+
 function saveAttachments(taskDir, attachments) {
   const directory = attachmentsDirOf(taskDir)
-  if (attachments.length) fs.mkdirSync(directory)
-  return attachments.map(({ name, path: source, data }) => {
-    const fileName = unusedFileName(directory, safeFileName(name))
-    const target = path.join(directory, fileName)
-    if (source) fs.copyFileSync(source, target)
-    else fs.writeFileSync(target, data)
-    return fileName
-  })
+  const saved = []
+  if (attachments.length) fs.mkdirSync(directory, { recursive: true })
+  try {
+    for (const { name, path: source, data } of attachments) {
+      const fileName = unusedFileName(directory, safeFileName(name))
+      const target = path.join(directory, fileName)
+      saved.push(fileName)
+      if (source) fs.copyFileSync(source, target)
+      else fs.writeFileSync(target, data)
+    }
+  } catch (error) {
+    deleteAttachments(taskDir, saved)
+    throw error
+  }
+  return saved
 }
 
 const attachmentNames = (taskDir) => readState(taskDir).attachments ?? []
@@ -131,7 +144,7 @@ function parseDescription(description) {
 
 function createTask(projectsDir, { description, sourceDir, auto = true, draft = false, attachments = [] }, now = new Date()) {
   const text = parseDescription(description)
-  attachments.filter((attachment) => attachment.path).forEach((attachment) => checkAttachmentSource(attachment.path))
+  checkAttachmentSources(attachments)
   const projectDir = createProject(projectsDir, sourceDir)
 
   const title = titleFrom(text)
@@ -158,16 +171,44 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
   return taskDir
 }
 
+function checkDraft(taskDir) {
+  if (readState(taskDir).status !== 'draft') throw new Error('Task is not a draft')
+}
+
 function updateDraft(taskDir, change) {
-  return updateState(taskDir, ({ status }) => {
-    if (status !== 'draft') throw new Error('Task is not a draft')
-    return change
-  })
+  checkDraft(taskDir)
+  return updateState(taskDir, change)
 }
 
 function describeDraft(taskDir, description) {
   const text = parseDescription(description)
   return updateDraft(taskDir, { title: titleFrom(text), description: text })
+}
+
+function attachToDraft(taskDir, attachments) {
+  checkDraft(taskDir)
+  checkAttachmentSources(attachments)
+  const saved = saveAttachments(taskDir, attachments)
+  try {
+    return updateDraft(taskDir, { attachments: [...new Set([...attachmentNames(taskDir), ...saved])] })
+  } catch (error) {
+    deleteAttachments(taskDir, saved)
+    throw error
+  }
+}
+
+function detachFromDraft(taskDir, name) {
+  const names = attachmentNames(taskDir)
+  checkDraft(taskDir)
+  if (!names.includes(name)) throw new Error(`Unknown attachment: ${name}`)
+  const state = updateDraft(taskDir, { attachments: names.filter((other) => other !== name) })
+  try {
+    deleteAttachments(taskDir, [name])
+  } catch (error) {
+    updateDraft(taskDir, { attachments: names })
+    throw error
+  }
+  return state
 }
 
 const implementDraft = (taskDir) => updateDraft(taskDir, { status: 'idle' })
@@ -333,11 +374,13 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
+  attachToDraft,
   attachmentPath,
   attachmentPaths,
   createProject,
   createTask,
   describeDraft,
+  detachFromDraft,
   implementDraft,
   listProjects,
   listSubTaskIds,

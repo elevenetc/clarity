@@ -263,6 +263,99 @@ test('failure to save an attachment leaves no task directory', () => {
   assert.deepEqual(fs.readdirSync(path.join(project.dir, 'tasks')), [])
 })
 
+test('attaches files to a draft, also to one that has some already', () => {
+  const taskDir = createTask({ draft: true })
+  const draft = store.readState(taskDir)
+  store.attachToDraft(taskDir, [writeSource('a/notes.txt', '1'), pasted('image.png', '2')])
+  store.attachToDraft(taskDir, [writeSource('b/notes.txt', '3'), pasted('../image.png', '4')])
+  const attachments = ['notes.txt', 'image.png', 'notes-2.txt', 'image-2.png']
+  assert.deepEqual(store.readState(taskDir), { ...draft, attachments })
+  assert.deepEqual(attachmentsOf(taskDir), [['image-2.png', '4'], ['image.png', '2'], ['notes-2.txt', '3'], ['notes.txt', '1']])
+  store.implementDraft(taskDir)
+  assert.deepEqual(store.attachmentPaths(taskDir), attachments.map((name) => path.join(taskDir, 'attachments', name)))
+})
+
+test('attaching a file again whose copy was deleted lists it once', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'old')] })
+  fs.rmSync(path.join(taskDir, 'attachments', 'notes.txt'))
+  store.attachToDraft(taskDir, [pasted('notes.txt', 'new')])
+  assert.deepEqual(store.readState(taskDir).attachments, ['notes.txt'])
+  assert.deepEqual(attachmentsOf(taskDir), [['notes.txt', 'new']])
+})
+
+test('removes only the copy of an attachment from a draft', () => {
+  const source = writeSource('notes.txt', 'notes')
+  const taskDir = createTask({ draft: true, attachments: [source, pasted('image.png', 'pixels')] })
+  const draft = store.readState(taskDir)
+  store.detachFromDraft(taskDir, 'notes.txt')
+  assert.deepEqual(store.readState(taskDir), { ...draft, attachments: ['image.png'] })
+  assert.deepEqual(attachmentsOf(taskDir), [['image.png', 'pixels']])
+  assert.equal(fs.readFileSync(source.path, 'utf8'), 'notes')
+})
+
+test('only listed attachments can be removed from a draft', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'notes')] })
+  fs.writeFileSync(path.join(taskDir, 'attachments', 'other.txt'), 'not attached')
+  for (const name of ['other.txt', '../state.json', '', undefined]) {
+    assert.throws(() => store.detachFromDraft(taskDir, name), /Unknown attachment/)
+  }
+  assert.deepEqual(store.readState(taskDir).attachments, ['notes.txt'])
+  assert.deepEqual(attachmentsOf(taskDir), [['notes.txt', 'notes'], ['other.txt', 'not attached']])
+})
+
+test('attachment whose copy is gone can be removed from a draft', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('gone.txt', 'gone')] })
+  fs.rmSync(path.join(taskDir, 'attachments', 'gone.txt'))
+  store.detachFromDraft(taskDir, 'gone.txt')
+  assert.deepEqual(store.readState(taskDir).attachments, [])
+})
+
+test('files of a task that is not a draft cannot be changed', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'notes')] })
+  store.implementDraft(taskDir)
+  for (const status of ['idle', 'running', 'failed', 'interrupted']) {
+    const state = store.updateState(taskDir, { status })
+    assert.throws(() => store.attachToDraft(taskDir, [pasted('image.png', 'pixels')]), /not a draft/)
+    assert.throws(() => store.detachFromDraft(taskDir, 'notes.txt'), /not a draft/)
+    assert.deepEqual(store.readState(taskDir), state)
+  }
+  assert.deepEqual(attachmentsOf(taskDir), [['notes.txt', 'notes']])
+})
+
+test('rejected or failed files leave a draft as it was', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'notes')] })
+  const draft = store.readState(taskDir)
+  const valid = writeSource('valid.txt', 'valid')
+  const failures = [
+    [{ name: 'gone.txt', path: path.join(sourceDir, 'gone.txt') }, /File not found: .*gone\.txt/],
+    [{ name: 'source', path: sourceDir }, /Only files can be attached/],
+    [{ name: 'broken.txt' }, /data/],
+  ]
+  for (const [attachment, message] of failures) {
+    assert.throws(() => store.attachToDraft(taskDir, [valid, attachment]), message)
+    assert.deepEqual(store.readState(taskDir), draft)
+    assert.deepEqual(attachmentsOf(taskDir), [['notes.txt', 'notes']])
+  }
+})
+
+test('files and state of a draft stay consistent when one of them cannot be written', () => {
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'notes')] })
+  const draft = store.readState(taskDir)
+  const withReadOnly = (directory, action) => {
+    fs.chmodSync(directory, 0o555)
+    try {
+      assert.throws(action, /EACCES/)
+    } finally {
+      fs.chmodSync(directory, 0o755)
+    }
+    assert.deepEqual(store.readState(taskDir), draft)
+    assert.deepEqual(attachmentsOf(taskDir), [['notes.txt', 'notes']])
+  }
+  withReadOnly(taskDir, () => store.attachToDraft(taskDir, [pasted('image.png', 'pixels')]))
+  withReadOnly(taskDir, () => store.detachFromDraft(taskDir, 'notes.txt'))
+  withReadOnly(path.join(taskDir, 'attachments'), () => store.detachFromDraft(taskDir, 'notes.txt'))
+})
+
 test('sorts sub-tasks by priority and reports broken files', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'second', { state: 'todo', priority: 2 })

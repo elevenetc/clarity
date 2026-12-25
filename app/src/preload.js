@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('clarity', {
   pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
   describeDraft: (taskDir, description) => call('describe-draft', taskDir, description),
+  attachToDraft: (taskDir, attachments) => call('attach-to-draft', taskDir, attachments),
+  detachFromDraft: (taskDir, name) => call('detach-from-draft', taskDir, name),
   implementDraft: (taskDir, description) => call('implement-draft', taskDir, description),
   createProject: (sourceDir) => call('create-project', sourceDir),
   copyText: (text) => call('copy-text', text),

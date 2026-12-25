@@ -19,7 +19,7 @@ npm test
 1. **New task** (`Cmd+N`) takes a description and an existing directory. **Implement** or `Cmd+Enter` creates the task and
    starts working on it. **Save as Draft** only stores it with its files and the **Auto start** choice: no session runs
    until you press **Implement** in the bottom right corner of its **Spec** tab. Until then you can edit its description
-   there.
+   and its files there.
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
    files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field, the cross removes
    one. The files are copied to the task directory, and the session reads them before it clarifies the task. Folders
@@ -73,6 +73,11 @@ The **Spec** tab of a draft shows only the brief, with the description in a text
 the task is renamed after the new first line. A blank description is not saved: the last text is kept, and **Implement**
 is disabled until you type something. **Implement** sends the text in the field to the agent and makes the brief
 read-only.
+
+Drop files on the **Spec** tab of a draft or paste them to attach them, with the same rules as in the **New task** dialog.
+The cross next to a file removes it from the draft, your original file stays. **Implement** waits for files that are still
+being added. If one of them cannot be attached, the error is shown and the task stays a draft. After **Implement** the
+files cannot be changed.
 
 The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
