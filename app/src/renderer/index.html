@@ -38,14 +38,6 @@
     <div id="tabs" role="tablist">
       <button role="tab" data-tab="spec"><svg class="icon"><use href="#i-document"/></svg>Spec</button>
       <button role="tab" id="board-tab" data-tab="board"><svg class="icon"><use href="#i-board"/></svg>Board</button>
-      <button id="view-button" popovertarget="view"><svg class="icon"><use href="#i-sliders"/></svg>View</button>
-    </div>
-    <div id="view" popover>
-      <h4>Board view</h4>
-      <label>Hide completed<input type="checkbox" role="switch" name="hideCompleted" data-setting></label>
-      <label>Show sub-task details<input type="checkbox" role="switch" name="showSubTaskDetails" data-setting></label>
-      <label>Hide empty columns<input type="checkbox" role="switch" name="hideEmptyColumns" data-setting></label>
-      <p class="muted">Applies to project and task boards</p>
     </div>
     <div id="tab-content">
       <div id="board" role="tabpanel"></div>
@@ -129,7 +121,21 @@
         <input type="checkbox" role="switch" name="auto" data-setting>
         <span>Start implementation automatically<small class="muted">Default for new tasks.</small></span>
       </label>
-      <p class="muted">Board options are under <b>View</b> above the board.</p>
+      <section>
+        <h3>Board view</h3>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="hideCompleted" data-setting>
+          <span>Hide completed</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="showSubTaskDetails" data-setting>
+          <span>Show sub-task details</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="hideEmptyColumns" data-setting>
+          <span>Hide empty columns</span>
+        </label>
+      </section>
     </form>
   </dialog>
 

@@ -203,28 +203,6 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 }
 #tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
 #tabs [role="tab"][aria-selected="true"] .icon { color: var(--accent); }
-#view-button { margin: 0 -10px 0 auto; border: none; background: none; color: var(--sub); }
-#view-button:hover { background: var(--hover); }
-
-#view {
-  position: fixed;
-  inset: auto;
-  top: anchor(bottom);
-  right: anchor(right);
-  position-anchor: --view;
-  width: 300px;
-  margin: 6px 0 0;
-  padding: 14px 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-raised);
-  color: var(--text);
-  box-shadow: 0 12px 40px #0005;
-}
-#view-button { anchor-name: --view; }
-#view h4 { margin-bottom: 6px; font-size: 15px; }
-#view label { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; cursor: pointer; }
-#view p { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
 
 #tab-content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
@@ -433,6 +411,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: margin 0.1s; }
 [role="switch"]:checked { background: var(--accent); }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
+#settings-dialog section { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 #task-dialog { anchor-name: --task-dialog; }
 #dialog-drop-overlay { position-anchor: --task-dialog; }
 #tab-content { anchor-name: --tab-content; }

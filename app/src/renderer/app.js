@@ -389,7 +389,6 @@ function renderTabs(view) {
   byId('board-tab').hidden = !hasCards(view)
   byId('board').hidden = !view.dir || tab !== 'board'
   byId('spec').hidden = !view.dir || tab !== 'spec'
-  byId('view-button').hidden = tab !== 'board'
 }
 
 function renderTabActions(view) {
