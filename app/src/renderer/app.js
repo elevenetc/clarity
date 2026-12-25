@@ -19,6 +19,29 @@ const STATUS_ICONS = {
 }
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
+const REPLY_TEXTS = {
+  start: (name) => `You started ${name}`,
+  answer: (name) => `You answered ${name}`,
+  approve: (name) => `You approved ${name}`,
+  changes: (name) => `You requested changes in ${name}`,
+  'clarify-again': () => 'You asked to clarify again',
+}
+const BRIEF_TEXTS = {
+  written: 'Clarified: brief written',
+  rechecked: 'Clarified again: brief updated',
+  updated: 'Brief updated',
+}
+const EVENT_ENTRIES = {
+  created: () => ({ text: 'Task created' }),
+  reply: ({ reply, text }, name) => ({ text: REPLY_TEXTS[reply]?.(name), detail: text }),
+  'run-started': ({ resumed }) => ({ text: resumed ? 'Agent resumed' : 'Agent started' }),
+  'run-finished': () => ({ text: 'Agent finished' }),
+  'run-failed': ({ error }) => ({ text: 'Agent failed', detail: error, failed: true }),
+  'run-stopped': ({ reason }) => ({ text: STOP_REASONS[reason] ?? 'Stopped' }),
+  brief: ({ change }) => ({ text: BRIEF_TEXTS[change] }),
+  'sub-task': ({ from, to }, name) => ({ text: subTaskChangeText(from, to, name), state: to }),
+  'all-done': () => ({ text: 'All sub-tasks done' }),
+}
 const LOG_TITLES = {
   'sub-task': 'Agent log',
   task: 'Main agent log: no subagent works on this sub-task yet',
@@ -37,6 +60,7 @@ let settings = { hideCompleted: false, showSubTaskDetails: true }
 let selectedTaskDir = null
 let selectedProjectDir = null
 let brief = null
+let taskEvents = null
 let branches = null
 let pendingSwitch = null
 let switchError = null
@@ -264,6 +288,49 @@ function renderBrief(view) {
   renderIfChanged('brief-scroll', view.dir, () => { article.scrollTop = 0 })
 }
 
+const columnName = (state) => COLUMN_NAMES[state] ?? state
+
+function subTaskChangeText(from, to, name) {
+  if (!to) return `${name} removed`
+  if (!from) return `${name} added to ${columnName(to)}`
+  return `${name}: ${columnName(from)} → ${columnName(to)}`
+}
+
+function eventTime(at) {
+  const date = new Date(at)
+  const isToday = date.toDateString() === new Date().toDateString()
+  const day = isToday ? {} : { day: 'numeric', month: 'short' }
+  return element('time', {
+    title: date.toLocaleString([], { dateStyle: 'full', timeStyle: 'medium' }),
+    textContent: date.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' }),
+  })
+}
+
+function renderTaskEvent(event, titles) {
+  const name = event.title ?? titles[event.subTaskId] ?? event.subTaskId
+  const { text, detail, state, failed } = EVENT_ENTRIES[event.kind]?.(event, name) ?? {}
+  if (!text) return []
+  const icon = COLUMN_NAMES[state] ? [decorativeStateIcon(state)] : []
+  const item = element('li', {}, eventTime(event.at), element('div', {}, ...icon, text))
+  if (detail) item.append(element('div', { className: `detail ${failed ? 'error' : 'muted'}`, title: detail, textContent: detail }))
+  return [item]
+}
+
+function renderTaskLog(view) {
+  const section = byId('task-log')
+  const list = section.querySelector('ol')
+  section.hidden = !view.dir || view.dir !== selectedTaskDir
+  const events = taskEvents?.events ?? []
+  const titles = Object.fromEntries(view.tasks.flatMap(({ subTasks }) => subTasks.map(({ id, title }) => [id, title])))
+  renderIfChanged('task-log', [view.dir, new Date().toDateString(), events, titles], () => {
+    const fromBottom = list.scrollHeight - list.scrollTop
+    const isScrolled = list.scrollTop > 0
+    list.replaceChildren(...events.toReversed().flatMap((event) => renderTaskEvent(event, titles)))
+    if (isScrolled) list.scrollTop = list.scrollHeight - fromBottom
+  })
+  renderIfChanged('task-log-scroll', view.dir, () => { list.scrollTop = 0 })
+}
+
 const blockersNote = (blockers) => `After: ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
 
 function cardNote(subTask, blockers) {
@@ -346,9 +413,11 @@ function render() {
   renderBranches(project)
   const view = selectedView(project)
   if (brief?.dir !== view.dir) brief = null
+  if (taskEvents?.dir !== view.dir) taskEvents = null
   renderHeader(view)
   renderBoard(view)
   renderBrief(view)
+  renderTaskLog(view)
 }
 
 function selectTask(taskDir) {
@@ -372,12 +441,14 @@ async function refresh() {
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
   const [dir, projectDir] = [selectedDir(), projectInView()?.dir]
-  const [text, projectBranches] = await Promise.all([
+  const [text, events, projectBranches] = await Promise.all([
     dir && window.clarity.readBrief(dir),
+    selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     projectDir && window.clarity.readBranches(projectDir),
   ])
   if (dir !== selectedDir()) return
   brief = { dir, text }
+  taskEvents = events && { dir, events }
   branches = projectBranches && { ...projectBranches, projectDir }
   render()
   await refreshLog()

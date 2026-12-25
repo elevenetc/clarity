@@ -228,6 +228,27 @@ dialog label.checkbox { display: flex; align-items: center; }
 
 #brief { flex: 2; min-width: 240px; overflow: auto; padding: 0 24px 24px; max-width: 960px; line-height: 1.5; }
 #board:not([hidden]) + #brief { border-left: 1px solid var(--border); }
+#task-log {
+  flex: 0 0 clamp(220px, 18vw, 300px);
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  border-left: 1px solid var(--border);
+}
+#task-log h3 { padding: 4px 16px 8px; color: var(--muted); }
+#task-log ol { flex: 1; min-height: 0; margin: 0; padding: 0 16px 16px; overflow-y: auto; list-style: none; }
+#task-log li { overflow-wrap: anywhere; }
+#task-log li + li { margin-top: 10px; }
+#task-log time { display: block; color: var(--muted); font-size: 12px; }
+#task-log .badge { margin-right: 4px; vertical-align: text-bottom; }
+#task-log .detail {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
 .markdown h1, .markdown h2, .markdown h3 { margin: 1.2em 0 0.4em; }
 .markdown pre, .markdown code { font-family: ui-monospace, monospace; font-size: 0.9em; background: var(--surface); border-radius: 4px; }
 .markdown code { padding: 1px 4px; }
