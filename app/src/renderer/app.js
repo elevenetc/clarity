@@ -113,6 +113,10 @@ const statusLabel = (text) => element('small', { className: 'muted', textContent
 const statusIcon = (text) =>
   ['Done', 'Running', 'Clarifying', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
+const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const timesText = ({ createdAt, updatedAt }) =>
+  [createdAt && `Created ${formatTime(createdAt)}`, `Updated ${formatTime(updatedAt)}`].filter(Boolean).join(' · ')
+
 const canStartAll = (task) => task.subTasks.some(isStartable)
 
 function unmetDependencies(task, subTask) {
@@ -477,6 +481,22 @@ async function switchBranch(projectDir, name) {
   render()
 }
 
+function linkButton(icon, label, title, action, error) {
+  const button = element('button', { type: 'button', title }, iconImage(icon), element('span', { textContent: label }))
+  button.addEventListener('click', () => {
+    error.textContent = ''
+    action().catch((failure) => { error.textContent = failure.message })
+  })
+  return button
+}
+
+const subTaskLinks = (subTask, error) => [
+  subTask.branch && linkButton('branch', subTask.branch.split('/').at(-1), `Copy branch ${subTask.branch}`,
+    () => window.clarity.copyText(subTask.branch), error),
+  subTask.worktree && linkButton('folder', 'Worktree', `Open ${subTask.worktree}`,
+    () => window.clarity.openDirectory(subTask.worktree), error),
+].filter(Boolean)
+
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
   openSubTaskId = subTask.id
@@ -487,8 +507,9 @@ function openSubTask(task, subTask) {
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
-  byId('sub-task-meta').textContent = [subTask.id, subTask.branch, subTask.worktree].filter(Boolean).join(' · ')
+  byId('sub-task-links').replaceChildren(...subTaskLinks(subTask, form.querySelector('.error')))
   const withLog = showsLog(subTask)
+  byId('sub-task-state').append(statusLabel(timesText(subTask)))
   const descriptionDetails = byId('sub-task-description-details')
   byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
   descriptionDetails.hidden = !withLog || !subTask.description
