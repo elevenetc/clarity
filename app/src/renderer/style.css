@@ -162,7 +162,7 @@ nav .tasks { margin: 0 0 6px 12px; padding-left: 6px; border-left: 1px solid; bo
 nav .tasks:empty { display: none; }
 nav button.task { align-items: flex-start; gap: 6px; padding: 4px 6px; color: var(--sub); }
 nav button.task > span { flex: 1; min-width: 0; }
-nav button.task .badge { margin-top: 1px; }
+nav button.task :is(.badge, .spinner) { margin-top: 1px; }
 nav button.task[aria-current="true"] { background: var(--selected); color: var(--on-selected); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

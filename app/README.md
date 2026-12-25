@@ -48,8 +48,9 @@ npm test
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
 the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
-its sub-tasks is in, and `Clarify` while it has none. The icon at the end of a sidebar row is different: it shows
-whether the agent stopped or failed, or whether the task is ready to start.
+its sub-tasks is in. While it has none, it shows a spinner if the agent is writing the spec, and `Clarify` otherwise. The
+icon at the end of a sidebar row is different: it shows whether the agent stopped or failed, or whether the task is ready
+to start.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `spec.md` in the project directory. **Re-Spec** in its **Spec** tab rewrites the spec.
