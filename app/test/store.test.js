@@ -219,6 +219,34 @@ test('sent reply is pending until the agent updates the sub-task', () => {
   assert.equal(pending(), false)
 })
 
+test('records the creation time of new sub-tasks once, also of a file that is not valid yet', () => {
+  const taskDir = createTask()
+  const setModified = (slug, time) => fs.utimesSync(path.join(taskDir, `sub-task-${slug}.json`), time, time)
+  const times = () =>
+    Object.fromEntries(store.readTask(taskDir).subTasks.map(({ id, createdAt, updatedAt }) => [id, [createdAt, updatedAt]]))
+  const [first, second] = [new Date('2026-01-02T03:04:05Z'), new Date('2026-01-03T03:04:05Z')]
+
+  writeSubTask(taskDir, 'old', { state: 'todo', createdAt: 1 })
+  setModified('old', first)
+  const knownIds = store.listSubTaskIds(taskDir)
+  writeSubTask(taskDir, 'constructor', '{')
+  setModified('constructor', first)
+  store.recordNewSubTasks(taskDir, knownIds)
+  writeSubTask(taskDir, 'constructor', { state: 'todo', createdAt: 1 })
+  setModified('constructor', second)
+  const recorded = fs.statSync(path.join(taskDir, 'state.json')).ino
+  store.recordNewSubTasks(taskDir, knownIds)
+
+  assert.deepEqual(times(), { old: [null, +first], constructor: [+first, +second] })
+  assert.equal(fs.statSync(path.join(taskDir, 'state.json')).ino, recorded)
+})
+
+test('sub-task without a recorded creation time has none', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'constructor', { state: 'todo', createdAt: 1 })
+  assert.equal(store.readTask(taskDir).subTasks[0].createdAt, null)
+})
+
 test('recovers tasks that were running when the app died', () => {
   const taskDir = createTask()
   store.updateState(taskDir, { status: 'running', replies: [{ subTaskId: 'a', status: 'sent' }] })

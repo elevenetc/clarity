@@ -4,7 +4,16 @@ const path = require('node:path')
 const readline = require('node:readline')
 const { childEnvironment } = require('./environment')
 const { switchBranch } = require('./git')
-const { briefOf, moveReplies, readState, sourceDirOf, startDecisions, updateState } = require('./store')
+const {
+  briefOf,
+  listSubTaskIds,
+  moveReplies,
+  readState,
+  recordNewSubTasks,
+  sourceDirOf,
+  startDecisions,
+  updateState,
+} = require('./store')
 
 const ORCHESTRATOR_PROMPT = fs.readFileSync(path.join(__dirname, 'orchestrator.md'), 'utf8')
 
@@ -90,7 +99,7 @@ function failureReason({ code, signal, spawnError, result, stderr }) {
   return null
 }
 
-function runClaude(dir, { args, cwd, message, onSession, onStop, onClose }) {
+function runClaude(dir, { args, cwd, message, onSession, onEvent, onStop, onClose }) {
   const log = fs.createWriteStream(path.join(dir, 'agent.log'), { flags: 'a' })
   const child = spawn('claude', args, { cwd, env: childEnvironment() })
   const run = { child, activity: 'Starting', stopped: false, onStop }
@@ -114,6 +123,7 @@ function runClaude(dir, { args, cwd, message, onSession, onStop, onClose }) {
     if (event.type === 'system' && event.subtype === 'init') onSession?.(event.session_id)
     if (event.type === 'result') result = event
     run.activity = describeActivity(event) || run.activity
+    onEvent?.()
   })
 
   child.on('close', (code, signal) => {
@@ -124,9 +134,18 @@ function runClaude(dir, { args, cwd, message, onSession, onStop, onClose }) {
   })
 }
 
+function tryRecordNewSubTasks(taskDir, knownIds) {
+  try {
+    recordNewSubTasks(taskDir, knownIds)
+  } catch (error) {
+    console.error(`Cannot record new sub-tasks of ${taskDir}: ${error.message}`)
+  }
+}
+
 function startAgent(taskDir) {
   if (isRunning(taskDir)) return
 
+  const knownIds = listSubTaskIds(taskDir)
   const state = updateState(taskDir, ({ replies }) => ({
     status: 'running',
     error: null,
@@ -139,8 +158,10 @@ function startAgent(taskDir) {
     cwd: sourceDirOf(taskDir),
     message: buildMessage(state),
     onSession: (sessionId) => updateState(taskDir, { sessionId }),
+    onEvent: () => tryRecordNewSubTasks(taskDir, knownIds),
     onStop: (stopReason) => updateState(taskDir, { stopReason }),
     onClose: ({ stopped, error }) => {
+      tryRecordNewSubTasks(taskDir, knownIds)
       const clean = !stopped && !error
       updateState(taskDir, ({ replies }) => ({
         status: stopped ? 'interrupted' : error ? 'failed' : 'idle',

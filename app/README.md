@@ -28,6 +28,8 @@ npm test
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    Click an `InProgress` card to follow its subagent: the details show its live log, the description is folded. Before
    a subagent works on the sub-task, the log of the main agent is shown instead.
+   The details show next to the state when the sub-task was created and last updated. Sub-tasks from before this was
+   recorded show only the update time.
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. A card with a reply in flight stays in its column with a
@@ -92,7 +94,7 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**  |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
-| Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies       |
+| Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `sub-task-<slug>.json` | agent      | State, priority, complexity, dependencies, branch, worktree, note  |
 | `brief.md`             | agent      | Output of `/clarify`, in a project or a task                       |

@@ -89,6 +89,10 @@ const statusLabel = (text) => element('small', { className: 'muted', textContent
 const statusIcon = (text) =>
   ['Done', 'Running', 'Clarifying', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
+const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const timesText = ({ createdAt, updatedAt }) =>
+  [createdAt && `Created ${formatTime(createdAt)}`, `Updated ${formatTime(updatedAt)}`].filter(Boolean).join(' · ')
+
 const canStartAll = (task) => task.subTasks.some(isStartable)
 
 function unmetDependencies(task, subTask) {
@@ -418,6 +422,7 @@ function openSubTask(task, subTask) {
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
   byId('sub-task-meta').textContent = [subTask.id, subTask.branch, subTask.worktree].filter(Boolean).join(' · ')
   const withLog = showsLog(subTask)
+  byId('sub-task-state').append(statusLabel(timesText(subTask)))
   const descriptionDetails = byId('sub-task-description-details')
   byId('sub-task-description').textContent = withLog ? '' : subTask.description ?? ''
   descriptionDetails.hidden = !withLog || !subTask.description

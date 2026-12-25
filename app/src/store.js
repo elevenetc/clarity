@@ -96,6 +96,10 @@ function createTask(projectsDir, { description, sourceDir, auto = true }, now = 
   return taskDir
 }
 
+const subTaskFiles = (directory) => fs.readdirSync(directory).filter((name) => SUB_TASK_FILE.test(name))
+const subTaskIdOf = (name) => name.match(SUB_TASK_FILE)[1]
+const listSubTaskIds = (taskDir) => subTaskFiles(taskDir).map(subTaskIdOf)
+
 function parseSubTask(directory, name) {
   const file = path.join(directory, name)
   const content = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -103,7 +107,7 @@ function parseSubTask(directory, name) {
   return {
     ...content,
     complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
-    id: name.match(SUB_TASK_FILE)[1],
+    id: subTaskIdOf(name),
     updatedAt: fs.statSync(file).mtimeMs,
   }
 }
@@ -111,7 +115,7 @@ function parseSubTask(directory, name) {
 function readSubTasks(directory) {
   const subTasks = []
   const problems = []
-  for (const name of fs.readdirSync(directory).filter((name) => SUB_TASK_FILE.test(name))) {
+  for (const name of subTaskFiles(directory)) {
     try {
       subTasks.push(parseSubTask(directory, name))
     } catch (error) {
@@ -120,6 +124,19 @@ function readSubTasks(directory) {
   }
   subTasks.sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity) || a.id.localeCompare(b.id))
   return { subTasks, problems }
+}
+
+const creationTimes = ({ subTaskCreatedAt }) => new Map(Object.entries(subTaskCreatedAt ?? {}))
+
+// The birth time of the file is useless, agents replace files. Its first seen modification time is never later than
+// `updatedAt`, unlike the current time.
+function recordNewSubTasks(taskDir, knownIds) {
+  const times = creationTimes(readState(taskDir))
+  const added = subTaskFiles(taskDir)
+    .map((name) => [subTaskIdOf(name), path.join(taskDir, name)])
+    .filter(([id]) => !knownIds.includes(id) && !times.has(id))
+    .map(([id, file]) => [id, fs.statSync(file).mtimeMs])
+  if (added.length) updateState(taskDir, { subTaskCreatedAt: Object.fromEntries([...times, ...added]) })
 }
 
 function isReplyPending(state, subTask) {
@@ -150,6 +167,7 @@ const readSavedTitle = (taskDir) =>
 function readTask(taskDir) {
   const state = readState(taskDir)
   const { subTasks, problems } = readSubTasks(taskDir)
+  const times = creationTimes(state)
   return {
     ...state,
     title: readSavedTitle(taskDir) || state.title,
@@ -157,6 +175,7 @@ function readTask(taskDir) {
     problems,
     subTasks: subTasks.map((subTask) => ({
       ...subTask,
+      createdAt: times.get(subTask.id) ?? null,
       replyPending: isReplyPending(state, subTask),
       started: isStarted(state, subTask.id),
     })),
@@ -242,11 +261,13 @@ module.exports = {
   createProject,
   createTask,
   listProjects,
+  listSubTaskIds,
   moveReplies,
   readBrief,
   readSettings,
   readState,
   readTask,
+  recordNewSubTasks,
   recoverInterrupted,
   requestClarification,
   sourceDirOf,

@@ -93,6 +93,62 @@ test('reply queued during a run is delivered right after it', async () => {
   assert.match(calls()[1].input, />Yes</)
 })
 
+test('creation time of a sub-task is recorded during the run and survives rewrites and resumed runs', async () => {
+  const file = path.join(taskDir, 'sub-task-a.json')
+  const write = (state) => `
+    fs.writeFileSync(${JSON.stringify(`${file}.new`)}, JSON.stringify({ state: '${state}' }))
+    fs.renameSync(${JSON.stringify(`${file}.new`)}, ${JSON.stringify(file)})
+    emit({ type: 'user' })`
+  const subTask = (id) => store.readTask(taskDir).subTasks.find((subTask) => subTask.id === id)
+  fs.writeFileSync(path.join(taskDir, 'sub-task-old.json'), JSON.stringify({ state: 'done' }))
+
+  const before = Date.now()
+  fakeClaude(`${write('todo')}
+    const waiting = setInterval(() => {
+      if (!fs.existsSync(${JSON.stringify(path.join(root, 'continue'))})) return
+      clearInterval(waiting)
+      ${write('in_progress')}
+      ${success}
+    }, 20)`)
+  startAgent(taskDir)
+  await until(() => subTask('a')?.createdAt)
+  assert.ok(isRunning(taskDir))
+  const { createdAt, updatedAt } = subTask('a')
+  assert.ok(createdAt >= before - 1000 && createdAt <= Date.now())
+  fs.writeFileSync(path.join(root, 'continue'), '')
+  await finished()
+  assert.equal(subTask('a').state, 'in_progress')
+  assert.equal(subTask('a').createdAt, createdAt)
+  assert.ok(subTask('a').updatedAt > updatedAt)
+
+  fakeClaude(`${write('done')}
+    ${success}`)
+  startAgent(taskDir)
+  await finished()
+  assert.equal(subTask('a').state, 'done')
+  assert.equal(subTask('a').createdAt, createdAt)
+  assert.equal(subTask('old').createdAt, null)
+})
+
+test('sub-task written after the last event is recorded when the run ends', async () => {
+  fakeClaude(`${success}
+    fs.writeFileSync(${JSON.stringify(path.join(taskDir, 'sub-task-a.json'))}, JSON.stringify({ state: 'todo' }))`)
+  startAgent(taskDir)
+  await finished()
+  const [{ createdAt, updatedAt }] = store.readTask(taskDir).subTasks
+  assert.equal(createdAt, updatedAt)
+})
+
+test('failure to record sub-tasks does not break the run', async (context) => {
+  const log = context.mock.method(console, 'error', () => {})
+  fakeClaude(`fs.symlinkSync('missing', ${JSON.stringify(path.join(taskDir, 'sub-task-a.json'))})
+    ${success}`)
+  startAgent(taskDir)
+  await finished()
+  assert.equal(state().status, 'idle')
+  assert.ok(log.mock.callCount() > 0)
+})
+
 test('failed run keeps the reason and returns replies to the queue', async () => {
   fakeClaude(`console.error('boom'); process.exitCode = 3`)
   addAnswer('Yes')
