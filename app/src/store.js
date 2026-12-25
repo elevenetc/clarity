@@ -13,7 +13,8 @@ const DEFAULT_SETTINGS = {
   hideCompleted: false,
   showSubTaskDetails: true,
   hideEmptyColumns: true,
-  columnWidths: { board: 46, brief: 33, log: 21 },
+  logOpen: true,
+  logHeight: 220,
 }
 
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.

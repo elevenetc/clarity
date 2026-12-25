@@ -1,7 +1,7 @@
 const COLUMNS = [
-  ['todo', 'ToDo'],
+  ['todo', 'To do'],
   ['clarify', 'Clarify'],
-  ['in_progress', 'InProgress'],
+  ['in_progress', 'In progress'],
   ['review', 'Review'],
   ['waiting', 'Waiting'],
   ['done', 'Done'],
@@ -17,10 +17,18 @@ const STATUS_ICONS = {
   Failed: 'failed',
   'Ready to start': 'play',
 }
+const STATUS_TONES = {
+  Running: 'active',
+  'Writing brief': 'attention',
+  'Ready to start': 'attention',
+  'Needs you': 'attention',
+  Done: 'success',
+  Failed: 'error',
+}
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
 const REFRESH_INTERVAL_MS = 1000
-const CONTENT_COLUMN_IDS = { board: 'board', brief: 'brief', log: 'task-log' }
-const MIN_COLUMN_WIDTH_PX = 150
+const MIN_LOG_HEIGHT_PX = 80
+const MIN_CONTENT_HEIGHT_PX = 160
 const REPLY_TEXTS = {
   start: (name) => `You started ${name}`,
   answer: (name) => `You answered ${name}`,
@@ -34,15 +42,15 @@ const BRIEF_TEXTS = {
   updated: 'Brief updated',
 }
 const EVENT_ENTRIES = {
-  created: () => ({ text: 'Task created' }),
-  reply: ({ reply, text }, name) => ({ text: REPLY_TEXTS[reply]?.(name), detail: text }),
-  'run-started': ({ resumed }) => ({ text: resumed ? 'Agent resumed' : 'Agent started' }),
-  'run-finished': () => ({ text: 'Agent finished' }),
-  'run-failed': ({ error }) => ({ text: 'Agent failed', detail: error, failed: true }),
-  'run-stopped': ({ reason }) => ({ text: STOP_REASONS[reason] ?? 'Stopped' }),
-  brief: ({ change }) => ({ text: BRIEF_TEXTS[change] }),
-  'sub-task': ({ from, to }, name) => ({ text: subTaskChangeText(from, to, name), state: to }),
-  'all-done': () => ({ text: 'All sub-tasks done' }),
+  created: () => ({ label: 'Task', text: 'Task created' }),
+  reply: ({ reply, text }, name) => ({ label: 'You', text: REPLY_TEXTS[reply]?.(name), detail: text, tone: 'you' }),
+  'run-started': ({ resumed }) => ({ label: 'Agent', text: resumed ? 'Agent resumed' : 'Agent started', tone: 'agent' }),
+  'run-finished': () => ({ label: 'Agent', text: 'Agent finished', tone: 'agent' }),
+  'run-failed': ({ error }) => ({ label: 'Agent', text: 'Agent failed', detail: error, tone: 'failed' }),
+  'run-stopped': ({ reason }) => ({ label: 'Agent', text: STOP_REASONS[reason] ?? 'Stopped', tone: 'agent' }),
+  brief: ({ change }) => ({ label: 'Brief', text: BRIEF_TEXTS[change] }),
+  'sub-task': ({ from, to }, name) => ({ label: to ? columnName(to) : 'Removed', text: subTaskChangeText(from, to, name), tone: to }),
+  'all-done': () => ({ label: 'Done', text: 'All sub-tasks done', tone: 'done' }),
 }
 const LOG_TITLES = {
   'sub-task': 'Agent log',
@@ -53,15 +61,18 @@ const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
-const settingSwitches = settingsDialog.querySelectorAll('[role=switch]')
+const settingInputs = document.querySelectorAll('[data-setting]')
 const branchSelect = byId('branch')
+const taskLog = byId('task-log')
+const logList = taskLog.querySelector('ol')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
 let projects = []
-let settings = { hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true }
-let columnWidths = null
+let settings = { hideCompleted: false, showSubTaskDetails: true, hideEmptyColumns: true, logOpen: true, logHeight: 220 }
+let logHeight = null
 let selectedTaskDir = null
 let selectedProjectDir = null
+let manualTab = null
 let brief = null
 let taskEvents = null
 let branches = null
@@ -69,12 +80,24 @@ let pendingSwitch = null
 let switchError = null
 let openTaskDir = null
 let openSubTaskId = null
+let logDir = null
 const rendered = {}
 
 function element(tag, properties = {}, ...children) {
   const node = Object.assign(document.createElement(tag), properties)
   node.append(...children)
   return node
+}
+
+function symbolIcon(name) {
+  const namespace = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(namespace, 'svg')
+  const use = document.createElementNS(namespace, 'use')
+  use.setAttribute('href', `#i-${name}`)
+  svg.setAttribute('class', 'icon')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.append(use)
+  return svg
 }
 
 const escapeHtml = (text) =>
@@ -88,7 +111,7 @@ const taskState = ({ subTasks }) =>
   TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 
 function statusText(task) {
-  if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Clarifying'
+  if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing brief'
   if (task.status === 'failed') return 'Failed'
   if (isDone(task)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
@@ -114,7 +137,7 @@ function complexityBadge(complexity) {
 
 const statusLabel = (text) => element('small', { className: 'muted', textContent: text })
 const statusIcon = (text) =>
-  ['Done', 'Running', 'Clarifying', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+  ['Done', 'Running', 'Writing brief', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const timesText = ({ createdAt, updatedAt }) =>
@@ -141,6 +164,8 @@ const selectedDir = () => selectedTaskDir ?? selectedProjectDir
 const projectInView = () =>
   projects.find(({ dir, tasks }) => dir === selectedProjectDir || tasks.some((task) => task.dir === selectedTaskDir))
 
+const selectedTask = (project) => project?.tasks.find(({ dir }) => dir === selectedTaskDir) ?? null
+
 const canClarifyAgain = (task) =>
   task.status !== 'running' && task.subTasks.some(({ state }) => ['todo', 'clarify'].includes(state))
 
@@ -152,7 +177,7 @@ function renderTask(task) {
     'button',
     { className: 'task', onclick: () => selectTask(task.dir) },
     stateBadge(taskState(task)),
-    element('div', { textContent: task.title }),
+    element('span', { textContent: task.title }),
     statusIcon(statusText(task)),
   )
   button.setAttribute('aria-current', task.dir === selectedTaskDir)
@@ -166,9 +191,10 @@ function renderProject(project) {
     event.preventDefault()
     selectProject(project.dir)
   })
-  const summary = element('summary', { title: project.path }, title)
-  if (isProjectRunning(project)) summary.append(element('small', { className: 'muted', textContent: 'Running' }))
-  const details = element('details', { open: !project.collapsed }, summary, ...project.tasks.filter(isListed).map(renderTask))
+  const summary = element('summary', { title: project.path }, symbolIcon('chevron-right'), symbolIcon('folder'), title)
+  if (isProjectRunning(project)) summary.append(element('small', { className: 'running', textContent: 'Running' }))
+  const tasks = element('div', { className: 'tasks' }, ...project.tasks.filter(isListed).map(renderTask))
+  const details = element('details', { open: !project.collapsed }, summary, tasks)
   details.addEventListener('toggle', () => {
     if (details.open !== project.collapsed) return
     runAction(() => window.clarity.collapse(project.dir, !details.open))
@@ -178,21 +204,21 @@ function renderProject(project) {
 
 const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(renderProject))
 
-function renderTaskState(state) {
-  renderIfChanged('task-state', state, () => byId('task-state').replaceChildren(...(state ? [stateBadge(state)] : [])))
-}
-
 const EMPTY_VIEW = {
   dir: null,
-  state: null,
   title: 'No tasks yet',
+  status: '',
+  tone: '',
   path: '',
   activity: '',
+  prompt: null,
   errors: [],
   canStop: false,
   canResume: false,
   clarifyButton: { hidden: true },
   tasks: [],
+  hiddenTasks: 0,
+  progress: null,
   showTaskNames: false,
   startAllTaskDir: null,
   isWritingBrief: false,
@@ -200,57 +226,86 @@ const EMPTY_VIEW = {
 
 function projectView(project) {
   const running = project.briefStatus === 'running'
+  const tasks = project.tasks.filter(isListed)
   return {
+    ...EMPTY_VIEW,
     dir: project.dir,
-    state: null,
-    title: projectName(project),
+    title: '',
+    status: running ? 'Describing project' : '',
+    tone: 'attention',
     path: project.path,
-    activity: running ? `Describing project: ${project.activity ?? 'Starting'}` : '',
+    activity: running ? project.activity ?? 'Starting' : '',
     errors: [project.briefError],
     canStop: running,
-    canResume: false,
-    clarifyButton: { hidden: running, className: 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' },
-    tasks: project.tasks.filter(isListed),
+    clarifyButton: { hidden: running, className: project.brief ? '' : 'primary', textContent: project.brief ? 'Clarify again' : 'Clarify' },
+    tasks,
+    hiddenTasks: project.tasks.length - tasks.length,
     showTaskNames: true,
-    startAllTaskDir: null,
     isWritingBrief: running,
   }
 }
 
 function taskView(project, task) {
   const running = task.status === 'running'
+  const status = statusText(task)
+  const total = task.subTasks.length
   return {
+    ...EMPTY_VIEW,
     dir: task.dir,
-    state: taskState(task),
     title: task.title,
+    status,
+    tone: STATUS_TONES[status] ?? '',
     path: project.path,
-    activity: task.activity ?? statusLabel(statusText(task)),
+    activity: task.activity ?? '',
+    prompt: task.description ?? null,
     errors: [task.error, ...task.problems],
     canStop: running,
     canResume: canResume(task),
     clarifyButton: { hidden: !canClarifyAgain(task), className: '', textContent: 'Clarify again' },
     tasks: [task],
-    showTaskNames: false,
+    progress: total ? { done: task.subTasks.filter(({ state }) => state === 'done').length, total } : null,
     startAllTaskDir: canStartAll(task) ? task.dir : null,
-    isWritingBrief: running && !task.subTasks.length,
+    isWritingBrief: running && !total,
   }
 }
 
 function selectedView(project) {
   if (!project) return EMPTY_VIEW
   if (selectedProjectDir) return projectView(project)
-  return taskView(project, project.tasks.find(({ dir }) => dir === selectedTaskDir))
+  return taskView(project, selectedTask(project))
+}
+
+function renderProgress(progress) {
+  const node = byId('progress')
+  node.hidden = !progress
+  if (!progress) return
+  renderIfChanged('progress', progress, () => {
+    const segments = Array.from({ length: progress.total }, (_, index) =>
+      element('span', { className: index < progress.done ? 'filled' : '' }),
+    )
+    node.querySelector('.segments').replaceChildren(...segments)
+    node.querySelector('small').textContent = `${progress.done} of ${progress.total} done`
+  })
 }
 
 function renderHeader(view) {
-  renderTaskState(view.state)
-  byId('task-title').textContent = view.title
-  byId('task-path').textContent = view.path
-  byId('task-activity').replaceChildren(view.activity)
+  Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
+  Object.assign(byId('task-status'), { textContent: view.status, className: `status ${view.tone}`, hidden: !view.status })
+  Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
+  byId('task-activity').textContent = view.activity
   byId('task-error').textContent = [...view.errors, switchError?.message].filter(Boolean).join('\n')
   byId('stop').hidden = !view.canStop
   byId('resume').hidden = !view.canResume
+  byId('start-all').hidden = !view.startAllTaskDir
   Object.assign(byId('clarify'), view.clarifyButton)
+  renderProgress(view.progress)
+}
+
+function renderBreadcrumb(project) {
+  renderIfChanged('breadcrumb', project?.dir, () => {
+    const projectButton = project && element('button', { onclick: () => selectProject(project.dir) }, symbolIcon('folder'), projectName(project))
+    byId('breadcrumb').replaceChildren(...(project ? [projectButton] : []))
+  })
 }
 
 function branchOptions({ current, detachedAt, branches }) {
@@ -277,20 +332,41 @@ function renderBranchOptions(project, running, pendingName) {
 }
 
 function renderBranches(project) {
-  branchSelect.hidden = !branches
+  byId('branch-picker').hidden = !branches
   if (!branches || branchSelect.matches(':open')) return
   const running = isProjectRunning(project)
   const pendingName = pendingSwitch?.projectDir === project.dir ? pendingSwitch.name : null
   renderIfChanged('branches', [branches, running, pendingName], () => renderBranchOptions(project, running, pendingName))
 }
 
+const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
+const currentTab = (view) => (manualTab?.dir === view.dir ? manualTab.tab : hasCards(view) ? 'board' : 'brief')
+
+function renderTabs(view) {
+  const tab = currentTab(view)
+  byId('tabs').hidden = !view.dir
+  byId('tabs').querySelectorAll('[role=tab]').forEach((button) => {
+    button.ariaSelected = String(button.dataset.tab === tab)
+  })
+  byId('board').hidden = !view.dir || tab !== 'board'
+  byId('brief').hidden = !view.dir || tab !== 'brief'
+  byId('view-button').hidden = tab !== 'board'
+}
+
+function briefPlaceholder(view) {
+  const prompt = view.prompt ? [element('h5', { textContent: 'Your prompt' }), element('blockquote', { className: 'text', textContent: view.prompt })] : []
+  const state = view.isWritingBrief
+    ? element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the brief…')
+    : element('p', { className: 'muted', textContent: 'No brief yet' })
+  return [...prompt, state]
+}
+
 function renderBrief(view) {
   const article = byId('brief')
-  article.hidden = !view.dir
-  renderIfChanged('brief', [view.dir, brief, view.isWritingBrief], () => {
+  renderIfChanged('brief', [view.dir, brief, view.isWritingBrief, view.prompt], () => {
     if (!brief) article.replaceChildren()
     else if (brief.text !== null) article.innerHTML = markdown.parse(brief.text)
-    else article.replaceChildren(element('p', { className: 'muted', textContent: view.isWritingBrief ? 'Writing the brief…' : 'No brief yet' }))
+    else article.replaceChildren(...briefPlaceholder(view))
   })
   renderIfChanged('brief-scroll', view.dir, () => { article.scrollTop = 0 })
 }
@@ -309,73 +385,103 @@ function eventTime(at) {
   const day = isToday ? {} : { day: 'numeric', month: 'short' }
   return element('time', {
     title: date.toLocaleString([], { dateStyle: 'full', timeStyle: 'medium' }),
-    textContent: date.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' }),
+    textContent: date.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
   })
 }
 
-function renderTaskEvent(event, titles) {
-  const name = event.title ?? titles[event.subTaskId] ?? event.subTaskId
-  const { text, detail, state, failed } = EVENT_ENTRIES[event.kind]?.(event, name) ?? {}
-  if (!text) return []
-  const icon = COLUMN_NAMES[state] ? [decorativeStateIcon(state)] : []
-  const item = element('li', {}, eventTime(event.at), element('div', {}, ...icon, text))
-  if (detail) item.append(element('div', { className: `detail ${failed ? 'error' : 'muted'}`, title: detail, textContent: detail }))
-  return [item]
+function renderTaskEvent(event, entry) {
+  const text = element('div', { textContent: entry.text })
+  if (entry.detail) {
+    text.append(element('div', { className: `detail ${entry.tone === 'failed' ? 'error' : 'muted'}`, title: entry.detail, textContent: entry.detail }))
+  }
+  return element('li', {}, eventTime(event.at), element('b', { className: entry.tone ?? '', textContent: entry.label }), text)
 }
 
-function renderTaskLog(view) {
-  const section = byId('task-log')
-  const list = section.querySelector('ol')
-  section.hidden = !view.dir || view.dir !== selectedTaskDir
+const isScrolledToBottom = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < 8
+
+function renderTaskLog(view, task) {
+  taskLog.hidden = !task
+  byId('log-live').hidden = task?.status !== 'running'
   const events = taskEvents?.events ?? []
   const titles = Object.fromEntries(view.tasks.flatMap(({ subTasks }) => subTasks.map(({ id, title }) => [id, title])))
   renderIfChanged('task-log', [view.dir, new Date().toDateString(), events, titles], () => {
-    const fromBottom = list.scrollHeight - list.scrollTop
-    const isScrolled = list.scrollTop > 0
-    list.replaceChildren(...events.toReversed().flatMap((event) => renderTaskEvent(event, titles)))
-    if (isScrolled) list.scrollTop = list.scrollHeight - fromBottom
+    const follow = logDir !== view.dir || isScrolledToBottom(logList)
+    const entries = events
+      .map((event) => [event, EVENT_ENTRIES[event.kind]?.(event, event.title ?? titles[event.subTaskId] ?? event.subTaskId)])
+      .filter(([, entry]) => entry?.text)
+    logList.replaceChildren(...entries.map(([event, entry]) => renderTaskEvent(event, entry)))
+    byId('log-last').textContent = entries.at(-1)?.[1].text ?? ''
+    if (follow) logList.scrollTop = logList.scrollHeight
+    logDir = view.dir
   })
-  renderIfChanged('task-log-scroll', view.dir, () => { list.scrollTop = 0 })
 }
 
-const blockersNote = (blockers) => `After: ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
-
-function cardNote(subTask, blockers) {
-  if (subTask.replyPending) return subTask.state === 'todo' ? 'Start requested' : 'Reply sent, waiting for agent'
-  if (blockers.length) return blockersNote(blockers)
-  return subTask.note
+function renderLogLayout() {
+  if (taskLog.open !== settings.logOpen) taskLog.open = settings.logOpen
+  logList.style.height = `${logHeight}px`
 }
 
+taskLog.addEventListener('toggle', () => {
+  if (taskLog.open === settings.logOpen) return
+  settings = { ...settings, logOpen: taskLog.open }
+  if (taskLog.open) logList.scrollTop = logList.scrollHeight
+  runAction(() => window.clarity.updateSettings({ logOpen: taskLog.open }))
+})
+
+function dragLogDivider(divider, { button, pointerId, clientY: startY }) {
+  if (button !== 0) return
+  const startHeight = logList.getBoundingClientRect().height
+  const contentHeight = (byId('board').hidden ? byId('brief') : byId('board')).getBoundingClientRect().height
+  const maxHeight = Math.max(MIN_LOG_HEIGHT_PX, startHeight + contentHeight - MIN_CONTENT_HEIGHT_PX)
+  divider.setPointerCapture(pointerId)
+  divider.onpointermove = ({ clientY }) => {
+    logHeight = Math.round(Math.min(Math.max(startHeight + startY - clientY, MIN_LOG_HEIGHT_PX), maxHeight))
+    renderLogLayout()
+  }
+  divider.onlostpointercapture = () => {
+    divider.onpointermove = null
+    if (logHeight !== settings.logHeight) runAction(() => window.clarity.updateSettings({ logHeight }))
+  }
+}
+
+const blockersNote = (blockers) => `After ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
+
+function cardStatus(subTask, blockers) {
+  if (subTask.replyPending) return { icon: spinner('Agent is processing your reply'), text: subTask.state === 'todo' ? 'Start requested' : 'Reply sent, waiting for agent' }
+  if (blockers.length) return { icon: decorativeIcon('clock'), text: blockersNote(blockers) }
+  if (subTask.state === 'clarify') return { text: 'Answer questions', action: true }
+  if (subTask.state === 'review') return { text: 'Review changes', action: true }
+  return null
+}
+
+const decorativeIcon = (icon) => element('small', { className: 'badge' }, iconImage(icon))
 const spinner = (label) => element('small', { className: 'spinner', title: label, role: 'img', ariaLabel: label })
 
-function playButton(label, onclick, disabled = false) {
-  return element('button', { className: 'start', title: label, ariaLabel: label, disabled, onclick }, iconImage('play'))
-}
-
 function renderCard(task, subTask, showTask) {
-  const startable = isStartable(subTask)
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
-  const note = settings.showSubTaskDetails && cardNote(subTask, blockers)
-  const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, subTask.title ?? subTask.id)
-  if (showTask) open.append(element('div', { className: 'task muted', textContent: task.title }))
-  if (note) open.append(element('div', { className: 'note', textContent: note }))
-  const footer = element('div', { className: 'footer' })
-  if (startable) {
-    const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
-    footer.append(playButton('Start', onclick, blockers.length > 0))
+  const status = cardStatus(subTask, blockers)
+  const title = subTask.title ?? subTask.id
+  const top = element('div', { className: 'top' }, element('h4', { textContent: title }))
+  if (subTask.complexity) top.append(complexityBadge(subTask.complexity))
+  const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, top)
+  if (showTask && task.title !== title) open.append(element('div', { className: 'parent', textContent: task.title }))
+  if (settings.showSubTaskDetails && subTask.note) open.append(element('p', { className: 'note', textContent: subTask.note }))
+  if (status) {
+    const footer = element('footer', { className: status.action ? 'action' : '' }, ...(status.icon ? [status.icon] : []), status.text)
+    if (status.action) footer.append(symbolIcon('chevron-right'))
+    open.append(footer)
   }
-  if (subTask.complexity) footer.append(complexityBadge(subTask.complexity))
-  if (subTask.replyPending) footer.append(spinner('Agent is processing your reply'))
   const card = element('div', { className: 'card' }, open)
-  if (footer.childElementCount) card.append(footer)
+  if (isStartable(subTask)) {
+    const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
+    card.append(element('button', { className: 'start', disabled: blockers.length > 0, onclick }, iconImage('play'), 'Start'))
+  }
   return card
 }
 
-const startAllButton = (taskDir) => playButton('Start all', () => runAction(() => window.clarity.startAll(taskDir)))
-
-function renderColumn(state, cards, ...actions) {
-  const count = element('span', { textContent: cards.length || '' })
-  return element('section', {}, element('h3', {}, decorativeStateIcon(state), COLUMN_NAMES[state], ...actions, count), ...cards)
+function renderColumn(state, cards) {
+  const title = element('h3', {}, decorativeStateIcon(state), COLUMN_NAMES[state], element('small', { textContent: cards.length || '' }))
+  return element('section', { className: `column ${state}` }, title, ...cards)
 }
 
 const cardsIn = (state, { tasks, showTaskNames }) =>
@@ -386,52 +492,26 @@ const cardsIn = (state, { tasks, showTaskNames }) =>
 const boardColumns = (view) =>
   COLUMNS.map(([state]) => [state, cardsIn(state, view)])
     .filter(([, cards]) => cards.length || !settings.hideEmptyColumns)
-    .map(([state, cards]) => {
-      const actions = state === 'todo' && view.startAllTaskDir ? [startAllButton(view.startAllTaskDir)] : []
-      return renderColumn(state, cards, ...actions)
-    })
+    .map(([state, cards]) => renderColumn(state, cards))
+
+function emptyBoard(view) {
+  if (view.hiddenTasks) {
+    const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
+    return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
+  }
+  const text = view.isWritingBrief ? 'Sub-tasks appear once the brief is written.' : 'No sub-tasks yet.'
+  return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: text }))
+}
 
 function renderBoard(view) {
-  const board = byId('board')
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
-  board.hidden = !tasks.length
   const cards = tasks.map(({ dir, title, subTasks }) => [dir, title, subTasks])
-  const snapshot = [view.dir, view.startAllTaskDir, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
-  renderIfChanged('board', snapshot, () => board.replaceChildren(...boardColumns(view)))
+  const snapshot = [view.dir, view.hiddenTasks, view.isWritingBrief, settings.showSubTaskDetails, settings.hideEmptyColumns, cards]
+  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
 }
 
-const visibleColumns = () => Object.keys(CONTENT_COLUMN_IDS).filter((name) => !byId(CONTENT_COLUMN_IDS[name]).hidden)
-
-function renderColumnWidths() {
-  byId('content').style.gridTemplateColumns = visibleColumns()
-    .map((name) => `minmax(${MIN_COLUMN_WIDTH_PX}px, ${columnWidths[name]}fr)`)
-    .join(' 1px ')
-}
-
-function dragDivider(divider, { button, pointerId, clientX: startX }) {
-  if (button !== 0) return
-  const { left, right } = divider.dataset
-  const initialWidths = columnWidths
-  const widthOf = (name) => byId(CONTENT_COLUMN_IDS[name]).getBoundingClientRect().width
-  const leftWidth = widthOf(left)
-  const available = leftWidth + widthOf(right)
-  // Columns held at the minimum width are wider than their weight, the smallest ratio belongs to the others.
-  const pixelsPerWeight = Math.min(...visibleColumns().map((name) => widthOf(name) / columnWidths[name]))
-  divider.setPointerCapture(pointerId)
-  divider.onpointermove = ({ clientX }) => {
-    const wanted = leftWidth + clientX - startX
-    const width = Math.min(Math.max(wanted, MIN_COLUMN_WIDTH_PX), available - MIN_COLUMN_WIDTH_PX)
-    columnWidths = {
-      ...columnWidths,
-      [left]: width / pixelsPerWeight,
-      [right]: (available - width) / pixelsPerWeight,
-    }
-    renderColumnWidths()
-  }
-  divider.onlostpointercapture = () => {
-    divider.onpointermove = null
-    if (columnWidths !== initialWidths) runAction(() => window.clarity.updateSettings({ columnWidths }))
-  }
+function renderSettings() {
+  settingInputs.forEach((input) => { input.checked = settings[input.name] })
 }
 
 // Untouched parts keep their DOM nodes, otherwise a click is lost when a refresh lands in the middle of it.
@@ -455,11 +535,14 @@ function render() {
   const view = selectedView(project)
   if (brief?.dir !== view.dir) brief = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
+  renderBreadcrumb(project)
   renderHeader(view)
+  renderTabs(view)
   renderBoard(view)
   renderBrief(view)
-  renderTaskLog(view)
-  renderColumnWidths()
+  renderTaskLog(view, selectedTask(project))
+  renderLogLayout()
+  renderSettings()
 }
 
 function selectTask(taskDir) {
@@ -478,7 +561,7 @@ function selectProject(projectDir) {
 async function refresh() {
   projects = await window.clarity.board()
   settings = await window.clarity.settings()
-  columnWidths ??= settings.columnWidths
+  logHeight ??= settings.logHeight
   if (!selectedTaskDir && !selectedProjectDir) {
     selectedTaskDir = projects[0]?.tasks.find(isListed)?.dir ?? null
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
@@ -559,14 +642,14 @@ function openSubTask(task, subTask) {
   delete rendered.log
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   form.elements.text.hidden = !awaited
-  form.elements.text.placeholder = awaited === 'review' ? 'Comment, required to request changes' : 'Your answer'
+  form.elements.text.placeholder = awaited === 'review' ? 'Describe what should change, required to request changes' : 'Your answer'
   form.querySelector('[value=answer]').hidden = awaited !== 'clarify'
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
   form.querySelector('[value=start]').disabled = blockers.length > 0
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
   subTaskDialog.showModal()
-  if (withLog) form.querySelector('[data-close]').focus()
+  if (withLog) form.querySelector('.actions [data-close]').focus()
   refreshLog().catch((error) => { form.querySelector('.error').textContent = error.message })
 }
 
@@ -575,7 +658,7 @@ const showsLog = (subTask) => subTask.state === 'in_progress'
 function renderLog({ source, entries }) {
   const section = byId('sub-task-log')
   const list = section.querySelector('ol')
-  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 8
+  const atBottom = isScrolledToBottom(list)
   section.querySelector('h3').textContent = LOG_TITLES[source]
   const items = entries.map(({ kind, text }) => element('li', { className: kind, textContent: text }))
   list.replaceChildren(...(items.length ? items : [element('li', { className: 'tool', textContent: 'No activity yet' })]))
@@ -602,7 +685,7 @@ function submitWith(dialog, action) {
       form.querySelector('.error').textContent = error.message
     }
   })
-  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close())
+  dialog.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => dialog.close()))
 }
 
 submitWith(taskDialog, async (data) => {
@@ -625,7 +708,7 @@ function renderPaths(paths) {
   taskDialog.querySelector('[name=sourceDir]').replaceChildren(...options)
 }
 
-const recentPaths = () => projects.map(({ path }) => path)
+const recentPaths = () => [...new Set([projectInView()?.path, ...projects.map(({ path }) => path)].filter(Boolean))]
 
 byId('new-task').addEventListener('click', () => runAction(async () => {
   const { auto } = await window.clarity.settings()
@@ -656,15 +739,21 @@ taskDialog.querySelector('[name=auto]').addEventListener('change', ({ target }) 
   runAction(() => window.clarity.updateSettings({ auto: target.checked })),
 )
 
-byId('settings').addEventListener('click', () => {
-  settingSwitches.forEach((input) => { input.checked = settings[input.name] })
-  settingsDialog.showModal()
-})
+byId('settings').addEventListener('click', () => settingsDialog.showModal())
 
-settingSwitches.forEach((input) =>
-  input.addEventListener('change', () =>
-    runAction(() => window.clarity.updateSettings({ [input.name]: input.checked })),
-  ),
+settingInputs.forEach((input) =>
+  input.addEventListener('change', () => {
+    settings = { ...settings, [input.name]: input.checked }
+    render()
+    runAction(() => window.clarity.updateSettings({ [input.name]: input.checked }))
+  }),
+)
+
+byId('tabs').querySelectorAll('[role=tab]').forEach((button) =>
+  button.addEventListener('click', () => {
+    manualTab = { dir: selectedDir(), tab: button.dataset.tab }
+    render()
+  }),
 )
 
 byId('choose-directory').addEventListener('click', async () => {
@@ -687,10 +776,10 @@ byId('clarify').addEventListener('click', () => runAction(() => {
 
 byId('stop').addEventListener('click', () => runAction(() => window.clarity.stop(selectedDir())))
 byId('resume').addEventListener('click', () => runAction(() => window.clarity.resume(selectedTaskDir)))
+byId('start-all').addEventListener('click', () => runAction(() => window.clarity.startAll(selectedTaskDir)))
 
-document.querySelectorAll('.divider').forEach((divider) =>
-  divider.addEventListener('pointerdown', (event) => dragDivider(divider, event)),
-)
+const logDivider = byId('log-divider')
+logDivider.addEventListener('pointerdown', (event) => dragLogDivider(logDivider, event))
 
 async function poll() {
   try {

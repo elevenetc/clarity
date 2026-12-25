@@ -46,6 +46,8 @@ function createWindow() {
     width: 1440,
     height: 860,
     title: 'Clarity',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 14, y: 13 },
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   })
   window.webContents.on('will-navigate', (event, url) => {

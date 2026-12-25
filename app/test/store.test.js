@@ -94,19 +94,21 @@ test('settings have defaults and survive partial updates', () => {
     hideCompleted: false,
     showSubTaskDetails: true,
     hideEmptyColumns: true,
-    columnWidths: { board: 46, brief: 33, log: 21 },
+    logOpen: true,
+    logHeight: 220,
   })
   store.updateSettings(clarityHome, { auto: false })
   store.updateSettings(clarityHome, { hideCompleted: true })
   store.updateSettings(clarityHome, { showSubTaskDetails: false })
   store.updateSettings(clarityHome, { hideEmptyColumns: false })
-  store.updateSettings(clarityHome, { columnWidths: { board: 20, brief: 59, log: 21 } })
+  store.updateSettings(clarityHome, { logOpen: false, logHeight: 300 })
   assert.deepEqual(store.readSettings(clarityHome), {
     auto: false,
     hideCompleted: true,
     showSubTaskDetails: false,
     hideEmptyColumns: false,
-    columnWidths: { board: 20, brief: 59, log: 21 },
+    logOpen: false,
+    logHeight: 300,
   })
 })
 

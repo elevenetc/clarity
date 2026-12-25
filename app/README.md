@@ -22,11 +22,11 @@ npm test
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Finished branches are merged locally into the branch that is checked out in the source
    directory. Nothing is pushed.
-   With **Auto** unchecked it stops after the split and leaves the sub-tasks in `ToDo`. The play icon on a card, or
-   **Do** in its details, implements that sub-task once its dependencies are done. The play icon next to the `ToDo`
-   column title implements all of them and switches the task to auto.
+   With **Start implementation automatically** off it stops after the split and leaves the sub-tasks in `To do`.
+   **Start** on a card, or **Do** in its details, implements that sub-task once its dependencies are done.
+   **Start implementation** in the header implements all of them and switches the task to auto.
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
-   Click an `InProgress` card to follow its subagent: the details show its live log, the description is folded. Before
+   Click an `In progress` card to follow its subagent: the details show its live log, the description is folded. Before
    a subagent works on the sub-task, the log of the main agent is shown instead.
    The details show next to the state when the sub-task was created and last updated. Sub-tasks from before this was
    recorded show only the update time.
@@ -36,27 +36,28 @@ npm test
    spinner. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
    build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
    delivered after its current run.
-5. **Clarify again** in the header of a task that is not running rechecks its brief and its `ToDo` and `Clarify` cards
+5. **Clarify again** in the header of a task that is not running rechecks its brief and its `To do` and `Clarify` cards
    against the current code, for example after a rebase. The session updates or removes outdated cards, then continues
    as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in the task's `brief.md`.
 
-Each column has an icon, and the same icon marks that state in the sidebar, in the header of the selected task and in the
-details of a sub-task. A task shows the first of `Clarify`, `Review`, `InProgress`, `Waiting`, `ToDo`, `Done` that any of
+Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
+the first of `Clarify`, `Review`, `In progress`, `Waiting`, `To do`, `Done` that any of
 its sub-tasks is in, and `Clarify` while it has none. The icon at the end of a sidebar row is different: it shows
 whether the agent stopped or failed, or whether the task is ready to start.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `brief.md` in the project directory. **Clarify again** rewrites the brief.
 
-Click a task or a project name in the sidebar to open it: the board on the left, the brief next to it, and for a task
-its log on the right. The board leaves out empty columns by default, and without any cards the brief takes its place.
+Click a task or a project name in the sidebar to open it. The header shows its status, path and, for a task, how many
+sub-tasks are done. The **Board** and **Brief** tabs switch between the cards and the brief. Without any cards the brief
+tab opens first, a tab you pick stays selected while the task updates. The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
-Drag the dividers between the board, the brief and the log to change their widths. All tasks and projects share the same
-widths, and they are kept after a restart.
+The task log is docked below both tabs. Click its title to fold it, drag its top edge to change its height. Both are
+kept after a restart. It follows new entries while it is scrolled to the bottom.
 
-The log lists what happened to the task, newest first: its creation, your replies, starts and requests to clarify again,
+The log lists what happened to the task, oldest first: its creation, your replies, starts and requests to clarify again,
 changes of the brief, sub-tasks that were added, removed or changed their state, and when the agent started, resumed,
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
@@ -68,13 +69,14 @@ Select another local branch to switch the directory to it with `git switch`. Unc
 they conflict, the branch stays and git's message is shown. Branches checked out in other worktrees cannot be selected.
 The drop-down is disabled while an agent of the project runs, because agents merge into the checked out branch.
 
-The cog icon at the bottom of the sidebar opens the settings. **Hide completed** removes tasks with the status `Done`
+**View** above the board holds the board options, **Settings** at the bottom of the sidebar the default of **Start
+implementation automatically**. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
-never hidden. Turn off **Show sub-task details** to hide the note, blockers and reply status on sub-task cards. The
-sub-task dialog still shows the note and the blockers. Turn off **Hide empty columns** to show all six columns on the
+never hidden. Turn off **Show sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
+it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns on the
 task and project boards.
 
-**Stop** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
+**Stop run** or closing the app interrupts the agents, and the task shows why it stopped. **Resume** continues from the saved
 state. Tasks interrupted by closing the app, or by the app crashing, resume on their own at the next start.
 
 ## Permissions
@@ -102,7 +104,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, column widths |
+| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project brief status                |
 | Task `state.json`      | app        | Description, auto, session, run status, stop reason, replies, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and brief changes, one event per line |
