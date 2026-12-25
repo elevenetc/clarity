@@ -228,13 +228,26 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   grid-auto-columns: minmax(160px, 1fr);
   align-items: start;
   gap: 10px;
-  padding: 12px 16px var(--tab-actions-clearance);
+  padding: 0 16px var(--tab-actions-clearance);
   overflow: auto;
+  scroll-padding-top: 40px;
 }
-#board .empty { display: grid; justify-items: start; gap: 12px; }
-.column h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 400; white-space: nowrap; }
+#board .empty { display: grid; justify-items: start; gap: 12px; padding-top: 12px; }
+.column h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 12px 0 4px;
+  background: var(--background);
+  font-weight: 400;
+  white-space: nowrap;
+}
 .column h3 small { color: var(--muted); }
-.column { --status: var(--muted); }
+.column { --status: var(--muted); align-self: stretch; }
 .column.in_progress { --status: var(--accent); }
 .column:is(.clarify, .review) { --status: var(--attention); }
 .column.done { --status: var(--success); }
