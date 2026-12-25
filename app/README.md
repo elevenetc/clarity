@@ -83,8 +83,8 @@ it. If filters hide every card, the board offers **Show all**. Turn off **Hide e
 task and project boards.
 
 **Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the task shows why
-it stopped. **Resume** in the header continues from the saved state. Tasks interrupted by closing the app, or by the app
-crashing, resume on their own at the next start.
+it stopped. **Resume** in the same corner continues from the saved state. Tasks interrupted by closing the app, or by the
+app crashing, resume on their own at the next start.
 
 ## Permissions
 
