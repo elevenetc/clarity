@@ -61,6 +61,7 @@ button:where(:enabled):hover { background: var(--surface-raised); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.primary:where(:enabled):hover { background: var(--accent-hover); }
+button.danger { color: var(--error); }
 .icon-button { padding: 4px; border-color: transparent; background: none; color: var(--muted); }
 .icon-button:hover { background: var(--hover); color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -192,7 +193,23 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #project-directories button { flex: none; padding: 2px; opacity: 0; }
 #project-directories dd:is(:hover, :has(:focus-visible)) button { opacity: 1; }
 #top-bar[hidden] + header { -webkit-app-region: drag; }
-#top-bar[hidden] + header :is(dd, .error) { -webkit-app-region: no-drag; }
+#project-actions { margin: -4px 0; }
+#project-menu-button { anchor-name: --project-menu-button; }
+#project-menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
+#project-menu {
+  inset: anchor(bottom) anchor(right) auto auto;
+  min-width: 120px;
+  margin: 4px 0 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px #0003;
+  position-anchor: --project-menu-button;
+}
+#project-menu button { width: 100%; border: none; background: none; }
+#project-menu button:hover { background: var(--hover); }
+#top-bar[hidden] + header :is(dd, .error, #project-actions, #project-menu) { -webkit-app-region: no-drag; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
@@ -487,6 +504,9 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .log .tool { color: var(--muted); }
 .log .error { color: var(--error); }
 .log .result { color: var(--accent); }
+#delete-dialog dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 12px; }
+#delete-dialog dt { color: var(--muted); }
+#delete-dialog dd { margin: 0; overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 .actions .switch { margin-right: auto; }

@@ -662,3 +662,48 @@ test('recovers project specs that were running when the app died', () => {
   store.recoverInterrupted(projectsDir)
   assert.equal(store.readState(projectDir).specStatus, 'interrupted')
 })
+
+test('deletes only the directory of the project', () => {
+  fs.writeFileSync(path.join(sourceDir, 'main.go'), 'package main')
+  const otherSource = path.join(path.dirname(sourceDir), 'source-other')
+  fs.mkdirSync(otherSource)
+  const taskDir = createTask({ attachments: [pasted('notes.txt', 'notes')] })
+  fs.symlinkSync(sourceDir, path.join(taskDir, 'link-to-source'))
+  const otherDir = store.createProject(projectsDir, otherSource)
+  const projectDir = store.projectDirOf(taskDir)
+  store.removeProject(projectsDir, projectDir)
+  assert.ok(!fs.existsSync(projectDir))
+  assert.equal(fs.readFileSync(path.join(sourceDir, 'main.go'), 'utf8'), 'package main')
+  assert.deepEqual(store.listProjects(projectsDir).map(({ dir }) => dir), [otherDir])
+})
+
+test('deletes nothing but projects', () => {
+  const taskDir = createTask()
+  const projectDir = store.projectDirOf(taskDir)
+  const withoutState = path.join(projectsDir, 'not-a-project')
+  fs.mkdirSync(withoutState)
+  fs.writeFileSync(path.join(projectsDir, 'state.json'), '{}')
+  fs.writeFileSync(path.join(sourceDir, 'state.json'), '{}')
+  const traversal = `${projectsDir}/../source`
+  for (const directory of [projectsDir, `${projectDir}/..`, taskDir, withoutState, sourceDir, traversal, `${projectDir}-missing`]) {
+    assert.throws(() => store.removeProject(projectsDir, directory), /Not a project directory/)
+  }
+  assert.ok([taskDir, withoutState, sourceDir].every((directory) => fs.existsSync(directory)))
+})
+
+test('keeps a project whose directory contains the sources of any project', () => {
+  const taskDir = createTask()
+  const projectDir = store.projectDirOf(taskDir)
+  const worktree = path.join(taskDir, 'worktrees/a')
+  fs.mkdirSync(worktree, { recursive: true })
+  const worktreeProject = store.createProject(projectsDir, worktree)
+  assert.throws(() => store.removeProject(projectsDir, projectDir), /contains the sources/)
+  assert.ok(fs.existsSync(worktree))
+
+  store.removeProject(projectsDir, worktreeProject)
+  for (const source of ['', 'tasks', '..source']) {
+    store.updateState(projectDir, { path: path.join(fs.realpathSync(projectDir), source) })
+    assert.throws(() => store.removeProject(projectsDir, projectDir), /contains the sources/)
+  }
+  assert.ok(fs.existsSync(worktree))
+})

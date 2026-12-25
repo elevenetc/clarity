@@ -338,6 +338,26 @@ function listProjects(projectsDir) {
     .sort((a, b) => lastCreatedAt(b).localeCompare(lastCreatedAt(a)) || a.path.localeCompare(b.path))
 }
 
+function isInside(directory, target) {
+  const relative = path.relative(directory, target)
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`)
+}
+
+function deletableProjectDir(projectsDir, projectDir) {
+  const directory = path.resolve(projectDir)
+  if (path.dirname(directory) !== path.resolve(projectsDir) || !fs.existsSync(stateFile(directory))) {
+    throw new Error(`Not a project directory: ${directory}`)
+  }
+  const realDirectory = fs.realpathSync.native(directory)
+  const source = listStateDirs(projectsDir).map((other) => readState(other).path).find((other) => isInside(realDirectory, other))
+  if (source) throw new Error(`Cannot delete the project, its directory contains the sources of a project: ${source}`)
+  return directory
+}
+
+// Processes started by a stopped agent may still write to its worktrees, hence the retries.
+const removeProject = (projectsDir, projectDir) =>
+  fs.rmSync(deletableProjectDir(projectsDir, projectDir), { recursive: true, maxRetries: 3 })
+
 function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
   const subTask = readTask(taskDir).subTasks.find(({ id }) => id === subTaskId)
   if (!subTask) throw new Error(`Unknown sub-task: ${subTaskId}`)
@@ -434,6 +454,7 @@ module.exports = {
   attachmentPaths,
   createProject,
   createTask,
+  deletableProjectDir,
   describeDraft,
   detachFromDraft,
   hasWorkLeft,
@@ -443,12 +464,14 @@ module.exports = {
   markAllStopped,
   markStopped,
   moveReplies,
+  projectDirOf,
   readSettings,
   readSpec,
   readState,
   readTask,
   recordNewSubTasks,
   recoverInterrupted,
+  removeProject,
   requestClarification,
   resumeAllStopped,
   sourceDirOf,

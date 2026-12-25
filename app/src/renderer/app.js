@@ -59,6 +59,7 @@ const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
+const deleteDialog = byId('delete-dialog')
 const attachmentList = byId('attachments')
 const settingInputs = document.querySelectorAll('[data-setting]')
 const taskLog = byId('task-log')
@@ -76,6 +77,7 @@ let taskEvents = null
 let results = null
 let openTaskDir = null
 let openSubTaskId = null
+let projectDirToDelete = null
 let logDir = null
 let attachments = []
 // `projects` can be older than the last typed text or a pressed Implement.
@@ -358,6 +360,7 @@ function renderHeader(view) {
   renderSteps(view.steps)
   Object.assign(byId('task-status'), { textContent: view.status, hidden: !view.status })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
+  byId('project-actions').hidden = !view.directories.length
   renderDirectories(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
@@ -990,6 +993,31 @@ submitWith(subTaskDialog, (data, submitter) =>
   }),
 )
 
+function openDeleteDialog(project) {
+  projectDirToDelete = project.dir
+  byId('delete-title').textContent = `Delete ${projectName(project)}?`
+  byId('deleted-directory').textContent = project.dir
+  byId('kept-directory').textContent = project.path
+  deleteDialog.querySelector('.error').textContent = ''
+  deleteDialog.showModal()
+}
+
+const setDeleting = (deleting) =>
+  deleteDialog.querySelectorAll('button').forEach((button) => { button.disabled = deleting })
+
+submitWith(deleteDialog, async () => {
+  const dir = projectDirToDelete
+  setDeleting(true)
+  try {
+    await window.clarity.deleteProject(dir)
+  } finally {
+    setDeleting(false)
+  }
+  if (selectedProjectDir !== dir && !selectedTaskDir?.startsWith(`${dir}/`)) return
+  selectedProjectDir = null
+  selectedTaskDir = null
+})
+
 function renderPaths(paths) {
   const options = paths.length
     ? paths.map((path) => element('option', { value: path, textContent: path }))
@@ -1059,6 +1087,11 @@ byId('new-project').addEventListener('click', () => runAction(async () => {
   selectedProjectDir = await window.clarity.createProject(directory)
   selectedTaskDir = null
 }))
+
+byId('delete-project').addEventListener('click', () => {
+  byId('project-menu').hidePopover()
+  openDeleteDialog(projectInView())
+})
 
 byId('clarify').addEventListener('click', () => runAction(() => {
   if (selectedTaskDir) return window.clarity.clarifyTask(selectedTaskDir)

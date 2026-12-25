@@ -29,6 +29,12 @@
         <ol id="task-steps" aria-label="Task progress" hidden></ol>
         <span id="task-status" class="status"></span>
       </div>
+      <div id="project-actions" hidden>
+        <button id="project-menu-button" class="icon-button" popovertarget="project-menu" aria-haspopup="menu" title="Project actions" aria-label="Project actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        <div id="project-menu" popover role="menu" aria-label="Project actions">
+          <button id="delete-project" class="danger" role="menuitem" autofocus>Delete</button>
+        </div>
+      </div>
       <dl id="project-directories" hidden></dl>
       <p id="task-error" class="error"></p>
     </header>
@@ -139,6 +145,24 @@
     </form>
   </dialog>
 
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form>
+      <h2 id="delete-title"></h2>
+      <p>This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.</p>
+      <dl>
+        <dt>Deleted</dt>
+        <dd id="deleted-directory"></dd>
+        <dt>Source, kept</dt>
+        <dd id="kept-directory"></dd>
+      </dl>
+      <p class="error"></p>
+      <div class="actions">
+        <button type="button" data-close autofocus>Cancel</button>
+        <button class="danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
   <svg hidden>
     <symbol id="i-logo" viewBox="0 0 16 16"><path d="M1 5l7-4 7 4-7 4zM1 8l7 4 7-4M1 11l7 4 7-4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/></symbol>
@@ -153,6 +177,7 @@
     <symbol id="i-terminal" viewBox="0 0 16 16"><path d="M2 4l4 4-4 4M8 12h6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 16 16"><path d="M1 8a7 7 0 1 0 14 0a7 7 0 1 0-14 0M8 4v4l3 2"/></symbol>
     <symbol id="i-close" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 16 16"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.5"/></symbol>
     <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></symbol>
   </svg>
 
