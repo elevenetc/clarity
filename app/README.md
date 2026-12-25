@@ -108,7 +108,7 @@ The drop-down is disabled while an agent of the project runs, because agents mer
 **Settings** at the bottom of the sidebar holds the default of **Start implementation automatically** and, under **Board
 view**, the options that apply to all task and project boards. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
-never hidden. Turn off **Show sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
+never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
 it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns.
 
 **Stop** in the bottom right corner of the **Spec** tab or closing the app interrupts the agents, and the icon at the end
@@ -141,7 +141,7 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Show sub-task details**, **Hide empty columns**, log height and folding |
+| Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status                 |
 | Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |

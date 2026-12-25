@@ -140,24 +140,39 @@ test('settings have defaults and survive partial updates', () => {
   assert.deepEqual(store.readSettings(clarityHome), {
     auto: true,
     hideCompleted: false,
-    showSubTaskDetails: true,
+    hideSubTaskDetails: false,
     hideEmptyColumns: true,
     logOpen: true,
     logHeight: 220,
   })
   store.updateSettings(clarityHome, { auto: false })
   store.updateSettings(clarityHome, { hideCompleted: true })
-  store.updateSettings(clarityHome, { showSubTaskDetails: false })
+  store.updateSettings(clarityHome, { hideSubTaskDetails: true })
   store.updateSettings(clarityHome, { hideEmptyColumns: false })
   store.updateSettings(clarityHome, { logOpen: false, logHeight: 300 })
   assert.deepEqual(store.readSettings(clarityHome), {
     auto: false,
     hideCompleted: true,
-    showSubTaskDetails: false,
+    hideSubTaskDetails: true,
     hideEmptyColumns: false,
     logOpen: false,
     logHeight: 300,
   })
+})
+
+test('converts the saved showSubTaskDetails to hideSubTaskDetails', () => {
+  const clarityHome = path.dirname(sourceDir)
+  const file = path.join(clarityHome, 'state.json')
+  for (const showSubTaskDetails of [true, false]) {
+    fs.writeFileSync(file, JSON.stringify({ showSubTaskDetails }))
+    const settings = store.readSettings(clarityHome)
+    assert.equal(settings.hideSubTaskDetails, !showSubTaskDetails)
+    assert.ok(!('showSubTaskDetails' in settings))
+    store.updateSettings(clarityHome, { auto: false })
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    assert.equal(saved.hideSubTaskDetails, !showSubTaskDetails)
+    assert.ok(!('showSubTaskDetails' in saved))
+  }
 })
 
 test('rejects invalid input', () => {
