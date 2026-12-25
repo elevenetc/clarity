@@ -239,8 +239,8 @@ main > header > div:first-child { flex: 1; min-width: 0; }
   overflow: auto;
 }
 #board .empty { display: grid; justify-items: start; gap: 12px; }
-.column h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; white-space: nowrap; }
-.column h3 small { color: var(--muted); font-weight: 400; }
+.column h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 400; white-space: nowrap; }
+.column h3 small { color: var(--muted); }
 .column { --status: var(--muted); }
 .column.in_progress { --status: var(--accent); }
 .column:is(.clarify, .review) { --status: var(--attention); }
@@ -268,7 +268,7 @@ main > header > div:first-child { flex: 1; min-width: 0; }
 .card .open:hover { background: var(--hover); }
 .card .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .card .top .badge { margin-top: 1px; }
-.card h4 { margin: 0 0 1px; font-size: 13px; }
+.card h4 { margin: 0 0 1px; font-size: 13px; font-weight: 400; }
 .card .parent { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .card .note {
   display: -webkit-box;
