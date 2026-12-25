@@ -208,7 +208,7 @@ const EMPTY_VIEW = {
   status: '',
   tone: '',
   path: '',
-  prompt: null,
+  brief: null,
   attachments: [],
   errors: [],
   canStop: false,
@@ -269,7 +269,7 @@ function taskView(project, task) {
     status: running || status === 'Done' ? '' : status,
     tone: STATUS_TONES[status] ?? '',
     path: project.path,
-    prompt: task.description ?? null,
+    brief: task.description ?? null,
     attachments: task.attachments ?? [],
     errors: [task.error, ...task.problems],
     canStop: running,
@@ -377,20 +377,29 @@ function attachedFiles({ dir, attachments }) {
   return [element('ul', { className: 'attachments', ariaLabel: 'Attachments' }, ...chips), error]
 }
 
-function specPlaceholder(view) {
-  const prompt = view.prompt ? [element('h5', { textContent: 'Your prompt' }), element('blockquote', { className: 'text', textContent: view.prompt })] : []
-  const state = view.isWritingSpec
-    ? element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
-    : element('p', { className: 'muted', textContent: 'No spec yet' })
-  return [...prompt, ...attachedFiles(view), state]
+const sectionTitle = (textContent) => element('h5', { className: 'section-title', textContent })
+
+function specBody({ isWritingSpec }) {
+  if (spec.text !== null) return element('div', { className: 'markdown', innerHTML: markdown.parse(spec.text) })
+  if (isWritingSpec) return element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
+  return element('p', { className: 'muted', textContent: 'No spec yet' })
+}
+
+function specContent(view) {
+  if (!view.brief) return [specBody(view)]
+  return [
+    sectionTitle('Brief'),
+    element('blockquote', { className: 'text', textContent: view.brief }),
+    ...attachedFiles(view),
+    sectionTitle('Spec'),
+    specBody(view),
+  ]
 }
 
 function renderSpec(view) {
   const article = byId('spec')
-  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.prompt, view.attachments], () => {
-    if (!spec) article.replaceChildren()
-    else if (spec.text !== null) article.innerHTML = markdown.parse(spec.text)
-    else article.replaceChildren(...specPlaceholder(view))
+  renderIfChanged('spec', [view.dir, spec, view.isWritingSpec, view.brief, view.attachments], () => {
+    article.replaceChildren(...(spec ? specContent(view) : []))
   })
   renderIfChanged('spec-scroll', view.dir, () => { article.scrollTop = 0 })
 }

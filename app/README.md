@@ -60,8 +60,9 @@ a check icon, the step the agent works on a spinner, and other steps have no ico
 unfinished task, the reason follows the pipeline, for example `Needs you` or `Failed`.
 
 The **Board** and **Spec** tabs switch between the cards and the spec. Without any cards the spec
-tab opens first, a tab you pick stays selected while the task updates. Until a task has a spec, the tab shows its
-description and the attached files, click a file to open it in its default app. The board leaves out empty columns by default.
+tab opens first, a tab you pick stays selected while the task updates. The **Spec** tab of a task starts with the brief:
+its description as you wrote it and the attached files, click a file to open it in its default app. The spec, or the
+progress of writing it, follows. The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
 
