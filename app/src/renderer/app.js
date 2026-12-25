@@ -400,7 +400,6 @@ const isScrolledToBottom = (list) => list.scrollHeight - list.scrollTop - list.c
 
 function renderTaskLog(view, task) {
   taskLog.hidden = !task
-  byId('log-live').hidden = task?.status !== 'running'
   const events = taskEvents?.events ?? []
   const titles = Object.fromEntries(view.tasks.flatMap(({ subTasks }) => subTasks.map(({ id, title }) => [id, title])))
   renderIfChanged('task-log', [view.dir, new Date().toDateString(), events, titles], () => {
