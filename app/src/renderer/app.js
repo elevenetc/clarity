@@ -398,12 +398,16 @@ function removeButton(name, onclick, disabled = false) {
   return element('button', properties, symbolIcon('close'))
 }
 
+function openFileButton(name, open, error) {
+  const properties = { type: 'button', title: name, onclick: () => runShowingError(open, error) }
+  return element('button', properties, element('span', { textContent: name }))
+}
+
 function attachedFiles({ dir, attachments, isDraft }) {
   if (!attachments.length) return []
   const error = element('p', { className: 'error' })
   const chips = attachments.map((name) => {
-    const onclick = () => runShowingError(() => window.clarity.openAttachment(dir, name), error)
-    const open = element('button', { title: name, onclick }, element('span', { textContent: name }))
+    const open = openFileButton(name, () => window.clarity.openAttachment(dir, name), error)
     return element('li', {}, open, ...(isDraft ? [draftRemoveButton(dir, name)] : []))
   })
   return [element('ul', { className: 'attachments', ariaLabel: 'Attachments' }, ...chips), error]
@@ -923,12 +927,8 @@ function attachmentBlock(attachment) {
     setAttachments(attachments.filter((other) => other !== attachment))
     taskDialog.querySelector('[name=description]').focus()
   }
-  return element(
-    'li',
-    { title: name },
-    element('span', { textContent: name }),
-    removeButton(name, remove),
-  )
+  const open = async () => window.clarity.openUnsavedAttachment(await attachmentInput(attachment))
+  return element('li', {}, openFileButton(name, open, taskDialog.querySelector('.error')), removeButton(name, remove))
 }
 
 const attachmentsFrom = ({ files }) => [...files].map((file) => ({ file, path: window.clarity.pathOfFile(file) }))

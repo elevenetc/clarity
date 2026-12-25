@@ -31,6 +31,7 @@ const {
   recoverInterrupted,
   requestClarification,
   startAll,
+  unsavedAttachmentPath,
   updateSettings,
   updateState,
 } = require('./store')
@@ -107,6 +108,7 @@ function registerHandlers() {
     return openPath(directory)
   })
   handle('open-attachment', (taskDir, name) => openPath(attachmentPath(taskDir, name)))
+  handle('open-unsaved-attachment', (attachment) => openPath(unsavedAttachmentPath(attachment)))
   handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-task-events', readTaskEvents)

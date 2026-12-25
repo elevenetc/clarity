@@ -339,11 +339,6 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   field-sizing: content;
 }
 #spec .attachments { font-size: 13px; line-height: 1.45; }
-#spec .attachments li { padding: 0; }
-#spec .attachments button { min-width: 0; min-height: 28px; padding: 0 8px; border: none; background: none; color: var(--text); font-weight: 400; }
-#spec .attachments .icon-button { padding: 0 6px; color: var(--muted); }
-#spec .attachments .icon-button:enabled:hover { color: var(--text); }
-#spec .attachments button:hover { background: var(--hover); }
 #spec .writing { display: flex; align-items: center; gap: 10px; }
 #spec:has(> .writing:first-child) { display: grid; place-content: center; padding-block: var(--tab-actions-clearance); }
 #spec > .writing:first-child { margin: 0; }
@@ -475,7 +470,11 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .attachments { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 #attachments { max-height: 30vh; overflow-y: auto; }
 #attachments:empty { display: none; }
-.attachments li { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 2px 2px 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+.attachments li { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+.attachments button { min-width: 0; min-height: 28px; padding: 0 8px; border: none; background: none; color: var(--text); font-weight: 400; }
+.attachments .icon-button { padding: 0 6px; color: var(--muted); }
+.attachments .icon-button:enabled:hover { color: var(--text); }
+.attachments button:hover { background: var(--hover); }
 .attachments span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text.note { padding: 12px 14px; border-left: 3px solid var(--attention); border-radius: 0 8px 8px 0; background: var(--background); }

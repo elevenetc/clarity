@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('clarity', {
   copyText: (text) => call('copy-text', text),
   openDirectory: (directory) => call('open-directory', directory),
   openAttachment: (taskDir, name) => call('open-attachment', taskDir, name),
+  openUnsavedAttachment: (attachment) => call('open-unsaved-attachment', attachment),
   readSpec: (directory) => call('read-spec', directory),
   readSubTaskLog: (taskDir, subTaskId) => call('read-sub-task-log', taskDir, subTaskId),
   readTaskEvents: (taskDir) => call('read-task-events', taskDir),

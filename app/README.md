@@ -21,9 +21,11 @@ npm test
    until you press **Implement** in the bottom right corner of its **Spec** tab. Until then you can edit its description
    and its files there.
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
-   files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field, the cross removes
-   one. The files are copied to the task directory, and the session reads them before it clarifies the task. Folders
-   cannot be attached. If the clipboard has both text and an image of it, the text is pasted.
+   files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field. Click a
+   file to open it in its default app, the cross removes it. A pasted image that is not a file yet opens as a temporary
+   copy, changes to that copy do not reach the task. The files are copied to the task directory, and the session reads
+   them before it clarifies the task. Folders cannot be attached. If the clipboard has both text and an image of it, the
+   text is pasted.
    A directory is a project, and the task is stored under it in `~/.clarity/projects`. To implement the task, the app
    starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
