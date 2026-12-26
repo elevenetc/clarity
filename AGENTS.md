@@ -49,9 +49,13 @@ things out.
   "Clarify again" in `orchestrator.md`.
 - Stop reasons: `agent.js` writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
   `RESUMABLE_STOP_REASONS` in `store.js` lists those that resume at the next start. A task with a `stopReason` that still
-  has the status `running` is being stopped. `restart` starts the agent again once the process has exited.
+  has the status `running` is being stopped. `restart` starts the agent again once the process has exited,
+  `sub-task-deletion` once the files of the deleted sub-task are removed after that.
 - Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. `agent.js` names
   them in each message, `orchestrator.md` says what that means. `readTask` in `store.js` turns them into `stopped`.
+- Deleted sub-tasks: `deletedSubTasks` in `state.json` holds their ids for good. `agent.js` names them in each message to a
+  resumed session, `orchestrator.md` says what that means. `removeSubTask` in `store.js` relies on the worktree path
+  `worktrees/<slug>`, never on the `worktree` field.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `describeSubTask` in `store.js` must allow it for the same
@@ -67,8 +71,8 @@ things out.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
 - `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt` and
-  `new-project.json` only by the agent. The one exception is the `description` of a `todo` sub-task, which the app changes
-  too.
+  `new-project.json` only by the agent. There are two exceptions: the app changes the `description` of a `todo` sub-task,
+  and it removes the file of a sub-task the user deletes and its id from `dependsOn` of the others.
 - New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
   `createNewProjectTask` in `store.js` turns it into one manual task, once per project (`newProjectTask` in the project
   `state.json`).

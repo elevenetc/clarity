@@ -43,10 +43,10 @@ npm test
 3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
    Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
    sub-task in the current run, the log of the main agent is shown instead, for example after a resume.
-   The details show the state in the top right corner and, under the title, when the sub-task was created and last
-   updated, its duration, its branch and its directory. Hover over the branch or the directory to show the buttons that
-   copy the branch or the path and open the directory. Values that are not known are left out, for example the branch
-   before the work starts.
+   The details show the state in the top left corner, a menu in the top right corner and, under the title, when the
+   sub-task was created and last updated, its duration, its branch and its directory. Hover over the branch or the
+   directory to show the buttons that copy the branch or the path and open the directory. Values that are not known are
+   left out, for example the branch before the work starts.
    The duration is the time spent on the sub-task, counted as on the **Result** tab. It ticks while the agent works on
    the sub-task, stands still in any other state, continues when the sub-task is `In progress` again and is final in
    `Done`.
@@ -113,6 +113,16 @@ project, for example a worktree that was added as a project, cannot be deleted.
 **Delete** for a task, also for a draft, does the same with the task only: the app stops its agent, deletes its directory
 and shows its project. Other tasks, the source directory and the `clarity/...` branches stay. A task whose directory
 contains the sources of a project cannot be deleted either.
+
+A sub-task has the same menu in the top right corner of its details and in the top left corner of its entry on the
+**Result** tab. Cards on the board have no menu. **Paths** lists the source directory, the directory of the task and the
+worktree of the sub-task if it has one.
+
+**Delete** for a sub-task removes its file and its worktree, including uncommitted changes in it. Sub-tasks that depend on
+it no longer wait for it. If the agent is running, the app interrupts it and continues it with the other sub-tasks. The
+agent is told not to create the sub-task again. Merged commits, the `clarity/...` branch and the source directory stay. The
+only sub-task of a task cannot be deleted, delete the task instead. A sub-task whose worktree contains the sources of a
+project cannot be deleted either.
 
 The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
 the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only
@@ -211,14 +221,14 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
-| Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, stopped sub-tasks, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
-| `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task |
+| `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task, and removes a deleted sub-task here and from the dependencies of the others |
 | `spec.json`            | agent      | Output of `/clarify`, in a project or a task, see `skill/spec.schema.json`. Older tasks have `spec.md` |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
-| `worktrees/<slug>/`    | agent      | Removed after merge                                                |
+| `worktrees/<slug>/`    | agent      | Removed after merge, or by the app with a deleted sub-task         |
 | `agent.log`            | app        | Raw output of `claude`                                             |
 
 Do not move a project directory while it has unfinished tasks: their sessions and worktrees contain absolute paths.

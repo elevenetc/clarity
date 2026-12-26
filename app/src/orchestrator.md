@@ -65,9 +65,15 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 The board shows only these files, so write each state change at the moment it happens, before starting the next step.
 Only you write them, subagents do not. Always write the complete, valid JSON file.
 
-The one exception: the user may edit the `description` of a `todo` sub-task in the app at any time. Read the file again
-right before you start the sub-task and before every write to it. Base each change on the `description` you find there,
-never restore an older one. If it differs from the spec, the description wins.
+There are two exceptions. The first: the user may edit the `description` of a `todo` sub-task in the app at any time. Read
+the file again right before you start the sub-task and before every write to it. Base each change on the `description`
+you find there, never restore an older one. If it differs from the spec, the description wins.
+
+The second: the user may delete a sub-task in the app. The app interrupts the session, removes the sub-task file and its
+worktree, drops its slug from `dependsOn` of the others, and names the deleted sub-tasks in every later message. Never
+create them again, never implement them under another slug and never reuse their slugs. Leave their branches and merged
+commits alone. Add each deletion to the changes of the spec once. The subagents of the other sub-tasks are gone too: start
+new ones in the existing worktrees.
 
 To remove a sub-task, delete its worktree and branch if it has them, then its file. Drop its slug from `dependsOn` of the
 others and add the reason to the changes of the spec (`changes` in JSON, `## Changes` in Markdown). Never reuse a removed slug, and ignore it if the

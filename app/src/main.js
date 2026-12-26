@@ -5,6 +5,7 @@ const path = require('node:path')
 const {
   clarifyProject,
   deleteProject,
+  deleteSubTask,
   deleteTask,
   resumeTask,
   startAgent,
@@ -104,6 +105,7 @@ function registerHandlers() {
   })
   handle('delete-project', (projectDir) => deleteProject(projectsDir, projectDir))
   handle('delete-task', (taskDir) => deleteTask(projectsDir, taskDir))
+  handle('delete-sub-task', (taskDir, subTaskId) => deleteSubTask(projectsDir, taskDir, subTaskId))
   handle('copy-text', (text) => clipboard.writeText(String(text)))
   handle('open-directory', (directory) => {
     if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)

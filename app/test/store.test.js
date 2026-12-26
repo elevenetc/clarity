@@ -827,6 +827,12 @@ test('app that died before it restarted the agent resumes the task', () => {
   assert.deepEqual(store.readState(taskDir).stoppedSubTasks, ['a'])
 })
 
+test('app that died while a sub-task was being deleted resumes the task', () => {
+  const taskDir = createTask()
+  store.updateState(taskDir, { status: 'running', stopReason: 'sub-task-deletion' })
+  assert.deepEqual(store.recoverInterrupted(projectsDir), [taskDir])
+})
+
 test('app start neither changes nor resumes a draft', () => {
   const taskDir = createTask({ draft: true })
   const draft = store.readState(taskDir)
@@ -950,6 +956,100 @@ test('keeps a task whose directory contains the sources of any project', () => {
   store.removeProject(projectsDir, worktreeProject)
   store.removeTask(projectsDir, taskDir)
   assert.ok(!fs.existsSync(taskDir) && !fs.existsSync(siblingDir))
+})
+
+const subTaskFile = (taskDir, id) => path.join(taskDir, `sub-task-${id}.json`)
+const readSubTaskFile = (taskDir, id) => JSON.parse(fs.readFileSync(subTaskFile(taskDir, id), 'utf8'))
+
+function createWorktree(taskDir, id) {
+  const worktree = path.join(taskDir, 'worktrees', id)
+  fs.mkdirSync(worktree, { recursive: true })
+  fs.writeFileSync(path.join(worktree, 'main.go'), 'package main')
+  return worktree
+}
+
+test('sub-task has a worktree directory only while it exists', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'in_progress', worktree: '/elsewhere', worktreeDir: '/elsewhere', file: '/elsewhere' })
+  const read = () => store.readTask(taskDir).subTasks[0]
+  assert.equal(read().worktreeDir, null)
+  assert.equal(read().file, subTaskFile(taskDir, 'a'))
+  assert.equal(createWorktree(taskDir, 'a'), read().worktreeDir)
+})
+
+test('deletes only the file and the worktree of the sub-task', () => {
+  const taskDir = createTask()
+  fs.writeFileSync(path.join(sourceDir, 'main.go'), 'package main')
+  writeSubTask(taskDir, 'a', { state: 'in_progress', worktree: sourceDir })
+  writeSubTask(taskDir, 'b', { state: 'todo' })
+  const [worktree, sibling] = ['a', 'b'].map((id) => createWorktree(taskDir, id))
+  fs.symlinkSync(sourceDir, path.join(worktree, 'link-to-source'))
+  store.removeSubTask(projectsDir, taskDir, 'a')
+  assert.ok(!fs.existsSync(worktree) && !fs.existsSync(subTaskFile(taskDir, 'a')))
+  assert.ok(fs.existsSync(path.join(sibling, 'main.go')) && fs.existsSync(path.join(sourceDir, 'main.go')))
+  assert.deepEqual(store.readTask(taskDir).subTasks.map(({ id }) => id), ['b'])
+  assert.deepEqual(store.readState(taskDir).deletedSubTasks, ['a'])
+})
+
+test('deleted sub-task is dropped from the dependencies of the others, which stay as they are otherwise', () => {
+  const taskDir = createTask()
+  const dependent = { title: 'B', state: 'clarify', dependsOn: ['a', 'c'], questions: ['Q1'], custom: { kept: true } }
+  writeSubTask(taskDir, 'a', { state: 'todo' })
+  writeSubTask(taskDir, 'b', dependent)
+  writeSubTask(taskDir, 'c', { state: 'todo', dependsOn: 'a' })
+  writeSubTask(taskDir, 'broken', '{')
+  store.addReply(taskDir, { subTaskId: 'b', kind: 'answer', text: 'Yes' }, Date.now() + 1)
+  store.updateState(taskDir, ({ replies }) => ({ replies: store.moveReplies(replies, 'queued', 'sent') }))
+  const subTask = (id) => store.readTask(taskDir).subTasks.find((other) => other.id === id)
+  const { updatedAt } = subTask('b')
+  store.removeSubTask(projectsDir, taskDir, 'a')
+  assert.deepEqual(readSubTaskFile(taskDir, 'b'), { ...dependent, dependsOn: ['c'] })
+  assert.deepEqual(readSubTaskFile(taskDir, 'c'), { state: 'todo', dependsOn: 'a' })
+  assert.ok(Math.abs(subTask('b').updatedAt - updatedAt) < 0.01)
+  assert.equal(subTask('b').replyPending, true)
+})
+
+test('replies and the stop of a deleted sub-task are settled, those of the others stay', () => {
+  const taskDir = createTask()
+  for (const id of ['a', 'b']) {
+    writeSubTask(taskDir, id, { state: 'todo' })
+    store.addReply(taskDir, { subTaskId: id, kind: 'start' })
+  }
+  store.updateState(taskDir, { stoppedSubTasks: ['a', 'b'] })
+  store.removeSubTask(projectsDir, taskDir, 'a')
+  const { replies, stoppedSubTasks } = store.readState(taskDir)
+  assert.deepEqual(replies.map(({ subTaskId, status }) => [subTaskId, status]), [['a', 'handled'], ['b', 'queued']])
+  assert.deepEqual(stoppedSubTasks, ['b'])
+})
+
+test('deletes neither the only sub-task nor unknown ones', () => {
+  const taskDir = createTask()
+  writeSubTask(taskDir, 'a', { state: 'todo' })
+  assert.throws(() => store.removeSubTask(projectsDir, taskDir, 'a'), /only sub-task .* delete the task instead/)
+  writeSubTask(taskDir, 'b', { state: 'todo' })
+  writeSubTask(taskDir, '..', { state: 'todo' })
+  writeSubTask(taskDir, '.', { state: 'todo' })
+  createWorktree(taskDir, 'c')
+  for (const id of ['c', '', '.', '..', '../worktrees/c', undefined]) {
+    assert.throws(() => store.removeSubTask(projectsDir, taskDir, id), /Unknown sub-task/)
+  }
+  assert.throws(() => store.removeSubTask(projectsDir, store.projectDirOf(taskDir), 'a'), /Not a task directory/)
+  assert.throws(() => store.removeSubTask(projectsDir, sourceDir, 'a'), /Not a task directory/)
+  assert.ok(fs.existsSync(path.join(taskDir, 'worktrees/c')))
+  assert.deepEqual(store.readTask(taskDir).subTasks.map(({ id }) => id), ['a', 'b'])
+  assert.equal(store.readState(taskDir).deletedSubTasks, undefined)
+})
+
+test('keeps a sub-task whose worktree contains the sources of any project', () => {
+  const taskDir = createTask()
+  for (const id of ['a', 'b']) writeSubTask(taskDir, id, { state: 'todo' })
+  const worktree = createWorktree(taskDir, 'a')
+  store.createProject(projectsDir, worktree)
+  assert.throws(() => store.removeSubTask(projectsDir, taskDir, 'a'), /Cannot delete the sub-task, .* contains the sources/)
+  assert.ok(fs.existsSync(worktree) && fs.existsSync(subTaskFile(taskDir, 'a')))
+  writeSubTask(taskDir, 'c', { state: 'todo' })
+  store.removeSubTask(projectsDir, taskDir, 'b')
+  assert.ok(!fs.existsSync(subTaskFile(taskDir, 'b')))
 })
 
 test('reads a Markdown spec of a task from before spec.json, the JSON one wins', () => {

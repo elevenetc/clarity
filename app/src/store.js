@@ -5,7 +5,8 @@ const path = require('node:path')
 const { findQuestion, parseSpec } = require('./spec')
 
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'done']
-const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
+// No leading dot: the ID is also the name of the worktree directory, `..` would be the task itself.
+const SUB_TASK_FILE = /^sub-task-([^.].*)\.json$/
 const COMPLEXITIES = ['easy', 'mid', 'hard']
 const QUESTION_ID = /^Q\d+$/
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], in_progress: ['resume'], review: ['approve', 'changes'] }
@@ -29,6 +30,7 @@ const legacySpecOf = (directory) => path.join(directory, 'spec.md')
 const existingSpecOf = (directory) => [specOf(directory), legacySpecOf(directory)].find((file) => fs.existsSync(file)) ?? null
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 const attachmentsDirOf = (taskDir) => path.join(taskDir, 'attachments')
+const worktreeOf = (taskDir, subTaskId) => path.join(taskDir, 'worktrees', subTaskId)
 
 function writeJson(file, value) {
   const temporary = `${file}.tmp`
@@ -300,6 +302,8 @@ function parseQuestions(questions, readSpecContent) {
 
 function parseSubTask(directory, name, readSpecContent) {
   const file = path.join(directory, name)
+  const id = subTaskIdOf(name)
+  const worktreeDir = worktreeOf(directory, id)
   const content = JSON.parse(fs.readFileSync(file, 'utf8'))
   const state = content?.state === 'waiting' ? 'todo' : content?.state
   if (!SUB_TASK_STATES.includes(state)) throw new Error(`unknown state ${JSON.stringify(content?.state)}`)
@@ -308,7 +312,9 @@ function parseSubTask(directory, name, readSpecContent) {
     state,
     complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
     questions: parseQuestions(content.questions, readSpecContent),
-    id: subTaskIdOf(name),
+    id,
+    file,
+    worktreeDir: fs.existsSync(worktreeDir) ? worktreeDir : null,
     updatedAt: fs.statSync(file).mtimeMs,
   }
 }
@@ -464,7 +470,7 @@ function deletableProjectDir(projectsDir, projectDir) {
   return directory
 }
 
-function deletableTaskDir(projectsDir, taskDir) {
+function checkedTaskDir(projectsDir, taskDir) {
   const directory = path.resolve(taskDir)
   const projectDir = projectDirOf(directory)
   const isTask =
@@ -472,6 +478,11 @@ function deletableTaskDir(projectsDir, taskDir) {
     path.dirname(directory) === path.join(projectDir, 'tasks') &&
     [projectDir, directory].every((parent) => fs.existsSync(stateFile(parent)))
   if (!isTask) throw new Error(`Not a task directory: ${directory}`)
+  return directory
+}
+
+function deletableTaskDir(projectsDir, taskDir) {
+  const directory = checkedTaskDir(projectsDir, taskDir)
   checkContainsNoSources(projectsDir, directory, 'task')
   return directory
 }
@@ -489,13 +500,45 @@ function findSubTask(taskDir, subTaskId) {
   return subTask
 }
 
+function deletableSubTask(projectsDir, taskDir, subTaskId) {
+  const directory = checkedTaskDir(projectsDir, taskDir)
+  const subTask = findSubTask(directory, subTaskId)
+  if (readTask(directory).subTasks.length === 1) {
+    throw new Error('Cannot delete the only sub-task of a task, delete the task instead')
+  }
+  if (subTask.worktreeDir) checkContainsNoSources(projectsDir, subTask.worktreeDir, 'sub-task')
+  return subTask
+}
+
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
+
+// The modification time stays: a newer one would mean that the agent processed the pending reply of the sub-task.
+function dropDependency({ file, updatedAt }, subTaskId) {
+  const content = readJson(file)
+  writeJson(file, { ...content, dependsOn: content.dependsOn.filter((id) => id !== subTaskId) })
+  fs.utimesSync(file, updatedAt / 1000, updatedAt / 1000)
+}
+
+function removeSubTask(projectsDir, taskDir, subTaskId) {
+  const { file, worktreeDir } = deletableSubTask(projectsDir, taskDir, subTaskId)
+  if (worktreeDir) removeDirectory(worktreeDir)
+  readTask(taskDir)
+    .subTasks.filter(({ dependsOn }) => Array.isArray(dependsOn) && dependsOn.includes(subTaskId))
+    .forEach((dependent) => dropDependency(dependent, subTaskId))
+  updateState(taskDir, ({ replies, stoppedSubTasks = [], deletedSubTasks = [] }) => ({
+    replies: withHandledReplies(replies, [subTaskId]),
+    stoppedSubTasks: stoppedSubTasks.filter((id) => id !== subTaskId),
+    deletedSubTasks: [...new Set([...deletedSubTasks, subTaskId])],
+  }))
+  fs.rmSync(file)
+}
+
 function describeSubTask(taskDir, subTaskId, description) {
   const text = parseDescription(description)
-  const { state, replyPending } = findSubTask(taskDir, subTaskId)
+  const { state, replyPending, file } = findSubTask(taskDir, subTaskId)
   if (state !== 'todo') throw new Error('Sub-task is not in To do anymore')
   if (replyPending) throw new Error('Previous reply is not processed yet')
-  const file = path.join(taskDir, `sub-task-${subTaskId}.json`)
-  writeJson(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), description: text })
+  writeJson(file, { ...readJson(file), description: text })
 }
 
 function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
@@ -513,11 +556,14 @@ function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
   }))
 }
 
+const withHandledReplies = (replies, ids) =>
+  replies.map((reply) => (ids.includes(reply.subTaskId) ? { ...reply, status: 'handled' } : reply))
+
 // A sub-task in progress has its replies already processed. Delivering them again would contradict the stop.
 const markStopped = (taskDir, ids) =>
   updateState(taskDir, ({ replies, stoppedSubTasks = [] }) => ({
     stoppedSubTasks: [...new Set([...stoppedSubTasks, ...ids])],
-    replies: replies.map((reply) => (ids.includes(reply.subTaskId) ? { ...reply, status: 'handled' } : reply)),
+    replies: withHandledReplies(replies, ids),
   }))
 
 const markAllStopped = (taskDir) =>
@@ -562,7 +608,7 @@ function requestClarification(taskDir, now = Date.now()) {
   })
 }
 
-const RESUMABLE_STOP_REASONS = ['app-quit', 'crash', 'restart']
+const RESUMABLE_STOP_REASONS = ['app-quit', 'crash', 'restart', 'sub-task-deletion']
 
 const moveReplies = (replies, from, to) =>
   replies.map((reply) => (reply.status === from ? { ...reply, status: to } : reply))
@@ -595,6 +641,7 @@ module.exports = {
   createProject,
   createTask,
   deletableProjectDir,
+  deletableSubTask,
   deletableTaskDir,
   describeDraft,
   describeSubTask,
@@ -618,6 +665,7 @@ module.exports = {
   recordNewSubTasks,
   recoverInterrupted,
   removeProject,
+  removeSubTask,
   removeTask,
   requestClarification,
   resumeAllStopped,

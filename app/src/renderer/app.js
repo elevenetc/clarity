@@ -52,6 +52,7 @@ const EVENT_ENTRIES = {
 const DELETE_TEXTS = {
   project: 'This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.',
   task: 'This deletes the spec, sub-tasks, logs, attached files and worktrees of the task, including uncommitted changes in the worktrees. A running agent is stopped first. You cannot undo this.',
+  subTask: 'This deletes the sub-task and its worktree, including uncommitted changes in it. A running agent is interrupted and continues with the other sub-tasks. Merged commits and the branch stay. You cannot undo this.',
 }
 const LOG_TITLES = {
   'sub-task': 'Agent log',
@@ -278,6 +279,9 @@ function projectClarifyLabel({ spec, tasksToFold }) {
 
 const directoriesOf = (sourceDir, clarityDir) => [['Source', sourceDir], ['Clarity', clarityDir]]
 
+const subTaskDirectories = (project, task, { worktreeDir }) =>
+  [...directoriesOf(project.path, task.dir), ...(worktreeDir ? [['Worktree', worktreeDir]] : [])]
+
 function projectView(project) {
   const running = project.specStatus === 'running'
   const tasks = project.tasks.filter(isListed)
@@ -342,11 +346,35 @@ function selectedView(project) {
   return taskView(project, selectedTask(project))
 }
 
-function renderDirectories(directories) {
-  renderIfChanged('directories', directories, () => byId('header-directories').replaceChildren(...directories.flatMap(([label, path]) => [
-    element('dt', { textContent: label }),
-    element('dd', {}, element('code', { textContent: path, title: path }), ...directoryButtons(path, headerButton)),
-  ])))
+function actionsMenu({ label = 'Actions', directories, directoryButton, onDelete }) {
+  const closeAndDelete = () => {
+    menu.hidePopover()
+    onDelete()
+  }
+  const paths = element('h5', { textContent: 'Paths' })
+  const menu = element(
+    'div',
+    { className: 'menu', popover: 'auto', role: 'dialog', ariaLabel: label },
+    element('button', { type: 'button', className: 'danger', autofocus: true, textContent: 'Delete', onclick: closeAndDelete }),
+    element('div', { role: 'group', ariaLabelledByElements: [paths] }, paths, element('dl', {}, ...directories.flatMap(([name, path]) => [
+      element('dt', { textContent: name }),
+      element('dd', {}, element('code', { textContent: path, title: path }), ...directoryButtons(path, directoryButton)),
+    ]))),
+  )
+  const properties = { className: 'icon-button menu-button', popoverTargetElement: menu, ariaHasPopup: 'dialog' }
+  return [iconButton('more', label, properties), menu]
+}
+
+function deleteSelected() {
+  const project = projectInView()
+  const task = selectedTask(project)
+  openDeleteDialog(task ? taskDeletion(project, task) : projectDeletion(project))
+}
+
+function renderHeaderMenu(directories) {
+  renderIfChanged('header-menu', directories, () =>
+    byId('header-actions').replaceChildren(...actionsMenu({ directories, directoryButton: headerButton, onDelete: deleteSelected })),
+  )
 }
 
 function renderHeader(view) {
@@ -354,7 +382,7 @@ function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('header-actions').hidden = !view.directories.length
-  renderDirectories(view.directories)
+  renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
 
@@ -778,8 +806,14 @@ function renderCommit({ hash, subject, added, removed }) {
   )
 }
 
-function renderResult({ id, title, note, commits, spentMs }) {
-  const top = element('div', { className: 'top' }, element('h4', { textContent: title ?? id }))
+function renderResult({ id, title, note, commits, spentMs, directories }, task) {
+  const menu = actionsMenu({
+    label: `Actions of ${title ?? id}`,
+    directories,
+    directoryButton: headerButton,
+    onDelete: () => openSubTaskDeletion(task.dir, id),
+  })
+  const top = element('div', { className: 'top' }, ...menu, element('h4', { textContent: title ?? id }))
   if (spentMs !== null) {
     top.append(element('span', { className: 'spent', title: 'Time the agent spent' }, symbolIcon('clock'), formatDuration(spentMs)))
   }
@@ -789,9 +823,19 @@ function renderResult({ id, title, note, commits, spentMs }) {
   return entry
 }
 
-function renderResults(view) {
-  renderIfChanged('results', [view.dir, results], () => {
-    byId('result').replaceChildren(...(results ? [element('ol', {}, ...results.entries.map(renderResult))] : []))
+// `results` can be older than `projects`, its sub-tasks may be deleted by now.
+function resultEntries(project, task) {
+  return results.entries.flatMap((entry) => {
+    const subTask = task.subTasks.find(({ id }) => id === entry.id)
+    return subTask ? [{ ...entry, directories: subTaskDirectories(project, task, subTask) }] : []
+  })
+}
+
+function renderResults(view, project) {
+  const task = selectedTask(project)
+  const entries = results && task && resultEntries(project, task)
+  renderIfChanged('results', [view.dir, entries], () => {
+    byId('result').replaceChildren(...(entries ? [element('ol', {}, ...entries.map((entry) => renderResult(entry, task)))] : []))
   })
 }
 
@@ -820,7 +864,7 @@ function render() {
   renderTabActions(view)
   renderBoard(view)
   renderSpec(view)
-  renderResults(view)
+  renderResults(view, project)
   renderTaskLog(view, selectedTask(project))
   renderLogLayout()
   renderSettings()
@@ -987,6 +1031,18 @@ function updateAnswerButton(form) {
   form.querySelector('[value=answer]').disabled = !hasAnswer(form)
 }
 
+function findSubTask(taskDir, subTaskId) {
+  const project = projects.find(({ tasks }) => tasks.some(({ dir }) => dir === taskDir))
+  const task = project?.tasks.find(({ dir }) => dir === taskDir)
+  return { project, task, subTask: task?.subTasks.find(({ id }) => id === subTaskId) }
+}
+
+const subTaskMenu = (task, subTask, error) => actionsMenu({
+  directories: subTaskDirectories(findSubTask(task.dir, subTask.id).project, task, subTask),
+  directoryButton: (icon, label, action) => iconButton(icon, label, { onclick: () => runShowingError(action, error) }),
+  onDelete: () => runShowingError(async () => openSubTaskDeletion(task.dir, subTask.id), error),
+})
+
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
   openSubTaskId = subTask.id
@@ -1023,7 +1079,10 @@ function openSubTask(task, subTask) {
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
+  byId('sub-task-actions').replaceChildren()
   subTaskDialog.showModal()
+  // Added after the dialog is open, otherwise it would take the initial focus.
+  byId('sub-task-actions').replaceChildren(...subTaskMenu(task, subTask, form.querySelector('.error')))
   if (withLog) form.querySelector('.actions [data-close]').focus()
   refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
 }
@@ -1188,10 +1247,15 @@ async function deleteTask(dir, projectDir) {
   selectedProjectDir = projectDir
 }
 
+async function deleteSubTask(taskDir, subTaskId) {
+  await window.clarity.deleteSubTask(taskDir, subTaskId)
+  if (openTaskDir === taskDir && openSubTaskId === subTaskId) subTaskDialog.close()
+}
+
 const projectDeletion = (project) => ({
   title: `Delete ${projectName(project)}?`,
   text: DELETE_TEXTS.project,
-  dir: project.dir,
+  paths: [project.dir],
   sourceDir: project.path,
   run: () => deleteProject(project.dir),
 })
@@ -1199,16 +1263,30 @@ const projectDeletion = (project) => ({
 const taskDeletion = (project, { dir, title }) => ({
   title: `Delete task "${title}"?`,
   text: DELETE_TEXTS.task,
-  dir,
+  paths: [dir],
   sourceDir: project.path,
   run: () => deleteTask(dir, project.dir),
 })
+
+const subTaskDeletion = (project, task, { id, title, file, worktreeDir }) => ({
+  title: `Delete sub-task "${title ?? id}"?`,
+  text: DELETE_TEXTS.subTask,
+  paths: [file, worktreeDir].filter(Boolean),
+  sourceDir: project.path,
+  run: () => deleteSubTask(task.dir, id),
+})
+
+function openSubTaskDeletion(taskDir, subTaskId) {
+  const { project, task, subTask } = findSubTask(taskDir, subTaskId)
+  if (!subTask) throw new Error('Sub-task does not exist anymore')
+  openDeleteDialog(subTaskDeletion(project, task, subTask))
+}
 
 function openDeleteDialog(deletion) {
   confirmedDeletion = deletion.run
   byId('delete-title').textContent = deletion.title
   byId('delete-text').textContent = deletion.text
-  byId('deleted-directory').textContent = deletion.dir
+  byId('deleted-paths').replaceChildren(...deletion.paths.map((path) => element('div', { textContent: path })))
   byId('kept-directory').textContent = deletion.sourceDir
   deleteDialog.querySelector('.error').textContent = ''
   deleteDialog.showModal()
@@ -1295,13 +1373,6 @@ byId('new-project').addEventListener('click', () => runAction(async () => {
   selectedProjectDir = await window.clarity.createProject(directory)
   selectedTaskDir = null
 }))
-
-byId('delete').addEventListener('click', () => {
-  byId('header-menu').hidePopover()
-  const project = projectInView()
-  const task = selectedTask(project)
-  openDeleteDialog(task ? taskDeletion(project, task) : projectDeletion(project))
-})
 
 byId('clarify').addEventListener('click', () => runAction(() => {
   if (selectedTaskDir) return window.clarity.clarifyTask(selectedTaskDir)

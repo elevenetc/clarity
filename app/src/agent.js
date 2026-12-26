@@ -9,6 +9,7 @@ const {
   attachmentPaths,
   createNewProjectTask,
   deletableProjectDir,
+  deletableSubTask,
   deletableTaskDir,
   existingSpecOf,
   hasWorkLeft,
@@ -24,6 +25,7 @@ const {
   recordFoldedTasks,
   recordNewSubTasks,
   removeProject,
+  removeSubTask,
   removeTask,
   resumeAllStopped,
   sourceDirOf,
@@ -49,8 +51,8 @@ function systemPrompt(taskDir, state) {
   return ORCHESTRATOR_PROMPT.replace(/{{(\w+)}}/g, (_, name) => values[name])
 }
 
-function describeMode({ auto, replies }) {
-  const decisions = [...startDecisions(replies)]
+function describeMode({ auto, replies, deletedSubTasks = [] }) {
+  const decisions = [...startDecisions(replies)].filter(([id]) => !deletedSubTasks.includes(id))
   const idsWith = (decision) => decisions.filter(([, start]) => start === decision).map(([id]) => id).join(', ')
   if (auto !== false) {
     const postponed = idsWith(false)
@@ -82,6 +84,9 @@ function buildMessage(taskDir, state) {
   const stopped =
     `The user stopped these sub-tasks: ${state.stoppedSubTasks?.join(', ')}. Do not work on them and do not wait for them. ` +
     'Leave their sub-task files, branches and worktrees as they are until the user resumes them. Continue with the others.'
+  const deleted =
+    `The user deleted these sub-tasks: ${state.deletedSubTasks?.join(', ')}. Their files and worktrees are gone. ` +
+    'Do not create them again, do not implement them and leave their branches alone.'
   const resumed =
     'Continue the sub-tasks with a "resume" reply in their existing worktrees. The user had stopped them before.'
   const lines = replies.map(({ subTaskId, kind, text }) => `<reply sub-task="${subTaskId}" kind="${kind}">${text}</reply>`)
@@ -89,6 +94,7 @@ function buildMessage(taskDir, state) {
     continuation,
     mode,
     ...(state.stoppedSubTasks?.length ? [stopped] : []),
+    ...(state.deletedSubTasks?.length ? [deleted] : []),
     ...(replies.length < sent.length ? [clarifyAgain] : []),
     ...(replies.some(({ kind }) => kind === 'resume') ? [resumed] : []),
     ...(replies.length ? [`User replies:\n${lines.join('\n')}`] : []),
@@ -160,14 +166,15 @@ function tryRecordNewSubTasks(taskDir, knownIds) {
   }
 }
 
-// The stop reason `restart` starts the agent again as soon as the stopped process has exited.
+// The stop reason `restart` starts the agent again as soon as the stopped process has exited, `sub-task-deletion` once the
+// files of the sub-task are removed after that.
 function restartIfStopping(taskDir) {
   if (readState(taskDir).stopReason === 'user') updateState(taskDir, { stopReason: 'restart' })
 }
 
 function recordStop(taskDir, reason) {
   if (['user', 'app-quit'].includes(readState(taskDir).stopReason)) return
-  if (reason !== 'restart') recordEvent(taskDir, { kind: 'run-stopped', reason })
+  if (!['restart', 'sub-task-deletion'].includes(reason)) recordEvent(taskDir, { kind: 'run-stopped', reason })
   updateState(taskDir, { stopReason: reason })
 }
 
@@ -298,16 +305,16 @@ function resumeTask(taskDir) {
 
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
-const stopAndWait = (dir) =>
+const stopAndWait = (dir, reason) =>
   new Promise((resolve) => {
     runs.get(dir).child.once('close', resolve)
-    stopAgent(dir)
+    stopAgent(dir, reason)
   })
 
 // An agent writes state files when it exits and may be started again right then.
-async function stopAgentsAndWait(isAffected) {
+async function stopAgentsAndWait(isAffected, reason) {
   const runningDirs = () => [...runs.keys()].filter(isAffected)
-  while (runningDirs().length) await Promise.all(runningDirs().map(stopAndWait))
+  while (runningDirs().length) await Promise.all(runningDirs().map((dir) => stopAndWait(dir, reason)))
 }
 
 async function deleteProject(projectsDir, projectDir) {
@@ -322,9 +329,23 @@ async function deleteTask(projectsDir, taskDir) {
   removeTask(projectsDir, directory)
 }
 
+// The stop reason changes if the user stops the task or closes the app meanwhile, then the agent must not continue.
+async function deleteSubTask(projectsDir, taskDir, subTaskId) {
+  deletableSubTask(projectsDir, taskDir, subTaskId)
+  await stopAgentsAndWait((dir) => path.resolve(dir) === path.resolve(taskDir), 'sub-task-deletion')
+  try {
+    recordChanges(taskDir)
+    removeSubTask(projectsDir, taskDir, subTaskId)
+    recordChanges(taskDir)
+  } finally {
+    if (readState(taskDir).stopReason === 'sub-task-deletion') startAgent(taskDir)
+  }
+}
+
 module.exports = {
   clarifyProject,
   deleteProject,
+  deleteSubTask,
   deleteTask,
   isRunning,
   resumeTask,

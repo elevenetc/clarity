@@ -6,6 +6,7 @@ const { beforeEach, test } = require('node:test')
 const {
   clarifyProject,
   deleteProject,
+  deleteSubTask,
   deleteTask,
   isRunning,
   resumeTask,
@@ -780,6 +781,127 @@ test('refused deletion of a task does not stop its agent', async () => {
   await assert.rejects(deleteTask(projectsDir(), store.projectDirOf(taskDir)), /Not a task directory/)
   await pause(600)
   assert.ok(isRunning(taskDir) && fs.existsSync(worktree))
+  assert.equal(state().stopReason, null)
+  await stopRun()
+})
+
+test('deleting a sub-task interrupts the agent, removes the files after its exit and continues with the others', async () => {
+  const file = path.join(taskDir, 'sub-task-a.json')
+  const worktree = path.join(taskDir, 'worktrees/a')
+  fs.mkdirSync(worktree, { recursive: true })
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'todo', dependsOn: ['a'] })
+  await startRun(`
+process.on('SIGTERM', () => setTimeout(() => {
+  fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify({ title: 'A', state: 'in_progress' }))
+  process.exit(143)
+}, 400))
+setInterval(() => {}, 1000)`)
+  const deletion = deleteSubTask(projectsDir(), taskDir, 'a')
+  assert.equal(state().stopReason, 'sub-task-deletion')
+  assert.ok(isRunning(taskDir) && fs.existsSync(file) && fs.existsSync(worktree))
+  await deletion
+  assert.ok(isRunning(taskDir) && !fs.existsSync(file) && !fs.existsSync(worktree))
+  assert.equal(state().status, 'running')
+  assert.equal(state().stopReason, null)
+  await until(() => callCount() === 2)
+  const { args, input } = calls()[1]
+  assert.equal(args[args.indexOf('--resume') + 1], 'session-1')
+  assert.match(input, /deleted these sub-tasks: a\. .* Do not create them again/)
+  assert.deepEqual(store.readTask(taskDir).subTasks.map(({ id, dependsOn }) => [id, dependsOn]), [['b', []]])
+  assert.deepEqual(taskEvents().slice(-2), [
+    { kind: 'sub-task', subTaskId: 'a', title: 'A', from: 'in_progress', to: null },
+    { kind: 'run-started', resumed: true, stoppedSubTasks: [] },
+  ])
+  await stopRun()
+})
+
+test('deleting a sub-task of a task that does not run only records it', async () => {
+  fakeClaude(success)
+  store.updateState(taskDir, { auto: false })
+  for (const id of ['a', 'b']) {
+    writeSubTask(id, { state: 'todo' })
+    store.addReply(taskDir, { subTaskId: id, kind: 'start' })
+  }
+  startAgent(taskDir)
+  await finished()
+  await deleteSubTask(projectsDir(), taskDir, 'a')
+  assert.ok(!isRunning(taskDir))
+  assert.equal(callCount(), 1)
+  assert.deepEqual(taskEvents().at(-1), { kind: 'sub-task', subTaskId: 'a', title: 'A', from: 'todo', to: null })
+
+  for (const run of [1, 2]) {
+    startAgent(taskDir)
+    await finished()
+    assert.match(calls()[run].input, /only the started sub-tasks: b\./)
+    assert.match(calls()[run].input, /deleted these sub-tasks: a\./)
+    assert.doesNotMatch(calls()[run].input, /<reply|undefined/)
+  }
+})
+
+test('deleted sub-task that was not in the log yet is recorded with its removal', async () => {
+  for (const id of ['a', 'b']) writeSubTask(id, { state: 'todo' })
+  await deleteSubTask(projectsDir(), taskDir, 'a')
+  const changes = taskEvents().filter(({ subTaskId }) => subTaskId === 'a')
+  assert.deepEqual(changes.map(({ from, to }) => [from, to]), [[null, 'todo'], ['todo', null]])
+})
+
+test('deleted sub-task is not named as postponed', async () => {
+  fakeClaude(success)
+  for (const id of ['a', 'b']) writeSubTask(id, { state: 'clarify' })
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'x' })
+  startAgent(taskDir)
+  await finished()
+  await deleteSubTask(projectsDir(), taskDir, 'a')
+  startAgent(taskDir)
+  await finished()
+  assert.match(calls()[1].input, /Mode: auto\. Implement all sub-tasks\.\n/)
+})
+
+test('deleting a sub-task while another one is being stopped starts the agent once', async () => {
+  for (const id of ['a', 'b', 'c']) writeSubTask(id, { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopSubTask(taskDir, 'a')
+  assert.equal(state().stopReason, 'restart')
+  await deleteSubTask(projectsDir(), taskDir, 'b')
+  await until(() => callCount() === 2)
+  assert.match(calls()[1].input, /stopped these sub-tasks: a\./)
+  assert.match(calls()[1].input, /deleted these sub-tasks: b\./)
+  await stopRun()
+  assert.equal(callCount(), 2)
+})
+
+test('deleting a sub-task does not continue a task that is being stopped by the user or the app', async () => {
+  for (const id of ['a', 'b', 'c']) writeSubTask(id, { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopTask(taskDir)
+  await deleteSubTask(projectsDir(), taskDir, 'a')
+  assert.ok(!isRunning(taskDir))
+  assert.equal(state().stopReason, 'user')
+  assert.deepEqual(state().stoppedSubTasks, ['b', 'c'])
+
+  await startRun(slowToStop)
+  const deletion = deleteSubTask(projectsDir(), taskDir, 'b')
+  stopAllAgents()
+  await deletion
+  assert.ok(!isRunning(taskDir))
+  assert.equal(state().stopReason, 'app-quit')
+  assert.equal(callCount(), 2)
+})
+
+test('refused deletion of a sub-task does not stop the agent, a failed one continues it', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  await startRun(slowToStop)
+  await assert.rejects(deleteSubTask(projectsDir(), taskDir, 'a'), /only sub-task/)
+  await assert.rejects(deleteSubTask(projectsDir(), taskDir, 'b'), /Unknown sub-task/)
+  assert.equal(state().stopReason, null)
+
+  writeSubTask('b', { state: 'todo' })
+  const deletion = deleteSubTask(projectsDir(), taskDir, 'b')
+  fs.rmSync(path.join(taskDir, 'sub-task-b.json'))
+  await assert.rejects(deletion, /Unknown sub-task/)
+  await until(() => callCount() === 2)
+  assert.ok(isRunning(taskDir))
   assert.equal(state().stopReason, null)
   await stopRun()
 })

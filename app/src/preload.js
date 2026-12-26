@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('clarity', {
   createProject: (sourceDir) => call('create-project', sourceDir),
   deleteProject: (projectDir) => call('delete-project', projectDir),
   deleteTask: (taskDir) => call('delete-task', taskDir),
+  deleteSubTask: (taskDir, subTaskId) => call('delete-sub-task', taskDir, subTaskId),
   copyText: (text) => call('copy-text', text),
   openDirectory: (directory) => call('open-directory', directory),
   openAttachment: (taskDir, name) => call('open-attachment', taskDir, name),

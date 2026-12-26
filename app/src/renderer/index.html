@@ -25,16 +25,7 @@
     </div>
     <header>
       <h1 id="task-title">No tasks yet</h1>
-      <div id="header-actions" hidden>
-        <button id="header-menu-button" class="icon-button" popovertarget="header-menu" aria-haspopup="dialog" title="Actions" aria-label="Actions"><svg class="icon"><use href="#i-more"/></svg></button>
-        <div id="header-menu" popover role="dialog" aria-label="Actions">
-          <button id="delete" class="danger" autofocus>Delete</button>
-          <div role="group" aria-labelledby="paths-title">
-            <h5 id="paths-title">Paths</h5>
-            <dl id="header-directories"></dl>
-          </div>
-        </div>
-      </div>
+      <div id="header-actions" hidden></div>
       <p id="task-error" class="error"></p>
     </header>
     <div id="tabs" role="tablist">
@@ -94,9 +85,10 @@
   <dialog id="sub-task-dialog">
     <form>
       <header>
-        <h2></h2>
         <p id="sub-task-state" class="muted"></p>
+        <div id="sub-task-actions"></div>
       </header>
+      <h2></h2>
       <dl id="sub-task-details"></dl>
       <p id="sub-task-description" class="text"></p>
       <textarea id="sub-task-brief" name="description" aria-label="Brief"></textarea>
@@ -153,7 +145,7 @@
       <p id="delete-text"></p>
       <dl>
         <dt>Deleted</dt>
-        <dd id="deleted-directory"></dd>
+        <dd id="deleted-paths"></dd>
         <dt>Source, kept</dt>
         <dd id="kept-directory"></dd>
       </dl>
