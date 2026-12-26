@@ -1,6 +1,6 @@
 const COLUMNS = [
-  ['todo', 'To do'],
   ['clarify', 'Clarify'],
+  ['todo', 'To do'],
   ['in_progress', 'In progress'],
   ['review', 'Review'],
   ['done', 'Done'],

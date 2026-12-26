@@ -123,6 +123,8 @@ the app is not counted, because its length is unknown. What is not known is left
 sub-tasks from before this feature. A commit that is gone from the repository, for example after a rebase, is shown as
 **Commit not found**.
 
+The board columns follow the life of a sub-task: `Clarify`, `To do`, `In progress`, `Review`, `Done`. `Clarify` comes
+first because its questions hold back the work, for a new project from a brief as for a task on existing code.
 The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
 name of its task. The arrow next to the project name collapses the project.
@@ -139,7 +141,7 @@ before this feature show only their creation and your replies until their next r
 view**, the options that apply to all task and project boards. **Hide completed** removes tasks with the status `Done`
 from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
-it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all six columns.
+it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all five columns.
 
 **Stop** in the bottom right corner of the **Spec** tab stops the agent while it writes the spec, the first one or a
 **Re-Spec**. Once the implementation has started, only **Stop All** in the same corner of the **Board** tab stops it. On
