@@ -52,8 +52,10 @@ npm test
    session with your answer, approval or change request. A card with a reply in flight stays in its column with a
    spinner. A `Clarify` card lists its questions. In its details each question has the agent's options, with its
    default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
-   once, a question without an answer stays open. After **Clarify** the session either implements the sub-task, moves it to `Done` if nothing is left to
-   build, or keeps it in `Clarify` with the remaining questions. Replies and starts sent while the agent works are
+   once, a question without an answer stays open. After **Clarify** the session either moves the sub-task to `To do`, also in auto mode, where it waits for
+   **Start**, moves it to `Done` if nothing is left to build, or keeps it in `Clarify` with the remaining questions. It
+   also updates the other cards the answer changes, and moves those it contradicts that are already in progress, in
+   review or done back to `Clarify` with the question whether to keep, redo or drop them. Replies and starts sent while the agent works are
    delivered after its current run.
 5. **Re-Spec** in the bottom right corner of the **Spec** tab rechecks the spec of a task that is not running and its
    `To do` and `Clarify` cards against the current code, for example after a rebase. The session updates or removes

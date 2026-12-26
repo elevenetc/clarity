@@ -508,7 +508,7 @@ test('accepts only the reply that the sub-task waits for', () => {
   assert.throws(() => store.addReply(taskDir, { subTaskId: 'b', kind: 'answer', text: 'x' }), /Unknown/)
   reply('answer', 'yes')
   assert.equal(store.readTask(taskDir).subTasks[0].replyPending, true)
-  assert.equal(store.readState(taskDir).replies[0].start, true)
+  assert.equal(store.readState(taskDir).replies[0].start, false)
   assert.throws(() => reply('answer', 'again'), /not processed/)
 })
 
@@ -577,6 +577,16 @@ test('last decision of the user overrides the task mode', () => {
   assert.equal(started(true, [later, { kind: 'start' }]), true)
   assert.equal(started(false, [{ kind: 'start' }, later]), false)
   assert.equal(started(false, [{ kind: 'start' }, { kind: 'changes' }]), true)
+})
+
+test('answer leaves the sub-task unstarted, also in auto mode', () => {
+  for (const auto of [true, false]) {
+    const taskDir = createTask({ description: `x${auto}`, auto })
+    writeSubTask(taskDir, 'a', { state: 'clarify' })
+    store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'Q1: Go' })
+    writeSubTask(taskDir, 'a', { state: 'todo' })
+    assert.equal(store.readTask(taskDir).subTasks[0].started, false)
+  }
 })
 
 test('sent reply is pending until the agent updates the sub-task', () => {

@@ -195,14 +195,20 @@ removed.
   the user left without an answer is still open. Move answered questions of the spec to its decisions, update the
   sub-task description with them, then decide on one outcome. The app shows the reply as pending until the sub-task file
   changes, so always rewrite the file, even if the state stays the same.
-  - Clear and there is something to build: clear `note` and `questions`, set `todo` and continue with phase 2. Rename a
-    sub-task named after the decision to what it builds now, for example "Initialize Kotlin project", and update the
-    titles and descriptions of other sub-tasks that the answer changes. If the sub-task already has a worktree, continue
-    there. If the answer says to redo it, delete its worktree and branch, and start over from the current base branch.
+  - Clear and there is something to build: clear `note` and `questions`, set `todo`. Rename a sub-task named after the
+    decision to what it builds now, for example "Initialize Kotlin project". The mode leaves it in `todo` until the user
+    starts it. Once started, continue in its worktree if it has one. If the answer says to redo it, delete its worktree
+    and branch, and start over from the current base branch.
   - Clear, but nothing is left to build: delete its worktree and branch if it has them, clear `questions`, set `done`
     with the reason in `note`.
   - Still unclear: keep `clarify` and replace `questions` with the remaining ones.
   If the answer says to drop the sub-task, remove it instead.
+
+  Then check the answer against every other sub-task, before you implement anything:
+  - `todo` and `clarify`: update `title`, `description`, `dependsOn`, `note` and `questions` where the answer changes them.
+    A question the answer settles: clear `note` and `questions`, set `todo`.
+  - `in_progress`, `review` and `done` whose work the answer contradicts: set `clarify` and ask in `questions` whether to
+    keep, redo or drop it. Keep their branches and worktrees, never undo merged commits on your own.
 - `approve`: merge it as in "Ready" of phase 2.
 - `changes`: set `in_progress`, let a subagent fix it in the same worktree with a new commit, then decide again.
 

@@ -296,14 +296,23 @@ test('every message states what may be implemented', async () => {
   assert.match(await run(), /only the started sub-tasks: a\./)
 })
 
-test('answer lets the sub-task be implemented once it is clear, also in manual mode', async () => {
+test('answered sub-task waits in todo for a start, in manual mode', async () => {
   fakeClaude(success)
   store.updateState(taskDir, { auto: false })
   fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'clarify' }))
-  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'x', start: false })
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'x', start: true })
   startAgent(taskDir)
   await finished()
-  assert.match(calls().at(-1).input, /only the started sub-tasks: a\./)
+  assert.match(calls().at(-1).input, /No sub-task is started: do not implement anything\./)
+})
+
+test('answered sub-task waits in todo for a start, in auto mode', async () => {
+  fakeClaude(success)
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'clarify' }))
+  store.addReply(taskDir, { subTaskId: 'a', kind: 'answer', text: 'x' })
+  startAgent(taskDir)
+  await finished()
+  assert.match(calls().at(-1).input, /Implement all sub-tasks except: a\. Leave these in todo\./)
 })
 
 const taskEvents = () => readTaskEvents(taskDir).map(({ at, ...event }) => event)

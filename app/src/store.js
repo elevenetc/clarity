@@ -329,8 +329,8 @@ function isRechecking({ replies }, subTasks) {
   return Boolean(recheck) && !subTasks.some(({ state, updatedAt }) => !RECHECKED_STATES.includes(state) && updatedAt > recheck.at)
 }
 
-// The user's last word on each sub-task: implement it, or leave it in todo. An answer starts the sub-task once it is
-// clear, older replies may still carry `start: false`.
+// The user's last word on each sub-task: implement it, or leave it in todo. An answer leaves it in todo, because it may
+// change other sub-tasks: the user starts it after checking the board.
 function startDecisions(replies) {
   return new Map(
     replies
@@ -432,7 +432,7 @@ function addReply(taskDir, { subTaskId, kind, text }, now = Date.now()) {
   if (kind === 'resume' && !subTask.stopped) throw new Error('Sub-task is not stopped')
   const message = (text ?? '').trim()
   if (!KINDS_WITHOUT_TEXT.includes(kind) && !message) throw new Error('Reply is empty')
-  const start = kind === 'answer' ? true : undefined
+  const start = kind === 'answer' ? false : undefined
   const reply = { subTaskId, kind, text: message, start, at: now, status: 'queued' }
   return updateState(taskDir, ({ replies, stoppedSubTasks = [] }) => ({
     replies: [...replies, reply],
