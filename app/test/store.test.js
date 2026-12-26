@@ -168,12 +168,20 @@ test('new project file creates one manual task with the brief attached', () => {
 test('new project task gets the project spec attached first, under a fixed name', () => {
   fs.writeFileSync(path.join(sourceDir, 'project-spec.md'), 'brief')
   const projectDir = writeNewProject({ description: 'Implement my-service', files: ['project-spec.md'] })
-  fs.writeFileSync(store.specOf(projectDir), '# my-service')
+  fs.writeFileSync(path.join(projectDir, 'spec.md'), '# my-service')
 
   const taskDir = store.createNewProjectTask(projectsDir, projectDir)
   assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.md', 'project-spec-2.md'])
   assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec.md'), 'utf8'), '# my-service')
   assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec-2.md'), 'utf8'), 'brief')
+})
+
+test('new project task gets a JSON project spec under its extension', () => {
+  const projectDir = writeNewProject({ description: 'Implement my-service' })
+  fs.writeFileSync(store.specOf(projectDir), '{"title": "my-service"}')
+
+  const taskDir = store.createNewProjectTask(projectsDir, projectDir)
+  assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.json'])
 })
 
 test('new project file may name only files inside the project', () => {
@@ -806,9 +814,10 @@ test('creates a project without tasks and finds its spec', () => {
   assert.deepEqual(project().tasks, [])
   assert.equal(project().spec, null)
   assert.equal(store.readSpec(projectDir), null)
-  fs.writeFileSync(store.specOf(projectDir), '# Spec')
+  fs.writeFileSync(store.specOf(projectDir), JSON.stringify({ title: 'Spec', goal: 'Echo' }))
   assert.equal(project().spec, store.specOf(projectDir))
-  assert.equal(store.readSpec(projectDir), '# Spec')
+  assert.equal(store.readSpec(projectDir).format, 'json')
+  assert.equal(store.readSpec(projectDir).spec.title, 'Spec')
   assert.throws(() => store.createProject(projectsDir, 'relative'), /absolute/)
 })
 
@@ -862,4 +871,24 @@ test('keeps a project whose directory contains the sources of any project', () =
     assert.throws(() => store.removeProject(projectsDir, projectDir), /contains the sources/)
   }
   assert.ok(fs.existsSync(worktree))
+})
+
+test('reads a Markdown spec of a task from before spec.json, the JSON one wins', () => {
+  const taskDir = createTask()
+  fs.writeFileSync(path.join(taskDir, 'spec.md'), '# Old')
+  assert.equal(store.existingSpecOf(taskDir), path.join(taskDir, 'spec.md'))
+  assert.deepEqual(store.readSpec(taskDir), { format: 'md', text: '# Old' })
+
+  fs.writeFileSync(store.specOf(taskDir), JSON.stringify({ title: 'New' }))
+  assert.equal(store.existingSpecOf(taskDir), store.specOf(taskDir))
+  assert.equal(store.readSpec(taskDir).spec.title, 'New')
+})
+
+test('a broken JSON spec is returned as text with the error', () => {
+  const taskDir = createTask()
+  fs.writeFileSync(store.specOf(taskDir), '{"title": ')
+  const { format, error, text } = store.readSpec(taskDir)
+  assert.equal(format, 'json')
+  assert.match(error, /^Cannot read the spec/)
+  assert.equal(text, '{"title": ')
 })

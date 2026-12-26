@@ -25,7 +25,7 @@ function writeAt(file, text, at) {
 
 const writeSubTask = (slug, state, at = CREATED_AT + 1000) =>
   writeAt(subTaskFile(slug), JSON.stringify({ title: `Add ${slug}`, state }), at)
-const writeSpec = (at) => writeAt(store.specOf(taskDir), '# Echo service', at)
+const writeSpec = (at) => writeAt(store.specOf(taskDir), '{"title": "Echo service"}', at)
 
 const eventsOf = (kind) => readTaskEvents(taskDir).filter((event) => event.kind === kind)
 const transitions = () => eventsOf('sub-task').map(({ subTaskId, from, to }) => [subTaskId, from, to])
@@ -185,4 +185,10 @@ test('spec is rechecked only while a request to clarify again is being processed
   runWith('handled', CREATED_AT + 4000)
   runWith('queued', CREATED_AT + 6000)
   assert.deepEqual(specChanges(), ['written', 'rechecked', 'updated', 'updated'])
+})
+
+test('Markdown spec of a task from before spec.json is recorded too', () => {
+  writeAt(path.join(taskDir, 'spec.md'), '# Echo service', CREATED_AT + 1000)
+  recordChanges(taskDir)
+  assert.deepEqual(specChanges(), ['written'])
 })

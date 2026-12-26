@@ -2,6 +2,7 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { parseSpec } = require('./spec')
 
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
@@ -21,7 +22,10 @@ const DEFAULT_SETTINGS = {
 // Clarity home, projects and tasks are all directories with a state.json, identified by their path.
 const stateFile = (directory) => path.join(directory, 'state.json')
 const projectDirOf = (taskDir) => path.resolve(taskDir, '../..')
-const specOf = (directory) => path.join(directory, 'spec.md')
+const specOf = (directory) => path.join(directory, 'spec.json')
+const legacySpecOf = (directory) => path.join(directory, 'spec.md')
+// Tasks from before `spec.json` keep their `spec.md`.
+const existingSpecOf = (directory) => [specOf(directory), legacySpecOf(directory)].find((file) => fs.existsSync(file)) ?? null
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 const attachmentsDirOf = (taskDir) => path.join(taskDir, 'attachments')
 
@@ -43,7 +47,17 @@ function newTaskId(title, now) {
   return `${timestamp}-${slugify(title)}`
 }
 
-const readSpec = (directory) => (fs.existsSync(specOf(directory)) ? fs.readFileSync(specOf(directory), 'utf8') : null)
+function readSpec(directory) {
+  const file = existingSpecOf(directory)
+  if (!file) return null
+  const text = fs.readFileSync(file, 'utf8')
+  if (file === legacySpecOf(directory)) return { format: 'md', text }
+  try {
+    return { format: 'json', spec: parseSpec(text) }
+  } catch (error) {
+    return { format: 'json', error: `Cannot read the spec: ${error.message}`, text }
+  }
+}
 
 const readState = (directory) => JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
 
@@ -185,7 +199,10 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
 }
 
 const newProjectFileOf = (projectDir) => path.join(projectDir, 'new-project.json')
-const PROJECT_SPEC = 'project-spec.md'
+function projectSpecAttachments(projectDir) {
+  const file = existingSpecOf(projectDir)
+  return file ? [{ name: `project-spec${path.extname(file)}`, path: file }] : []
+}
 
 function briefAttachment(sourceDir, file) {
   const source = path.resolve(sourceDir, String(file))
@@ -198,8 +215,7 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   const { path: sourceDir, newProjectTask } = readState(projectDir)
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const projectSpec = fs.existsSync(specOf(projectDir)) ? [{ name: PROJECT_SPEC, path: specOf(projectDir) }] : []
-  const attachments = [...projectSpec, ...files.map((brief) => briefAttachment(sourceDir, brief))]
+  const attachments = [...projectSpecAttachments(projectDir), ...files.map((brief) => briefAttachment(sourceDir, brief))]
   const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
@@ -379,8 +395,7 @@ function listStateDirs(parent) {
 
 function readProject(projectDir) {
   const tasks = listStateDirs(path.join(projectDir, 'tasks')).sort().reverse().map(readTask)
-  const spec = fs.existsSync(specOf(projectDir)) ? specOf(projectDir) : null
-  return { ...readState(projectDir), dir: projectDir, spec, tasks }
+  return { ...readState(projectDir), dir: projectDir, spec: existingSpecOf(projectDir), tasks }
 }
 
 function listProjects(projectsDir) {
@@ -525,6 +540,7 @@ module.exports = {
   describeDraft,
   describeSubTask,
   detachFromDraft,
+  existingSpecOf,
   hasWorkLeft,
   implementDraft,
   listProjects,

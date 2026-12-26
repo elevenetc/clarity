@@ -60,7 +60,7 @@ npm test
 5. **Re-Spec** in the bottom right corner of the **Spec** tab rechecks the spec of a task that is not running and its
    `To do` and `Clarify` cards against the current code, for example after a rebase. The session updates or removes
    outdated cards, then continues as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in
-   the task's `spec.md`.
+   the task's spec.
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. A task shows
 the first of `Clarify`, `Review`, `In progress`, `To do`, `Done` that any of
@@ -74,12 +74,12 @@ writing the project spec. If there are more than 3, each color that applies keep
 and other stopped tasks have no dot.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
-existing project to `spec.md` in the project directory. Until it is written, the center of the **Spec** tab shows
+existing project to `spec.json` in the project directory. Until it is written, the center of the **Spec** tab shows
 "Writing the spec…". **Re-Spec** in that tab rewrites the spec.
 
 If the directory has no code yet, only a brief of what to build, such as a README or a PDF, the agent also writes
 `new-project.json` to the project directory. The app then creates one task from it, named `Implement <project name>`,
-with the brief files and the project spec, as `project-spec.md`, attached and **Start implementation automatically** off.
+with the brief files and the project spec, as `project-spec.json`, attached and **Start implementation automatically** off.
 Its agent writes the spec and splits it into sub-tasks in `ToDo` and `Clarify`, but builds nothing until you start them.
 Blocking questions of the project spec stay blocking: a question that concerns the whole project, such as the stack,
 becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not create a second
@@ -108,7 +108,10 @@ project they cover all its tasks, including those hidden by **Hide completed**. 
 is not running, the icons in the sidebar do.
 
 The **Spec** tab of a task starts with the brief: its description as you wrote it and the attached files, click a file to
-open it in its default app. The spec, or the progress of writing it, follows.
+open it in its default app. The spec, or the progress of writing it, follows. The agent writes the spec as `spec.json`
+and the app shows it with the sections of `/clarify`: open questions under `Unclear`, answered and moot ones under
+`Decisions`. Tasks from before `spec.json` keep their `spec.md`. A spec that is not valid JSON is shown as text with the
+error.
 
 The **Spec** tab of a draft shows only the brief, with the description in a text field. Changes are saved as you type, and
 the task is renamed after the new first line. A blank description is not saved: the last text is kept, and **Implement**
@@ -175,7 +178,7 @@ would need a prompt is denied. Use it on code you trust.
   projects/
     <directory-name>-<path-hash>/
       state.json
-      spec.md
+      spec.json
       new-project.json
       tasks/
         <task-id>/
@@ -196,7 +199,7 @@ would need a prompt is denied. Use it on code you trust.
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
 | `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task |
-| `spec.md`              | agent      | Output of `/clarify`, in a project or a task                       |
+| `spec.json`            | agent      | Output of `/clarify`, in a project or a task, see `skill/spec.schema.json`. Older tasks have `spec.md` |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
 | `worktrees/<slug>/`    | agent      | Removed after merge                                                |
 | `agent.log`            | app        | Raw output of `claude`                                             |

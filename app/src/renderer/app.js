@@ -414,8 +414,86 @@ function attachedFiles({ dir, attachments, isDraft }) {
 
 const sectionTitle = (textContent) => element('h5', { className: 'section-title', textContent })
 
+const markdownBlock = (text) => element('div', { innerHTML: markdown.parse(text) })
+const textCell = (tag, textContent) => element(tag, { textContent })
+
+function specTable(headers, rows) {
+  const head = element('thead', {}, element('tr', {}, ...headers.map((header) => textCell('th', header))))
+  const body = element('tbody', {}, ...rows.map((cells) => element('tr', {}, ...cells.map((cell) => textCell('td', cell)))))
+  return element('table', {}, head, body)
+}
+
+const specSection = (title, nodes) => (nodes.length ? [textCell('h2', title), ...nodes] : [])
+
+function optionItem({ text, default: isDefault, why }) {
+  const hint = isDefault ? ` (default${why ? ` — ${why}` : ''})` : ''
+  return textCell('li', `${text}${hint}`)
+}
+
+function openQuestionItem({ id, text, options, status, answer }) {
+  const assumed = status === 'assumed' && answer ? ` — assumed: ${answer}` : ''
+  const item = element('li', {}, element('strong', { textContent: `${id}.` }), ` ${text}${assumed}`)
+  if (status === 'open' && options.length) item.append(element('ul', {}, ...options.map(optionItem)))
+  return item
+}
+
+function decisionItem({ id, text, status, answer, derivedFrom }) {
+  const outcome = status === 'obsolete' ? `moot${derivedFrom ? ` after ${derivedFrom}` : ''}` : answer ?? ''
+  const derived = status === 'answered' && derivedFrom ? ` (derived from ${derivedFrom})` : ''
+  return element('li', { title: text }, element('strong', { textContent: `${id}:` }), ` ${outcome}${derived}`)
+}
+
+const itemList = (items, toItem) => (items.length ? [element('ul', {}, ...items.map(toItem))] : [])
+
+function unclearNodes(questions) {
+  const blocking = questions.filter(({ status }) => status === 'open')
+  const nonBlocking = questions.filter(({ status }) => status === 'assumed')
+  return [
+    textCell('h3', 'Blocking'),
+    ...(blocking.length ? itemList(blocking, openQuestionItem) : [textCell('p', 'No blocking questions.')]),
+    textCell('h3', 'Non-blocking'),
+    ...(nonBlocking.length ? itemList(nonBlocking, openQuestionItem) : [textCell('p', 'No non-blocking questions.')]),
+  ]
+}
+
+function stepItem({ text, doneWhen, size }) {
+  const item = textCell('li', doneWhen ? `${text} — done when ${doneWhen}` : text)
+  if (size) item.append(' ', complexityBadge(size))
+  return item
+}
+
+function jsonSpecNodes(content) {
+  const sources = [content.sources.join(', '), content.clarified && `Clarified: ${content.clarified}`].filter(Boolean)
+  const decisions = content.questions.filter(({ status }) => ['answered', 'obsolete'].includes(status))
+  return [
+    ...(content.title ? [textCell('h1', content.title)] : []),
+    ...(sources.length ? [textCell('p', `Sources: ${sources.join(' · ')}`)] : []),
+    ...specSection('Goal', content.goal ? [markdownBlock(content.goal)] : []),
+    ...specSection('Actors', content.actors.length
+      ? [specTable(['Actor', 'Kind', 'Role'], content.actors.map(({ name, kind, role }) => [name, kind ?? '', role]))]
+      : []),
+    ...specSection('Entities', content.entities.length
+      ? [specTable(['Entity', 'Properties / constraints', 'Notes'], content.entities.map(({ name, properties, notes }) => [name, properties, notes]))]
+      : []),
+    ...specSection('Flows', content.flows.flatMap(({ id, title, body }) => [
+      textCell('h3', [id && `${id}.`, title].filter(Boolean).join(' ')),
+      markdownBlock(body),
+    ])),
+    ...specSection('Implementation steps', content.steps.length ? [element('ol', {}, ...content.steps.map(stepItem))] : []),
+    ...specSection('Unclear', unclearNodes(content.questions)),
+    ...specSection('Decisions', itemList(decisions, decisionItem)),
+    ...specSection('Changes', itemList(content.changes, ({ date, summary }) => textCell('li', [date, summary].filter(Boolean).join(': ')))),
+  ]
+}
+
+function specDocument({ format, spec: content, text, error }) {
+  if (error) return element('div', {}, element('p', { className: 'error', textContent: error }), element('pre', { className: 'text', textContent: text }))
+  if (format === 'json') return element('div', { className: 'markdown' }, ...jsonSpecNodes(content))
+  return element('div', { className: 'markdown', innerHTML: markdown.parse(text) })
+}
+
 function specBody({ isWritingSpec }) {
-  if (spec.text !== null) return element('div', { className: 'markdown', innerHTML: markdown.parse(spec.text) })
+  if (spec.file) return specDocument(spec.file)
   if (isWritingSpec) return element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
   return element('p', { className: 'muted', textContent: 'No spec yet' })
 }
@@ -757,13 +835,13 @@ async function refresh() {
   }
   const dir = selectedDir()
   const showsResults = currentTab(selectedView(projectInView())) === 'result'
-  const [text, events, entries] = await Promise.all([
+  const [specFile, events, entries] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     showsResults && window.clarity.readResults(dir),
   ])
   if (dir !== selectedDir()) return
-  spec = { dir, text }
+  spec = { dir, file: specFile }
   taskEvents = events && { dir, events }
   if (entries) results = { dir, entries }
   render()

@@ -1,6 +1,6 @@
 ---
 name: clarify
-description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown spec with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of these requirements", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on a spec this skill wrote earlier ("Q2: ...", "answer Q3", "add to the spec ...", "add question ...").
+description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown or JSON spec with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of these requirements", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on a spec this skill wrote earlier ("Q2: ...", "answer Q3", "add to the spec ...", "add question ...").
 ---
 
 # Clarify
@@ -151,7 +151,8 @@ Rules:
 
 ## 4. Write the file
 
-Use the template in `template.md`.
+The output format follows the extension of the output file: `.json` uses `spec.schema.json` (see **JSON format**),
+anything else the template in `template.md`. Without a user-given path, write Markdown.
 
 Location (first match wins):
 
@@ -165,6 +166,29 @@ Decisions and Changes) and say so.
 
 Omit `## Decisions` on first write; add it with the first resolved question. Omit `## Changes` on first write; add it
 (after Decisions) with the first `extend` change.
+
+### JSON format
+
+Same content and rules as the Markdown spec, as data. Write the complete, valid file every time.
+
+| Markdown                                   | JSON                                                                        |
+|--------------------------------------------|-----------------------------------------------------------------------------|
+| `Sources:` line, date                      | `sources`, `clarified`                                                      |
+| Goal, Actors, Entities                     | `goal` (Markdown), `actors`, `entities`                                     |
+| Flow `F<n>`                                | `flows[]`: `body` holds the numbered list or the mermaid block as Markdown |
+| Implementation step `... — done when · mid` | `steps[]`: `text`, `doneWhen`, `size`                                     |
+| Blocking question                          | `blocking: true`, `status: "open"`, `answer: null`, `source: null`          |
+| Non-blocking question, `assumed: <default>` | `blocking: false`, `status: "assumed"`, `answer`: the default, `source: "default"` |
+| Option `(default — why)`                   | `options[]` with `default: true` and `why`                                  |
+| Moved to Decisions as `Q<n>: <answer>`      | stays in `questions`: `status: "answered"`, `answer`, `source`: `user`, `code` or `task:<id>` |
+| `(derived from Q<n>)`                      | `derivedFrom: "Q<n>"`                                                       |
+| `moot after Q<n>`                          | `status: "obsolete"`, `answer: null`, `derivedFrom: "Q<n>"`                 |
+| `## Changes` line                          | `changes[]`                                                                 |
+
+- Never remove a question: change its `status`. IDs keep counting from the highest one in `questions`.
+- `(inferred)` marks stay in the text fields. Omit empty arrays except `questions`. No placeholder texts.
+- Wherever the steps below say "move to Decisions", "record under Decisions" or "leave an emptied subsection", apply the
+  mapping above instead.
 
 ## 5. Resolve questions (interactive)
 

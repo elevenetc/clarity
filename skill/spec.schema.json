@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Clarify spec",
+  "type": "object",
+  "required": ["title", "sources", "clarified", "goal", "questions"],
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string" },
+    "sources": {
+      "description": "Ticket IDs, files, links, or `project <absolute path>` (plus commit hash) in project mode",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "clarified": { "description": "Date of the last change, YYYY-MM-DD", "type": "string", "format": "date" },
+    "goal": { "description": "Markdown, 1–3 sentences", "type": "string" },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "role"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "enum": ["human", "service", "external", "scheduler"] },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "properties"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "properties": { "description": "Fields, types, limits, formats", "type": "string" },
+          "notes": { "description": "Relations, new vs existing", "type": "string" }
+        }
+      }
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^F[0-9]+$" },
+          "title": { "type": "string" },
+          "body": { "description": "Markdown: a numbered list or a mermaid code block", "type": "string" }
+        }
+      }
+    },
+    "steps": {
+      "description": "Implementation steps, never in project mode",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "doneWhen", "size"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^S[0-9]+$" },
+          "text": { "type": "string" },
+          "doneWhen": { "type": "string" },
+          "size": { "enum": ["easy", "mid", "hard"] }
+        }
+      }
+    },
+    "questions": {
+      "description": "All questions ever asked, in ID order. Never remove one, change its status instead.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "blocking", "text", "options", "status", "answer", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^Q[0-9]+$" },
+          "blocking": { "type": "boolean" },
+          "priority": { "description": "1 is the most important", "type": "integer", "minimum": 1 },
+          "text": { "type": "string" },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["text"],
+              "additionalProperties": false,
+              "properties": {
+                "text": { "type": "string" },
+                "default": { "description": "At most one option is the default", "type": "boolean" },
+                "why": { "description": "Why it is the default, a few words", "type": "string" }
+              }
+            }
+          },
+          "status": {
+            "description": "open: blocking and unanswered. assumed: non-blocking, the default is taken. answered: decided. obsolete: moot.",
+            "enum": ["open", "assumed", "answered", "obsolete"]
+          },
+          "answer": { "description": "The decision or the assumed default, null while open or obsolete", "type": ["string", "null"] },
+          "source": {
+            "description": "Who settled it: user, default, code (evidence), task:<task id>. null while open.",
+            "type": ["string", "null"],
+            "pattern": "^(user|default|code|task:.+)$"
+          },
+          "derivedFrom": { "description": "ID of the question whose answer settled or obsoleted this one", "type": "string" }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "summary"],
+        "additionalProperties": false,
+        "properties": {
+          "date": { "type": "string", "format": "date" },
+          "summary": { "type": "string" }
+        }
+      }
+    }
+  }
+}

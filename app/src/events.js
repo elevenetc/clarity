@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { parseEvent } = require('./log')
-const { readState, readTask, specOf } = require('./store')
+const { existingSpecOf, readState, readTask } = require('./store')
 
 const eventsFile = (taskDir) => path.join(taskDir, 'events.jsonl')
 
@@ -44,7 +44,8 @@ function allDoneEvents(events, changes, { subTasks, problems }) {
 }
 
 function specEvents(taskDir, events, { replies }) {
-  const stats = fs.statSync(specOf(taskDir), { throwIfNoEntry: false })
+  const file = existingSpecOf(taskDir)
+  const stats = file && fs.statSync(file, { throwIfNoEntry: false })
   if (!stats) return []
   const isSpec = ({ kind }) => kind === 'spec'
   const at = modifiedAt(stats.mtimeMs)

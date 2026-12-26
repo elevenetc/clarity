@@ -11,7 +11,7 @@ task. Never push, never rewrite existing commits, never touch the user's uncommi
 
 - Source directory: `{{SOURCE_DIR}}`
 - Task directory: `{{TASK_DIR}}`
-- Spec: `{{TASK_DIR}}/spec.md`
+- Spec: `{{SPEC}}`. A `.json` spec follows `spec.schema.json` of the `clarify` skill: edit its fields, keep it valid.
 - Task name: `{{TASK_DIR}}/title.txt`
 - Attachments: `{{TASK_DIR}}/attachments/`, only if the user attached files to the task
 - Sub-task state: `{{TASK_DIR}}/sub-task-<slug>.json`, one file per sub-task
@@ -73,7 +73,7 @@ right before you start the sub-task and before every write to it. Base each chan
 never restore an older one. If it differs from the spec, the description wins.
 
 To remove a sub-task, delete its worktree and branch if it has them, then its file. Drop its slug from `dependsOn` of the
-others and add a line with the reason under `## Changes` in the spec. Never reuse a removed slug, and ignore it if the
+others and add the reason to the changes of the spec (`changes` in JSON, `## Changes` in Markdown). Never reuse a removed slug, and ignore it if the
 mode still names it. If no sub-task would be left, keep the file: set `done` with the reason in `note`.
 
 ## Mode
@@ -192,7 +192,8 @@ removed.
 - `resume`: the user had stopped this sub-task. Continue it in its existing worktree with what is already there, or create
   the worktree if it has none. Check what the worktree already has and pass that on to the new subagent.
 - `answer`: one line per question, `<id or question>: <chosen option or own text>`, then an optional comment. A question
-  the user left without an answer is still open. Move answered questions of the spec to its decisions, update the
+  the user left without an answer is still open. Record answered questions in the spec (JSON: `status: "answered"`,
+  `answer`, `source: "user"`; Markdown: move them to its decisions), update the
   sub-task description with them, then decide on one outcome. The app shows the reply as pending until the sub-task file
   changes, so always rewrite the file, even if the state stays the same.
   - Clear and there is something to build: clear `note` and `questions`, set `todo`. Rename a sub-task named after the

@@ -325,7 +325,7 @@ test('run records its start, the changes behind each tool result and its end', a
   const todo = JSON.stringify({ title: 'Add echo', state: 'todo' })
   const done = JSON.stringify({ title: 'Add echo', state: 'done' })
   fakeClaude(`
-${writeInTask('spec.md', '# Echo service')}
+${writeInTask('spec.json', '{}')}
 ${toolResult}
 setTimeout(() => { ${writeInTask('sub-task-echo.json', todo)}; ${toolResult} }, 300)
 setTimeout(() => { ${writeInTask('sub-task-echo.json', done)}; ${success} }, 1000)`)
@@ -350,15 +350,30 @@ test('run that rechecks the spec on request records it', async () => {
   startAgent(taskDir)
   await finished()
   const yesterday = Date.now() / 1000 - 86400
-  fs.writeFileSync(store.specOf(taskDir), '# Echo service')
+  fs.writeFileSync(store.specOf(taskDir), '{}')
   fs.utimesSync(store.specOf(taskDir), yesterday, yesterday)
   fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'todo' }))
   store.requestClarification(taskDir)
-  fakeClaude(`${writeInTask('spec.md', '# Echo service v2')}\n${success}`)
+  fakeClaude(`${writeInTask('spec.json', '{"title": "v2"}')}\n${success}`)
   startAgent(taskDir)
   await finished()
   const specEvents = taskEvents().filter(({ kind }) => kind === 'spec')
   assert.deepEqual(specEvents.map(({ change }) => change), ['written', 'rechecked'])
+})
+
+const systemPromptOf = ({ args }) => args[args.indexOf('--append-system-prompt') + 1]
+
+test('agent gets spec.json as the spec, or the spec.md of a task from before it', async () => {
+  fakeClaude(success)
+  startAgent(taskDir)
+  await finished()
+  fs.writeFileSync(path.join(taskDir, 'spec.md'), '# Echo service')
+  startAgent(taskDir)
+  await finished()
+  const [first, second] = calls().map(systemPromptOf)
+  assert.ok(first.includes(`Spec: \`${store.specOf(taskDir)}\``))
+  assert.ok(second.includes(`Spec: \`${path.join(taskDir, 'spec.md')}\``))
+  assert.ok(!second.includes('{{SPEC}}'))
 })
 
 test('changes made between runs are recorded before the next start', async () => {

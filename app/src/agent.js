@@ -9,6 +9,7 @@ const {
   attachmentPaths,
   createNewProjectTask,
   deletableProjectDir,
+  existingSpecOf,
   hasWorkLeft,
   listSubTaskIds,
   markAllStopped,
@@ -35,7 +36,12 @@ const runs = new Map()
 const isRunning = (taskDir) => runs.has(taskDir)
 
 function systemPrompt(taskDir, state) {
-  const values = { SOURCE_DIR: sourceDirOf(taskDir), TASK_DIR: taskDir, TASK_ID: state.id }
+  const values = {
+    SOURCE_DIR: sourceDirOf(taskDir),
+    TASK_DIR: taskDir,
+    TASK_ID: state.id,
+    SPEC: existingSpecOf(taskDir) ?? specOf(taskDir),
+  }
   return ORCHESTRATOR_PROMPT.replace(/{{(\w+)}}/g, (_, name) => values[name])
 }
 

@@ -32,6 +32,7 @@ things out.
 | `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
+| `src/spec.js`         | Reads `spec.json`, drops broken items                                     |
 | `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
 | `src/renderer/`       | UI without a framework, polls the board every second                      |
 
@@ -71,14 +72,17 @@ things out.
   `state.json`).
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
-- Spec sections: `skill/SKILL.md` and `skill/template.md`.
+- Spec sections: `skill/SKILL.md`, `skill/template.md` and `skill/spec.schema.json`, read by `spec.js` and rendered by
+  `jsonSpecNodes` in `renderer/app.js`. The skill writes JSON when its output file ends with `.json`, the app always asks
+  for `spec.json`. `existingSpecOf` in `store.js` falls back to the `spec.md` of older tasks and projects, and
+  `{{SPEC}}` in `orchestrator.md` is that file.
 
 ## Conventions
 
 - Prefer functions over classes. Keep state in files, not in memory, unless it belongs to a running process.
 - Do not comment self-explanatory code.
 - Do not add more runtime dependencies without a strong reason.
-- Render user and agent text with `textContent`, never as HTML. The only exception is `spec.md`, rendered with `marked`
-  with raw HTML escaped.
-- Cover changes in `store.js`, `agent.js`, `events.js`, `log.js` and `result.js` with tests.
+- Render user and agent text with `textContent`, never as HTML. The only exceptions are the Markdown fields of `spec.json`
+  (`goal`, `body` of flows) and the `spec.md` of older tasks, rendered with `marked` with raw HTML escaped.
+- Cover changes in `store.js`, `agent.js`, `events.js`, `log.js`, `result.js` and `spec.js` with tests.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.
