@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
-const { readSubTaskLog } = require('../src/log')
+const { readSubTaskLog, readTaskCost } = require('../src/log')
 
 let taskDir
 
@@ -101,4 +101,25 @@ test('keeps the latest entries of a long log', async () => {
   const { entries } = await readSubTaskLog(taskDir, 'echo')
   assert.equal(entries.length, 500)
   assert.deepEqual(entries.at(-1), { kind: 'text', text: 'step 599' })
+})
+
+test('task cost counts only the last reported total per session', async () => {
+  const result = (session_id, total_cost_usd) => ({ type: 'result', session_id, total_cost_usd })
+  writeLog(
+    result('first', 1),
+    result('first', 2.25),
+    result('second', 0.5),
+    { ...result('child', 1), parent_tool_use_id: 'agent' },
+    result('second', 'invalid'),
+    '{"total_cost_usd":',
+  )
+  assert.equal(await readTaskCost(taskDir), 2.75)
+})
+
+test('task cost distinguishes missing reports from zero cost', async () => {
+  assert.equal(await readTaskCost(taskDir), null)
+  writeLog({ type: 'result' })
+  assert.equal(await readTaskCost(taskDir), null)
+  writeLog({ type: 'result', total_cost_usd: 0 })
+  assert.equal(await readTaskCost(taskDir), 0)
 })

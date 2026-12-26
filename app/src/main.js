@@ -15,7 +15,7 @@ const {
   stopTask,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
-const { readSubTaskLog } = require('./log')
+const { readSubTaskLog, readTaskCost } = require('./log')
 const { readResults, readSubTaskDuration } = require('./result')
 const {
   addReply,
@@ -117,7 +117,10 @@ function registerHandlers() {
   handle('read-sub-task-log', readSubTaskLog)
   handle('read-sub-task-duration', readSubTaskDuration)
   handle('read-task-events', readTaskEvents)
-  handle('read-results', readResults)
+  handle('read-results', async (taskDir) => {
+    const [entries, cost] = await Promise.all([readResults(taskDir), readTaskCost(taskDir)])
+    return { entries, cost }
+  })
   handle('describe-sub-task', describeSubTask)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)

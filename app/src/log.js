@@ -12,10 +12,10 @@ function parseEvent(line) {
   }
 }
 
-async function readEvents(taskDir) {
+async function readEvents(taskDir, contains = '') {
   try {
     const text = await fs.readFile(path.join(taskDir, 'agent.log'), 'utf8')
-    return text.split('\n').map(parseEvent).filter((event) => event?.type)
+    return text.split('\n').filter((line) => line.includes(contains)).map(parseEvent).filter((event) => event?.type)
   } catch (error) {
     if (error.code === 'ENOENT') return []
     throw error
@@ -78,4 +78,15 @@ async function readSubTaskLog(taskDir, subTaskId) {
   return { source, entries: entries.slice(-MAX_ENTRIES) }
 }
 
-module.exports = { parseEvent, readSubTaskLog }
+async function readTaskCost(taskDir) {
+  const sessions = new Map()
+  // Each result includes earlier runs of the same session.
+  for (const event of await readEvents(taskDir, '"total_cost_usd"')) {
+    if (event.type !== 'result' || event.parent_tool_use_id) continue
+    const cost = event.total_cost_usd
+    if (Number.isFinite(cost) && cost >= 0) sessions.set(event.session_id, cost)
+  }
+  return sessions.size ? [...sessions.values()].reduce((sum, cost) => sum + cost, 0) : null
+}
+
+module.exports = { parseEvent, readSubTaskLog, readTaskCost }

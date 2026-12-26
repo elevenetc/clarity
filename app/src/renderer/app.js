@@ -822,12 +822,13 @@ function totalLines(entries) {
   return { added: sum('added'), removed: sum('removed') }
 }
 
-function renderSummary(entries) {
+function renderSummary(entries, cost) {
   const duration = totalDuration(entries)
   const lines = totalLines(entries)
-  if (duration === null && !lines) return []
+  if (duration === null && !lines && cost == null) return []
   const top = element('div', { className: 'top' }, element('h4', { textContent: 'Total' }))
   if (lines) top.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
+  if (cost != null) top.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
   if (duration !== null) top.append(durationLabel(duration, 'Time from the first start to the last end'))
   return [element('div', { className: 'result' }, top)]
 }
@@ -843,9 +844,9 @@ function resultEntries(project, task) {
 function renderResults(view, project) {
   const task = selectedTask(project)
   const entries = results && task && resultEntries(project, task)
-  renderIfChanged('results', [view.dir, entries], () => {
+  renderIfChanged('results', [view.dir, entries, results?.cost], () => {
     const list = () => element('ol', {}, ...entries.map((entry) => renderResult(entry, task)))
-    byId('result').replaceChildren(...(entries ? [...renderSummary(entries), list()] : []))
+    byId('result').replaceChildren(...(entries ? [...renderSummary(entries, results.cost), list()] : []))
   })
 }
 
@@ -902,7 +903,7 @@ async function refresh() {
   }
   const dir = selectedDir()
   const showsResults = currentTab(selectedView(projectInView())) === 'result'
-  const [specFile, events, entries] = await Promise.all([
+  const [specFile, events, summary] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     showsResults && window.clarity.readResults(dir),
@@ -910,7 +911,7 @@ async function refresh() {
   if (dir !== selectedDir()) return
   spec = { dir, file: specFile }
   taskEvents = events && { dir, events }
-  if (entries) results = { dir, entries }
+  if (summary) results = { dir, ...summary }
   render()
   await refreshSubTask()
 }
