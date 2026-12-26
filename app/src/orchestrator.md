@@ -126,7 +126,9 @@ Repeat until no sub-task can move:
    description from the file, which wins over the spec, and the paths of the attachments it needs. Ask it to stop and
    return a question if something is unclear, instead of guessing. Pass on the rules under "Subagent limits" below. If
    the sub-task was worked on before, tell it what is already done and verified, so it does not start over.
-4. Check the subagent's result yourself, then:
+4. Review the diff against the sub-task description and check the reported verification results. Reuse passing
+   checks for the same commit. If coverage is unclear or the base branch changed, run only the targeted checks
+   needed to resolve the gap. Do not repeat the full suite. Then:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried and what was
      observed, add what you need from the user to the spec and its IDs to `questions`. Leave its uncommitted changes
      in the worktree.
@@ -153,6 +155,13 @@ If uncommitted user changes prevent a merge, set `review` and explain that in `n
 
 The user works on the same machine while subagents run, often with several tasks at once. Tell every subagent:
 
+- Start from the sub-task description. Search for relevant symbols and read the matching sections of code, tests
+  and spec. Expand only when needed. Keep command output to summaries and relevant failures.
+- During implementation, run tests for the affected behavior only. Skip a full baseline run. Repeat a passing
+  test or UI check only if a later change could affect its result.
+- When all edits and targeted checks are complete, run the project's full suite once before committing, if one
+  exists. If it fails, fix clear failures and rerun only the affected tests. Report the commit ID, commands,
+  results (including any full-suite failures) and anything left unverified.
 - Verification gets at most 3 attempts. If the result is still flaky, contradictory or inconclusive, stop, do not
   commit, and return what was tried and observed together with a question. Do not collect more samples, write larger
   test harnesses or chase the cause of a flaky check.
