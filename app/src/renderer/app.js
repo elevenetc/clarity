@@ -796,27 +796,39 @@ const lineCounts = ({ added, removed }) => [
   element('code', { className: 'removed', textContent: `−${removed}` }),
 ]
 
-function renderCommit({ hash, subject, added, removed }) {
-  const code = element('code', { textContent: hash.slice(0, 7), title: hash })
-  if (subject === null) return element('li', {}, code, element('span', { className: 'muted', textContent: 'Commit not found' }))
-  return element('li', {}, code, element('span', { textContent: subject }), ...lineCounts({ added, removed }))
+const shortHash = ({ hash }) => hash.slice(0, 7)
+
+const commitSubject = ({ subject }) => subject ?? 'Commit not found'
+
+function renderCommits(commits) {
+  if (!commits.length) return []
+  const latest = commits.findLast(({ subject }) => subject !== null) ?? commits.at(-1)
+  const others = commits.filter((commit) => commit !== latest).reverse()
+  const commit = element(
+    'span',
+    { className: 'commit' },
+    element('code', { textContent: shortHash(latest), title: commitSubject(latest) }),
+    headerButton('copy', 'Copy commit hash', () => window.clarity.copyText(latest.hash)),
+  )
+  if (others.length) {
+    const title = others.map((other) => `${shortHash(other)} ${commitSubject(other)}`).join('\n')
+    commit.append(element('small', { textContent: `+${others.length} more`, title }))
+  }
+  return [commit]
 }
 
-function resultTop({ title, lines, cost, duration, durationTitle }, menu = []) {
-  const top = element('div', { className: 'top' }, ...menu, element('h4', { textContent: title }))
-  if (lines) top.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
-  if (cost != null) top.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
-  if (duration !== null) top.append(durationLabel(duration, durationTitle))
-  return top
+function resultLine({ title, commits = [], lines, cost, duration, durationTitle }) {
+  const numbers = element('div', { className: 'numbers' })
+  if (lines) numbers.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
+  if (cost != null) numbers.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
+  if (duration !== null) numbers.append(durationLabel(duration, durationTitle))
+  return [element('h4', { textContent: title, title }), ...renderCommits(uniqueCommits(commits)), numbers]
 }
 
 function renderResult(result) {
-  const { title, note, commits, directories, onDelete } = result
+  const { title, directories, onDelete } = result
   const menu = actionsMenu({ label: `Actions of ${title}`, directories, directoryButton: headerButton, onDelete })
-  const entry = element('li', { className: 'result' }, resultTop(result, menu))
-  if (note) entry.append(element('p', { className: 'text', textContent: note }))
-  if (commits.length) entry.append(element('ul', { ariaLabel: 'Commits' }, ...commits.map(renderCommit)))
-  return entry
+  return element('li', { className: 'result' }, ...resultLine(result), ...menu)
 }
 
 const uniqueCommits = (commits) => [...new Map(commits.map((commit) => [commit.hash, commit])).values()]
@@ -847,9 +859,9 @@ const taskTotals = ({ entries, cost }) => ({
   durationTitle: 'Time from the first start to the last end',
 })
 
-function renderSummary({ lines, cost, duration, durationTitle }) {
-  if (!lines && cost == null && duration === null) return []
-  return [element('div', { className: 'result' }, resultTop({ title: 'Total', lines, cost, duration, durationTitle }))]
+function renderSummary(totals) {
+  if (!totals.lines && totals.cost == null && totals.duration === null) return []
+  return [element('div', { className: 'result' }, ...resultLine({ title: 'Total', ...totals }))]
 }
 
 // `results` can be older than `projects`, its tasks and sub-tasks may be deleted by now.
@@ -860,6 +872,7 @@ function taskResults(project, task) {
     return [{
       ...entry,
       title: entry.title ?? entry.id,
+      lines: totalLines([entry]),
       duration: entry.spentMs,
       durationTitle: 'Time the agent spent',
       directories: subTaskDirectories(project, task, subTask),
@@ -876,7 +889,7 @@ function projectResults(project) {
     return [{
       ...taskTotals(result),
       title: task.title,
-      commits: uniqueCommits(result.entries.flatMap(({ commits }) => commits)),
+      commits: result.entries.toSorted((a, b) => a.endedAt - b.endedAt).flatMap(({ commits }) => commits),
       directories: directoriesOf(project.path, task.dir),
       onDelete: () => openDeleteDialog(taskDeletion(project, task)),
     }]

@@ -84,7 +84,6 @@ async function readResults(taskDir) {
   return done.map((subTask) => ({
     id: subTask.id,
     title: subTask.title ?? null,
-    note: subTask.note ?? null,
     commits: commitHashes(subTask).map(findCommit),
     spentMs: spentMs(events, subTask.id),
     ...periodOf(events, subTask.id),
