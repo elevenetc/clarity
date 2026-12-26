@@ -291,6 +291,7 @@ function projectView(project) {
   return {
     ...EMPTY_VIEW,
     dir: project.dir,
+    isProject: true,
     title: projectName(project),
     directories: directoriesOf(project.path, project.dir),
     errors: [project.specError],
@@ -500,7 +501,7 @@ function stepItem({ text, doneWhen, size }) {
   return item
 }
 
-function jsonSpecNodes(content) {
+function jsonSpecNodes(content, isProject) {
   const sources = [content.sources.join(', '), content.clarified && `Clarified: ${content.clarified}`].filter(Boolean)
   const decisions = content.questions.filter(({ status }) => ['answered', 'obsolete'].includes(status))
   return [
@@ -518,20 +519,20 @@ function jsonSpecNodes(content) {
       markdownBlock(body),
     ])),
     ...specSection('Implementation steps', content.steps.length ? [element('ol', {}, ...content.steps.map(stepItem))] : []),
-    ...specSection('Unclear', unclearNodes(content.questions)),
+    ...specSection('Unclear', isProject && decisions.length === content.questions.length ? [] : unclearNodes(content.questions)),
     ...specSection('Decisions', itemList(decisions, decisionItem)),
     ...specSection('Changes', itemList(content.changes, ({ date, summary }) => textCell('li', [date, summary].filter(Boolean).join(': ')))),
   ]
 }
 
-function specDocument({ format, spec: content, text, error }) {
+function specDocument({ format, spec: content, text, error }, isProject) {
   if (error) return element('div', {}, element('p', { className: 'error', textContent: error }), element('pre', { className: 'text', textContent: text }))
-  if (format === 'json') return element('div', { className: 'markdown' }, ...jsonSpecNodes(content))
+  if (format === 'json') return element('div', { className: 'markdown' }, ...jsonSpecNodes(content, isProject))
   return element('div', { className: 'markdown', innerHTML: markdown.parse(text) })
 }
 
-function specBody({ isWritingSpec }) {
-  if (spec.file) return specDocument(spec.file)
+function specBody({ isWritingSpec, isProject }) {
+  if (spec.file) return specDocument(spec.file, isProject)
   if (isWritingSpec) return element('p', { className: 'muted writing' }, spinner('Writing'), 'Writing the spec…')
   return element('p', { className: 'muted', textContent: 'No spec yet' })
 }

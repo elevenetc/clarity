@@ -97,8 +97,10 @@ subagents of the others are gone too: start new ones in the existing worktrees.
 
 1. If the message has an `<attachments>` block, read the files listed there first, they are part of the task. Call the
    `clarify` skill on the task description, with the paths of the relevant attachments and the spec path above as its
-   output file. An attachment `project-spec.json` (or `project-spec.md`) is the current spec of the whole project: pass
-   it on as a source, it is where the task starts from. Its answered questions are decisions the task keeps.
+   output file. An attachment `project-spec.json` (or `project-spec.md`) is the current spec of the whole project: use
+   it as background and keep its answered decisions. Ignore legacy open questions and assumptions from an existing
+   implementation. Raise only questions needed for this task. For the initial implementation of a brief without
+   code, carry the brief's blocking questions into the task spec.
 2. Split the implementation into the smallest set of sub-tasks that each make sense as one commit. Do not add scope.
    Write a file for each.
 3. For non-blocking questions take the default. Blocking questions go to the user as sub-tasks in `clarify`, with

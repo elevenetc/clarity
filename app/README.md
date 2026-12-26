@@ -79,13 +79,14 @@ and other stopped tasks have no dot.
 existing project to `spec.json` in the project directory. Until it is written, the center of the **Spec** tab shows
 "Writing the spec…".
 
-Every task created after that gets the project spec attached as `project-spec.json`, a copy of it at that moment, and
-starts from it. Once all sub-tasks of a task are done, the button in the **Spec** tab of the project turns into
-**Update spec (N)**, N being the number of such tasks. It runs `/clarify` again: the agent folds what the tasks built and
-decided into the project spec and checks it against the current code. Questions the tasks answered become decisions,
-defaults they took stay assumed. Each task is folded in once. Without new done tasks the button is **Re-Spec** and only
-rechecks the spec against the code. Projects from before `spec.json` keep their `spec.md` until the next update writes
-`spec.json`.
+For an existing implementation, the project spec describes current behavior and constraints. It skips **Unclear**.
+New tasks get a snapshot as `project-spec.json` (or legacy `project-spec.md`). The app leaves open questions and
+assumptions out of this copy. Each task raises its own questions.
+
+Once all sub-tasks of a task are done, **Update spec (N)** shows how many finished tasks await inclusion.
+It runs `/clarify` to fold in what was built and verify it against the code. Each task is folded in once.
+Without new finished tasks, **Re-Spec** checks the current code. Both actions remove legacy open questions and
+assumptions from implemented project specs, preserve recorded decisions and convert older `spec.md` files to JSON.
 
 If the directory has no code yet, only a brief of what to build, such as a README or a PDF, the agent also writes
 `new-project.json` to the project directory. The app then creates one task from it, named `Implement <project name>`,

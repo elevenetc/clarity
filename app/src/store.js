@@ -172,13 +172,38 @@ function parseDescription(description) {
   return text
 }
 
-function projectSpecAttachments(projectDir) {
+function projectSpecAttachments(projectDir, initialImplementation) {
   const file = existingSpecOf(projectDir)
-  return file ? [{ name: `project-spec${path.extname(file)}`, path: file }] : []
+  if (!file) return []
+  const name = `project-spec${path.extname(file)}`
+  if (initialImplementation) return [{ name, path: file }]
+
+  const text = fs.readFileSync(file, 'utf8')
+  if (file === legacySpecOf(projectDir)) {
+    const data = text
+      .split(/(?=^## )/m)
+      .filter((section) => !/^## Unclear[ \t]*$/im.test(section))
+      .join('')
+    return [{ name, data }]
+  }
+
+  let spec
+  try {
+    spec = JSON.parse(text)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(spec?.questions)) return [{ name, data: text }]
+  const decisions = spec.questions.filter((question) => ['answered', 'obsolete'].includes(question?.status))
+  if (decisions.length === spec.questions.length) return [{ name, data: text }]
+  return [{ name, data: JSON.stringify({ ...spec, questions: decisions }, null, 2) }]
 }
 
-// Every task starts from a copy of the current project spec.
-function createTask(projectsDir, { description, sourceDir, auto = true, draft = false, attachments = [] }, now = new Date()) {
+function createTask(
+  projectsDir,
+  { description, sourceDir, auto = true, draft = false, attachments = [], initialImplementation = false },
+  now = new Date(),
+) {
   const text = parseDescription(description)
   checkAttachmentSources(attachments)
   const projectDir = createProject(projectsDir, sourceDir)
@@ -192,7 +217,7 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
       id,
       title,
       description: text,
-      attachments: saveAttachments(taskDir, [...projectSpecAttachments(projectDir), ...attachments]),
+      attachments: saveAttachments(taskDir, [...projectSpecAttachments(projectDir, initialImplementation), ...attachments]),
       auto,
       status: draft ? 'draft' : 'idle',
       sessionId: null,
@@ -221,7 +246,7 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
   const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
-  const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments }, now)
+  const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments, initialImplementation: true }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
 }

@@ -46,6 +46,8 @@ sequenceDiagram
 2. <concrete step> — <done when ...> · `mid`
 3. ...
 
+<!-- Omit Unclear and both subsections for an existing implementation. -->
+
 ## Unclear
 
 ### Blocking

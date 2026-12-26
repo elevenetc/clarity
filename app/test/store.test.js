@@ -178,10 +178,11 @@ test('new project task gets the project spec attached first, under a fixed name'
 
 test('new project task gets a JSON project spec under its extension', () => {
   const projectDir = writeNewProject({ description: 'Implement my-service' })
-  fs.writeFileSync(store.specOf(projectDir), '{"title": "my-service"}')
+  const brief = JSON.stringify({ questions: [{ id: 'Q1', status: 'open' }] })
+  fs.writeFileSync(store.specOf(projectDir), brief)
 
   const taskDir = store.createNewProjectTask(projectsDir, projectDir)
-  assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.json'])
+  assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec.json'), 'utf8'), brief)
 })
 
 test('new project file may name only files inside the project', () => {
@@ -1080,6 +1081,26 @@ test('every new task gets the current project spec attached first', () => {
   const taskDir = createTask({ draft: true, attachments: [{ name: 'notes.txt', path: path.join(sourceDir, 'notes.txt') }] })
   assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.json', 'notes.txt'])
   assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec.json'), 'utf8'), '{"title": "my-service"}')
+})
+
+test('task snapshots keep project decisions without inheriting questions or defaults', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  const questions = ['open', 'assumed', 'answered', 'obsolete'].map((status, i) => ({ id: `Q${i + 1}`, status }))
+  const spec = { goal: 'Send reports', questions }
+  fs.writeFileSync(store.specOf(projectDir), JSON.stringify(spec))
+  const copy = store.attachmentPath(createTask({}), 'project-spec.json')
+  assert.deepEqual(JSON.parse(fs.readFileSync(copy, 'utf8')), { ...spec, questions: questions.slice(2) })
+  assert.deepEqual(JSON.parse(fs.readFileSync(store.specOf(projectDir), 'utf8')), spec)
+})
+
+test('legacy task snapshots omit Unclear through the next section or end of file', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  for (const tail of ['', '## Decisions\n- Q2: Daily']) {
+    const text = '# Reports\n## Unclear\n### Blocking\n- Q1. When?\n' + tail
+    fs.writeFileSync(path.join(projectDir, 'spec.md'), text)
+    const task = createTask({ description: tail || 'First task' })
+    assert.equal(fs.readFileSync(store.attachmentPath(task, 'project-spec.md'), 'utf8'), '# Reports\n' + tail)
+  }
 })
 
 test('finished tasks with a spec are folded into the project spec once, oldest first', () => {

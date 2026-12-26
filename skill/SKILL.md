@@ -1,6 +1,6 @@
 ---
 name: clarify
-description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown or JSON spec with Goal, Actors, Entities, Flows, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of these requirements", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on a spec this skill wrote earlier ("Q2: ...", "answer Q3", "add to the spec ...", "add question ...").
+description: Turn a vague, messy or over-long task source (ticket, pasted text, PDF, doc, link), or an existing project directory, into a short standardized Markdown or JSON spec with Goal, Actors, Entities, Flows and, where applicable, Implementation steps and Unclear questions, then iteratively refine it. Use when the user says "clarify", "/clarify", "what does this ticket actually want", "make sense of these requirements", hands over a long AI-written requirement and asks what to do, passes only a project path ("/clarify ~/dev/my-service"), or follows up on a spec this skill wrote earlier ("Q2: ...", "answer Q3", "add to the spec ...", "add question ...").
 ---
 
 # Clarify
@@ -28,7 +28,7 @@ with a task or another source is `create` (the directory is verification context
 `project` describes an existing system instead of a task: it follows steps 1–5 with the overrides in **Project mode**
 below, and the spec never gets **Implementation steps**.
 
-For non-`create` modes, resolve the **target spec** (first match wins):
+For modes other than `create` and `project`, resolve the **target spec** (first match wins):
 
 1. path given by the user;
 2. a spec written or read earlier in this conversation;
@@ -36,7 +36,7 @@ For non-`create` modes, resolve the **target spec** (first match wins):
 4. the most recently modified spec there, confirmed with the user;
 5. otherwise ask.
 
-Never create a new file in a non-`create` mode. Read the target spec fully before changing it.
+Only `refresh` may write a converted follow-up to a new path. Read the target spec fully before changing it.
 
 `create` and `project` follow steps 1–5. Other modes follow step 6. `refresh` takes the target spec from the request.
 
@@ -53,9 +53,13 @@ Overrides for steps 1–5 when the source is a project directory:
 - **Entities**: core domain objects with constraints taken from code (`(code: path:line)`).
 - **Flows**: main use cases the project serves, same format rules as step 3.
 - **Implementation steps**: never include, not even when the project looks unfinished.
-- **Unclear**: what the code doesn't answer: docs vs code mismatches, dead or half-done features, TODO/FIXME that
-  affect behavior, unclear ownership or config, undocumented limits. Blocking = can't understand or safely change the
-  main flows without an answer.
+- **Existing implementation**: describe current behavior only. Skip the ambiguity scan, gap analysis, inferred
+  requirements, defaults and question resolution (step 5). Record observable constraints such as feature flags,
+  rollout conditions and limits in Entities or Flows. Omit unsupported claims about intent or future plans.
+  Omit the entire **Unclear** section in Markdown and write `"questions": []` in a fresh JSON spec. Report the path
+  and Goal only. These overrides also apply to updates and refreshes, including the legacy cleanup below.
+- **Brief only**: if there is no implementation yet and the directory describes what to build, use the usual
+  Unclear and resolution rules. Keep blocking questions for the initial implementation task.
 - **Location (step 4)**: user-given path, else `./clarified/<project-dir-name>.md` in cwd. `Sources:` line is
   `project <absolute path>` (plus commit hash if it is a git repo).
 
@@ -139,8 +143,10 @@ Rules:
 - Split into **Blocking** (can't start or will likely redo work) and **Non-blocking** (default is fine for now).
 - Classify the same way in interactive and non-interactive runs. That nobody can be asked right now never makes a
   question non-blocking: a caller may show blocking questions to the user later.
-- If a source is an earlier spec of this skill, keep its blocking questions blocking, with their options and defaults,
-  unless another source or the real system answers them.
+- An existing project's spec provides background and decisions. Ignore its open questions and assumptions.
+  Raise a question independently only when the requested work needs it.
+- For a task spec or a new project brief used as a source, keep its blocking questions blocking, with their
+  options and defaults, unless another source or the real system answers them.
 - Both subsections are always present so they can be filled manually later. If empty, write exactly
   `No blocking questions.` / `No non-blocking questions.`. No other placeholders or references to Decisions.
 - When options are clear, list them `a) b) c)`, put the recommended/default first and mark it `(default)` with a few
@@ -186,7 +192,8 @@ Same content and rules as the Markdown spec, as data. Write the complete, valid 
 | `moot after Q<n>`                          | `status: "obsolete"`, `answer: null`, `derivedFrom: "Q<n>"`                 |
 | `## Changes` line                          | `changes[]`                                                                 |
 
-- Never remove a question: change its `status`. IDs keep counting from the highest one in `questions`.
+- Except for existing project cleanup, never remove a question. Change its `status` and keep counting from the
+  highest ID in `questions`.
 - `(inferred)` marks stay in the text fields. Omit empty arrays except `questions`. No placeholder texts.
 - Wherever the steps below say "move to Decisions", "record under Decisions" or "leave an emptied subsection", apply the
   mapping above instead.
@@ -252,24 +259,18 @@ Several answers in one call (`Q2: ... Q5: ...`) are applied in order, then rippl
 The target is a project spec (`Sources: project ...`). Sources: the project directory and the specs of finished tasks
 named in the request, each with its task ID. The tasks are merged, so the code shows what was actually built.
 
-1. Read the target spec and every task spec. Verify against the current code (step 2, scoped to what the tasks touched
-   and to the open questions).
-2. Fold what was built into Goal, Actors, Entities and Flows, in project mode (no Implementation steps). Drop what the
-   code no longer has.
-3. Settle the project questions the tasks settled, matched by meaning, not by ID:
-    - answered by the user in the task → answered, `source: task:<id>` (Markdown: `Q<n>: <answer> (task <id>)` in
-      Decisions);
-    - the task took the default → keep it assumed with that default and `source: task:<id>`, or answered with
-      `source: code` if the code now fixes it;
-    - made moot by what was built → obsolete.
-4. Never silently overwrite an answered question: if a task or the code contradicts it, add a Blocking question that
-   names both.
-5. Add new questions only for what the code raises for the whole project, not for task details.
-6. Add one `changes` entry: `<YYYY-MM-DD>: refreshed from <task IDs>`, or `refreshed against the code` without tasks.
-7. Write to the output path given in the request. If its format differs from the target (an older `.md` spec, a `.json`
-   output), convert it: keep every question ID and its state.
+1. Read the target and finished task specs. Verify what changed against the code. Without tasks, check the
+   current implementation. If the project is still only a brief, retain its questions and follow the brief rules.
+2. For an implemented project, apply the existing implementation overrides above. Update Goal, Actors, Entities
+   and Flows from what was built. Drop outdated descriptions. Skip question discovery even when tasks disagree.
+3. On refresh or regeneration, remove legacy Unclear sections and JSON questions with status `open` or `assumed`.
+   Keep Decisions and their IDs, including answered and obsolete records. Never import task questions or defaults.
+   If current behavior differs from a recorded decision, describe the behavior and note the discrepancy in Changes.
+4. Add one `changes` entry for the refresh with the date and task IDs, or “refreshed against the code” without tasks.
+5. Write to the requested path. Apply the same cleanup when converting Markdown to JSON. Report the path and
+   changes without question counts for an implemented project.
 
 ### Report
 
-After any follow-up, print to chat: path and a short summary of what changed: sections touched, questions
+For other follow-ups, print to chat: path and a short summary of what changed: sections touched, questions
 added / resolved / derived / removed by ID, remaining blocking/non-blocking counts.
