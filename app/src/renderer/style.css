@@ -199,8 +199,8 @@ main > header :is(.error, #header-actions, .menu) { -webkit-app-region: no-drag;
 .menu dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; padding: 0 6px 4px 10px; color: var(--muted); font-size: 12px; line-height: 20px; }
 .menu dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
 .menu dd code { flex: 0 1 auto; margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu dd button { flex: none; padding: 2px; opacity: 0; }
-.menu dd:is(:hover, :has(:focus-visible)) button { opacity: 1; }
+:is(.menu dd, .commit) button { flex: none; padding: 2px; opacity: 0; }
+:is(.menu dd, .commit):is(:hover, :has(:focus-visible)) button { opacity: 1; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
@@ -375,20 +375,15 @@ main > header :is(.error, #header-actions, .menu) { -webkit-app-region: no-drag;
   overflow: auto;
 }
 #result ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 11px 14px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); }
-#result > .result { margin-bottom: 10px; }
-.result .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.result { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); }
+#result > .result { margin-bottom: 10px; padding-right: 39px; }
 .result .menu-button { flex: none; margin: -3px -10px -3px -5px; }
-.result .menu { inset: anchor(bottom) auto auto anchor(left); margin: 4px 16px 0 0; }
-.result h4 { flex: 1; min-width: 0; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-.result .spent { display: flex; align-items: center; flex: none; gap: 5px; color: var(--muted); font-size: 12px; }
+.result h4 { min-width: 0; margin: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.commit { display: flex; align-items: center; flex: none; gap: 4px; margin: -3px 0; color: var(--muted); }
+.result .numbers { display: flex; align-items: center; flex: none; gap: 16px; margin-left: auto; }
+.result .spent { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .result .spent .icon { width: 12px; height: 12px; }
-.result .lines { display: flex; align-self: center; flex: none; gap: 8px; }
-.result .text { color: var(--sub); }
-.result ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); list-style: none; }
-.result ul li { display: flex; align-items: baseline; gap: 8px; }
-.result ul span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.result code { flex: none; color: var(--muted); }
+.result .lines { display: flex; gap: 8px; }
 .result .added { color: var(--success); }
 .result .removed { color: var(--error); }
 

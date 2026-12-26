@@ -53,12 +53,12 @@ async function commitsOf(commits) {
 const notFound = (hash) => ({ hash, subject: null, added: null, removed: null })
 
 test('only done sub-tasks have results, in the order of the board', async () => {
-  writeSubTask('echo', { title: 'Add echo', state: 'done', priority: 2, note: 'Echo works' })
+  writeSubTask('echo', { title: 'Add echo', state: 'done', priority: 2 })
   writeSubTask('init', { state: 'done', priority: 1, commits: 'none' })
   writeSubTask('docs', { title: 'Add docs', state: 'in_progress', priority: 3 })
   assert.deepEqual(await readResults(taskDir), [
-    { id: 'init', title: null, note: null, commits: [], spentMs: null, startedAt: null, endedAt: null },
-    { id: 'echo', title: 'Add echo', note: 'Echo works', commits: [], spentMs: null, startedAt: null, endedAt: null },
+    { id: 'init', title: null, commits: [], spentMs: null, startedAt: null, endedAt: null },
+    { id: 'echo', title: 'Add echo', commits: [], spentMs: null, startedAt: null, endedAt: null },
   ])
 })
 
