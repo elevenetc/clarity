@@ -61,6 +61,7 @@ const LOG_TITLES = {
 
 const byId = (id) => document.getElementById(id)
 const taskDialog = byId('task-dialog')
+const sourceDirSelect = taskDialog.querySelector('[name=sourceDir]')
 const subTaskDialog = byId('sub-task-dialog')
 const settingsDialog = byId('settings-dialog')
 const deleteDialog = byId('delete-dialog')
@@ -1318,8 +1319,21 @@ function renderPaths(paths) {
   const options = paths.length
     ? paths.map((path) => element('option', { value: path, textContent: path }))
     : [element('option', { value: '', textContent: 'No paths yet, choose one' })]
-  taskDialog.querySelector('[name=sourceDir]').replaceChildren(...options)
+  sourceDirSelect.replaceChildren(...options)
+  renderCurrentBranch()
 }
+
+async function renderCurrentBranch() {
+  const directory = sourceDirSelect.value
+  const line = byId('current-branch')
+  line.hidden = true
+  const branch = await window.clarity.readCurrentBranch(directory)
+  if (directory !== sourceDirSelect.value) return
+  line.textContent = branch ?? ''
+  line.hidden = !branch
+}
+
+sourceDirSelect.addEventListener('change', renderCurrentBranch)
 
 const recentPaths = () => [...new Set([projectInView()?.path, ...projects.map(({ path }) => path)].filter(Boolean))]
 

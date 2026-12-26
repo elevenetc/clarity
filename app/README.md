@@ -16,10 +16,10 @@ npm test
 
 ## How it works
 
-1. **New task** (`Cmd+N`) takes a description and an existing directory. **Implement** or `Cmd+Enter` creates the task and
-   starts working on it. **Save as Draft** only stores it with its files and the **Auto start** choice: no session runs
-   until you press **Implement** in the bottom right corner of its **Spec** tab. Until then you can edit its description
-   and its files there.
+1. **New task** (`Cmd+N`) takes a description and an existing directory, and shows its current git branch. **Implement**
+   or `Cmd+Enter` creates the task and starts working on it. **Save as Draft** only stores it with its files and the
+   **Auto start** choice: no session runs until you press **Implement** in the bottom right corner of its **Spec** tab.
+   Until then you can edit its description and its files there.
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
    files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field. Click a
    file to open it in its default app, the cross removes it. A pasted image that is not a file yet opens as a temporary

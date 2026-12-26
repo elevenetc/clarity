@@ -15,6 +15,7 @@ const {
   stopTask,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
+const { readCurrentBranch } = require('./git')
 const { readSubTaskLog, readTaskCost } = require('./log')
 const { readResults, readSubTaskDuration } = require('./result')
 const {
@@ -85,6 +86,7 @@ function registerHandlers() {
     const { filePaths } = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
     return filePaths[0] ?? null
   })
+  handle('read-current-branch', readCurrentBranch)
   handle('create-task', (input) => {
     const taskDir = createTask(projectsDir, input)
     if (!input.draft) startAgent(taskDir)
