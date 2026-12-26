@@ -50,8 +50,8 @@ test('only done sub-tasks have results, in the order of the board', async () => 
   writeSubTask('init', { state: 'done', priority: 1, commits: 'none' })
   writeSubTask('docs', { title: 'Add docs', state: 'in_progress', priority: 3 })
   assert.deepEqual(await readResults(taskDir), [
-    { id: 'init', title: null, note: null, commits: [], spentMs: null },
-    { id: 'echo', title: 'Add echo', note: 'Echo works', commits: [], spentMs: null },
+    { id: 'init', title: null, note: null, commits: [], spentMs: null, startedAt: null, endedAt: null },
+    { id: 'echo', title: 'Add echo', note: 'Echo works', commits: [], spentMs: null, startedAt: null, endedAt: null },
   ])
 })
 
@@ -192,3 +192,25 @@ test('spent time comes from the recorded events', async () => {
   ;[started(1000, []), moved(2000, 'in_progress'), moved(6500, 'done')].forEach((event) => recordEvent(taskDir, event))
   assert.equal((await readResults(taskDir))[0].spentMs, 4500)
 })
+
+const PERIODS = {
+  'never in progress': [[moved(10, 'todo'), moved(20, 'done')], [null, null]],
+  'end not recorded': [[moved(10, 'in_progress')], [10, null]],
+  'one round, with events of others around': [
+    [moved(5, 'in_progress', 'docs'), moved(10, 'in_progress'), moved(40, 'done'), moved(50, 'done', 'docs')],
+    [10, 40],
+  ],
+  'done twice, with idle time in between': [
+    [moved(10, 'in_progress'), moved(20, 'done'), finished(30), started(100), moved(110, 'in_progress'), moved(115, 'done')],
+    [10, 115],
+  ],
+}
+
+for (const [name, [events, expected]] of Object.entries(PERIODS)) {
+  test(`start and end: ${name}`, async () => {
+    writeSubTask('echo', { state: 'done' })
+    events.forEach((event) => recordEvent(taskDir, event))
+    const [{ startedAt, endedAt }] = await readResults(taskDir)
+    assert.deepEqual([startedAt, endedAt], expected)
+  })
+}

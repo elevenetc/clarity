@@ -67,6 +67,13 @@ function spentMs(events, subTaskId, now = events.at(-1)?.at) {
 
 const readSubTaskDuration = (taskDir, subTaskId, now = Date.now()) => spentMs(readTaskEvents(taskDir), subTaskId, now)
 
+function periodOf(events, subTaskId) {
+  const moves = events.filter((event) => event.kind === 'sub-task' && event.subTaskId === subTaskId)
+  const startedAt = moves.find(({ to }) => to === 'in_progress')?.at ?? null
+  const endedAt = moves.findLast(({ to }) => to === 'done')?.at ?? null
+  return { startedAt, endedAt: startedAt === null ? null : endedAt }
+}
+
 async function readResults(taskDir) {
   const done = readTask(taskDir).subTasks.filter(({ state }) => state === 'done')
   const events = readTaskEvents(taskDir)
@@ -79,6 +86,7 @@ async function readResults(taskDir) {
     note: subTask.note ?? null,
     commits: commitHashes(subTask).map(findCommit),
     spentMs: spentMs(events, subTask.id),
+    ...periodOf(events, subTask.id),
   }))
 }
 

@@ -157,6 +157,10 @@ the app is not counted, because its length is unknown. What is not known is left
 sub-tasks from before this feature. A commit that is gone from the repository, for example after a rebase, is shown as
 **Commit not found**.
 
+A summary above the list shows the total duration and the total number of added and removed lines. The duration runs from
+the first start of a listed sub-task to the last end: parallel work counts once, idle time in between counts too. A commit
+of several sub-tasks counts once. Without any known value there is no summary.
+
 The board columns follow the life of a sub-task: `Clarify`, `To do`, `In progress`, `Review`, `Done`. `Clarify` comes
 first because its questions hold back the work, for a new project from a brief as for a task on existing code.
 The board leaves out empty columns by default.
