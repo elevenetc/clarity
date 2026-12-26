@@ -262,7 +262,7 @@ const EMPTY_VIEW = {
   clarifyLabel: null,
   tasks: [],
   hiddenTasks: 0,
-  progress: { running: false, done: 0, notDone: 0 },
+  progress: { running: false, done: 0, total: 0 },
   showTaskNames: false,
   startAllTaskDir: null,
   stoppableTaskDirs: [],
@@ -307,7 +307,7 @@ function boardProgress(tasks) {
   return {
     running: tasks.some((task) => task.subTasks.some((subTask) => isWorkedOn(task, subTask))),
     done,
-    notDone: subTasks.length - done,
+    total: subTasks.length,
   }
 }
 
@@ -381,9 +381,9 @@ function renderTabTitle(tab, title, icon, runningLabel) {
 
 function renderTabs(view) {
   const tab = currentTab(view)
-  const { running, done, notDone } = view.progress
+  const { running, done, total } = view.progress
   renderTabTitle('spec', 'Spec', 'document', view.isWritingSpec && 'Writing the spec')
-  renderTabTitle('board', `Board (${notDone}/${done})`, 'board', running && 'Working on sub-tasks')
+  renderTabTitle('board', `Board (${done}/${total})`, 'board', running && 'Working on sub-tasks')
   byId('tabs').hidden = !view.dir
   byId('tabs').querySelectorAll('[role=tab]').forEach((button) => {
     button.ariaSelected = String(button.dataset.tab === tab)

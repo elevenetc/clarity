@@ -120,7 +120,7 @@ the task or project has cards, including hidden ones. A draft or a task whose fi
 
 The tab titles show the progress. The icon of **Spec** turns into a spinner while the agent writes the spec, the first one
 or a **Re-Spec**. The icon of **Board** turns into a spinner while the agent works on at least one sub-task. The numbers
-after **Board** count the sub-tasks that are not done and those that are: `Board (9/1)` means 9 not done and 1 done. For a
+after **Board** show completed sub-tasks over the total. `Board (4/8)` means 4 of 8 sub-tasks are done. For a
 project they cover all its tasks, including those hidden by **Hide completed**. The tabs do not say why an unfinished task
 is not running, the icons in the sidebar do.
 
