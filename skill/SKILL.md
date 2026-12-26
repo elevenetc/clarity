@@ -18,6 +18,7 @@ Pick the mode from the request (first match wins):
 | `answer` | starts with or contains `Q<n>:` (one or several)                                 | `Q2: offset based pagination`                      |
 | `ask`    | `add question:`, `question:`, or a question to add to the spec                   | `add question: what happens when text is empty?`   |
 | `extend` | short imperative change to scope (`add`, `also`, `remove`, `change`, `drop`...)  | `add endpoint returning total amount of words`     |
+| `refresh` | `refresh of the project spec <path>`, optionally with finished task specs        | `refresh of the project spec clarified/my-service.json` |
 | `project` | the only input is a path to a project directory                                  | `~/dev/my-service`                                 |
 | `create` | a source (file, ticket, link, long pasted text), or no spec exists yet           | `doc.md`, `PROJ-123`                               |
 
@@ -37,7 +38,7 @@ For non-`create` modes, resolve the **target spec** (first match wins):
 
 Never create a new file in a non-`create` mode. Read the target spec fully before changing it.
 
-`create` and `project` follow steps 1–5. Other modes follow step 6.
+`create` and `project` follow steps 1–5. Other modes follow step 6. `refresh` takes the target spec from the request.
 
 ### Project mode
 
@@ -245,6 +246,28 @@ Several answers in one call (`Q2: ... Q5: ...`) are applied in order, then rippl
     - duplicate or near-duplicate of an open question → point to it and offer to merge the wording into that ID;
     - otherwise → add it with the next ID, classify Blocking vs Non-blocking, add options `a) b)` with a default when
       clear.
+
+### `refresh` — update a project spec from finished work
+
+The target is a project spec (`Sources: project ...`). Sources: the project directory and the specs of finished tasks
+named in the request, each with its task ID. The tasks are merged, so the code shows what was actually built.
+
+1. Read the target spec and every task spec. Verify against the current code (step 2, scoped to what the tasks touched
+   and to the open questions).
+2. Fold what was built into Goal, Actors, Entities and Flows, in project mode (no Implementation steps). Drop what the
+   code no longer has.
+3. Settle the project questions the tasks settled, matched by meaning, not by ID:
+    - answered by the user in the task → answered, `source: task:<id>` (Markdown: `Q<n>: <answer> (task <id>)` in
+      Decisions);
+    - the task took the default → keep it assumed with that default and `source: task:<id>`, or answered with
+      `source: code` if the code now fixes it;
+    - made moot by what was built → obsolete.
+4. Never silently overwrite an answered question: if a task or the code contradicts it, add a Blocking question that
+   names both.
+5. Add new questions only for what the code raises for the whole project, not for task details.
+6. Add one `changes` entry: `<YYYY-MM-DD>: refreshed from <task IDs>`, or `refreshed against the code` without tasks.
+7. Write to the output path given in the request. If its format differs from the target (an older `.md` spec, a `.json`
+   output), convert it: keep every question ID and its state.
 
 ### Report
 

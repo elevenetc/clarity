@@ -920,3 +920,40 @@ test('a broken JSON spec is returned as text with the error', () => {
   assert.match(error, /^Cannot read the spec/)
   assert.equal(text, '{"title": ')
 })
+
+test('every new task gets the current project spec attached first', () => {
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  assert.deepEqual(store.readState(createTask({ description: 'Before' })).attachments, [])
+  fs.writeFileSync(store.specOf(projectDir), '{"title": "my-service"}')
+  fs.writeFileSync(path.join(sourceDir, 'notes.txt'), 'notes')
+  const taskDir = createTask({ draft: true, attachments: [{ name: 'notes.txt', path: path.join(sourceDir, 'notes.txt') }] })
+  assert.deepEqual(store.readState(taskDir).attachments, ['project-spec.json', 'notes.txt'])
+  assert.equal(fs.readFileSync(store.attachmentPath(taskDir, 'project-spec.json'), 'utf8'), '{"title": "my-service"}')
+})
+
+test('finished tasks with a spec are folded into the project spec once, oldest first', () => {
+  const at = (minute) => new Date(`2026-01-02T03:0${minute}:00Z`)
+  const finishedTask = (minute, spec = true) => {
+    const taskDir = store.createTask(projectsDir, { description: `Task ${minute}`, sourceDir }, at(minute))
+    writeSubTask(taskDir, 'a', { state: 'done' })
+    if (spec) fs.writeFileSync(store.specOf(taskDir), '{}')
+    return taskDir
+  }
+  const first = finishedTask(1)
+  const second = finishedTask(2)
+  finishedTask(3, false)
+  const unfinished = store.createTask(projectsDir, { description: 'Task 4', sourceDir }, at(4))
+  writeSubTask(unfinished, 'a', { state: 'done' })
+  writeSubTask(unfinished, 'b', { state: 'todo' })
+  const projectDir = store.projectDirOf(first)
+  const toFold = () => store.readProject(projectDir).tasksToFold
+
+  assert.deepEqual(toFold(), [
+    { id: path.basename(first), spec: store.specOf(first) },
+    { id: path.basename(second), spec: store.specOf(second) },
+  ])
+  store.recordFoldedTasks(projectDir, [path.basename(first)])
+  store.recordFoldedTasks(projectDir, [path.basename(first)])
+  assert.deepEqual(store.readState(projectDir).specTasks, [path.basename(first)])
+  assert.deepEqual(toFold().map(({ id }) => id), [path.basename(second)])
+})

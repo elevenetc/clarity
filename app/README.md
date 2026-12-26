@@ -75,11 +75,19 @@ and other stopped tasks have no dot.
 
 **New project** takes only a directory. The app runs `/clarify <directory>` headless and writes a description of the
 existing project to `spec.json` in the project directory. Until it is written, the center of the **Spec** tab shows
-"Writing the spec…". **Re-Spec** in that tab rewrites the spec.
+"Writing the spec…".
+
+Every task created after that gets the project spec attached as `project-spec.json`, a copy of it at that moment, and
+starts from it. Once all sub-tasks of a task are done, the button in the **Spec** tab of the project turns into
+**Update spec (N)**, N being the number of such tasks. It runs `/clarify` again: the agent folds what the tasks built and
+decided into the project spec and checks it against the current code. Questions the tasks answered become decisions,
+defaults they took stay assumed. Each task is folded in once. Without new done tasks the button is **Re-Spec** and only
+rechecks the spec against the code. Projects from before `spec.json` keep their `spec.md` until the next update writes
+`spec.json`.
 
 If the directory has no code yet, only a brief of what to build, such as a README or a PDF, the agent also writes
 `new-project.json` to the project directory. The app then creates one task from it, named `Implement <project name>`,
-with the brief files and the project spec, as `project-spec.json`, attached and **Start implementation automatically** off.
+with the brief files and the project spec attached and **Start implementation automatically** off.
 Its agent writes the spec and splits it into sub-tasks in `ToDo` and `Clarify`, but builds nothing until you start them.
 Blocking questions of the project spec stay blocking: a question that concerns the whole project, such as the stack,
 becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not create a second
@@ -193,7 +201,7 @@ would need a prompt is denied. Use it on code you trust.
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
-| Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project |
+| Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
 | Task `state.json`      | app        | Description, attachment names, auto, session, run status, stop reason, replies, stopped sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |

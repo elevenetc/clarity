@@ -17,8 +17,10 @@ const {
   moveReplies,
   newProjectFileOf,
   projectDirOf,
+  readProject,
   readState,
   readTask,
+  recordFoldedTasks,
   recordNewSubTasks,
   removeProject,
   resumeAllStopped,
@@ -225,21 +227,34 @@ const clarifyProjectMessage = (projectDir, sourceDir) =>
       '`files`: paths of the brief files relative to the directory. Otherwise do not write this file.',
   ].join('\n\n')
 
+const refreshProjectMessage = (projectDir, sourceDir, spec, tasks) =>
+  [
+    `/clarify refresh of the project spec ${spec}`,
+    `Project directory: ${sourceDir}`,
+    tasks.length
+      ? `Finished task specs to fold in, oldest first:\n${tasks.map(({ id, spec: taskSpec }) => `- task:${id} ${taskSpec}`).join('\n')}`
+      : 'No finished tasks to fold in: only check the spec against the current code.',
+    `Write the spec to ${specOf(projectDir)}`,
+  ].join('\n\n')
+
 function startNewProject(projectDir) {
   const taskDir = createNewProjectTask(path.dirname(projectDir), projectDir)
   if (taskDir) startAgent(taskDir)
 }
 
+// With a spec the run refreshes it from the tasks finished since the last run. Tasks that finish meanwhile wait for the next.
 function clarifyProject(projectDir) {
   if (isRunning(projectDir)) return
+  const { spec, tasksToFold } = readProject(projectDir)
   const { path: sourceDir } = updateState(projectDir, { specStatus: 'running', specError: null })
   runClaude(projectDir, {
     args: baseArguments(projectDir),
     cwd: sourceDir,
-    message: clarifyProjectMessage(projectDir, sourceDir),
+    message: spec ? refreshProjectMessage(projectDir, sourceDir, spec, tasksToFold) : clarifyProjectMessage(projectDir, sourceDir),
     onClose: ({ stopped, error }) => {
       updateState(projectDir, { specStatus: stopped ? 'interrupted' : error ? 'failed' : 'idle', specError: error })
       if (stopped || error) return
+      recordFoldedTasks(projectDir, tasksToFold.map(({ id }) => id))
       try {
         startNewProject(projectDir)
       } catch (newProjectError) {

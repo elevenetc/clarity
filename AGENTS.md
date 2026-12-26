@@ -72,6 +72,10 @@ things out.
 - New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
   `createNewProjectTask` in `store.js` turns it into one manual task, once per project (`newProjectTask` in the project
   `state.json`).
+- Project spec refresh: `createTask` in `store.js` attaches the project spec to every task. `tasksToFold` in `store.js`
+  lists finished tasks not in `specTasks` of the project `state.json`. `clarifyProject` in `agent.js` asks the skill
+  for `refresh` mode with them and records them in `specTasks` after a clean run. `projectClarifyLabel` in
+  `renderer/app.js` shows their number. The `refresh` mode in `skill/SKILL.md` folds them in.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
 - Spec sections: `skill/SKILL.md`, `skill/template.md` and `skill/spec.schema.json`, read by `spec.js` and rendered by

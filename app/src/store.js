@@ -170,6 +170,12 @@ function parseDescription(description) {
   return text
 }
 
+function projectSpecAttachments(projectDir) {
+  const file = existingSpecOf(projectDir)
+  return file ? [{ name: `project-spec${path.extname(file)}`, path: file }] : []
+}
+
+// Every task starts from a copy of the current project spec.
 function createTask(projectsDir, { description, sourceDir, auto = true, draft = false, attachments = [] }, now = new Date()) {
   const text = parseDescription(description)
   checkAttachmentSources(attachments)
@@ -184,7 +190,7 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
       id,
       title,
       description: text,
-      attachments: saveAttachments(taskDir, attachments),
+      attachments: saveAttachments(taskDir, [...projectSpecAttachments(projectDir), ...attachments]),
       auto,
       status: draft ? 'draft' : 'idle',
       sessionId: null,
@@ -200,10 +206,6 @@ function createTask(projectsDir, { description, sourceDir, auto = true, draft = 
 }
 
 const newProjectFileOf = (projectDir) => path.join(projectDir, 'new-project.json')
-function projectSpecAttachments(projectDir) {
-  const file = existingSpecOf(projectDir)
-  return file ? [{ name: `project-spec${path.extname(file)}`, path: file }] : []
-}
 
 function briefAttachment(sourceDir, file) {
   const source = path.resolve(sourceDir, String(file))
@@ -216,7 +218,7 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   const { path: sourceDir, newProjectTask } = readState(projectDir)
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const attachments = [...projectSpecAttachments(projectDir), ...files.map((brief) => briefAttachment(sourceDir, brief))]
+  const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
   const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
@@ -415,10 +417,25 @@ function listStateDirs(parent) {
     .filter((directory) => fs.existsSync(stateFile(directory)))
 }
 
+const isFinished = ({ subTasks, problems }) =>
+  subTasks.length > 0 && !problems.length && subTasks.every(({ state }) => state === 'done')
+
+// Finished tasks whose specs are not folded into the project spec yet, oldest first.
+const tasksToFold = ({ tasks, specTasks = [] }) =>
+  tasks
+    .filter((task) => isFinished(task) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
+    .map(({ id, dir }) => ({ id, spec: existingSpecOf(dir) }))
+    .reverse()
+
 function readProject(projectDir) {
+  const state = readState(projectDir)
   const tasks = listStateDirs(path.join(projectDir, 'tasks')).sort().reverse().map(readTask)
-  return { ...readState(projectDir), dir: projectDir, spec: existingSpecOf(projectDir), tasks }
+  const project = { ...state, dir: projectDir, spec: existingSpecOf(projectDir), tasks }
+  return { ...project, tasksToFold: tasksToFold(project) }
 }
+
+const recordFoldedTasks = (projectDir, ids) =>
+  updateState(projectDir, ({ specTasks = [] }) => ({ specTasks: [...new Set([...specTasks, ...ids])] }))
 
 function listProjects(projectsDir) {
   const lastCreatedAt = ({ tasks, createdAt }) => tasks[0]?.createdAt ?? createdAt ?? ''
@@ -575,7 +592,9 @@ module.exports = {
   readSettings,
   readSpec,
   readState,
+  readProject,
   readTask,
+  recordFoldedTasks,
   recordNewSubTasks,
   recoverInterrupted,
   removeProject,

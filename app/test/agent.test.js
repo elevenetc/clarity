@@ -633,6 +633,42 @@ test('failed project clarify keeps the reason', async () => {
   assert.equal(store.readState(projectDir).specError, 'boom')
 })
 
+function finishTaskWithSpec() {
+  fs.writeFileSync(path.join(taskDir, 'sub-task-a.json'), JSON.stringify({ state: 'done' }))
+  fs.writeFileSync(store.specOf(taskDir), '{}')
+}
+
+test('project clarify with a spec refreshes it from finished tasks and records them once', async () => {
+  const projectDir = store.projectDirOf(taskDir)
+  fs.writeFileSync(store.specOf(projectDir), '{}')
+  finishTaskWithSpec()
+  fakeClaude(success)
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  assert.deepEqual(store.readState(projectDir).specTasks, [path.basename(taskDir)])
+
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  const [refresh, again] = calls()
+  assert.ok(refresh.input.startsWith(`/clarify refresh of the project spec ${store.specOf(projectDir)}\n`))
+  assert.ok(refresh.input.includes(`- task:${path.basename(taskDir)} ${store.specOf(taskDir)}`))
+  assert.ok(refresh.input.includes(`Write the spec to ${store.specOf(projectDir)}`))
+  assert.ok(!refresh.input.includes('new-project.json'))
+  assert.match(again.input, /No finished tasks to fold in/)
+})
+
+test('failed project refresh folds in no task', async () => {
+  const projectDir = store.projectDirOf(taskDir)
+  fs.writeFileSync(path.join(projectDir, 'spec.md'), '# my-service')
+  finishTaskWithSpec()
+  fakeClaude(`console.error('boom'); process.exitCode = 3`)
+  clarifyProject(projectDir)
+  await until(() => !isRunning(projectDir))
+  assert.ok(calls()[0].input.startsWith(`/clarify refresh of the project spec ${path.join(projectDir, 'spec.md')}\n`))
+  assert.equal(store.readState(projectDir).specTasks, undefined)
+  assert.equal(store.readProject(projectDir).tasksToFold.length, 1)
+})
+
 const projectsDir = () => path.join(root, 'projects')
 
 test('deleting a project stops the agents of its task and its spec first', async () => {

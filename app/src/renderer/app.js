@@ -266,6 +266,11 @@ const EMPTY_VIEW = {
   hasResults: false,
 }
 
+function projectClarifyLabel({ spec, tasksToFold }) {
+  if (!spec) return 'Clarify'
+  return tasksToFold.length ? `Update spec (${tasksToFold.length})` : 'Re-Spec'
+}
+
 function projectView(project) {
   const running = project.specStatus === 'running'
   const tasks = project.tasks.filter(isListed)
@@ -276,7 +281,7 @@ function projectView(project) {
     directories: [['Source', project.path], ['Clarity', project.dir]],
     errors: [project.specError],
     canStopSpec: running,
-    clarifyLabel: running ? null : project.spec ? 'Re-Spec' : 'Clarify',
+    clarifyLabel: running ? null : projectClarifyLabel(project),
     tasks,
     hiddenTasks: project.tasks.length - tasks.length,
     progress: boardProgress(project.tasks),
