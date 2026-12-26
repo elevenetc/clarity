@@ -97,7 +97,9 @@ becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not c
 task.
 
 Click a task or a project name in the sidebar to open it. The header of a project shows its name, the header of a
-task `project-name: task-name`. Both have the same menu and show the error of a failed run.
+task `project-name: task-name`. Under it is the git branch: for a project the one checked out in its source directory, for
+a task those of the worktrees of its sub-tasks. Without a branch the line is left out. Both have the same menu and show the
+error of a failed run.
 
 The menu at the right of the header has the action **Delete** and, under **Paths**, the source directory of the project
 and the directory of the project or task in `~/.clarity/projects`. Hover over one of these directories to copy its path or

@@ -80,6 +80,7 @@ let manualTab = null
 let spec = null
 let taskEvents = null
 let results = null
+let sourceBranch = null
 let openTaskDir = null
 let openSubTaskId = null
 let openQuestions = []
@@ -252,6 +253,7 @@ const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(render
 const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
+  branches: [],
   directories: [],
   brief: null,
   attachments: [],
@@ -319,6 +321,7 @@ function taskView(project, task) {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: `${projectName(project)}: ${task.title}`,
+    branches: task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
     directories: directoriesOf(project.path, task.dir),
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
@@ -376,6 +379,8 @@ function renderHeaderMenu(directories) {
 
 function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
+  const branches = sourceBranch ? [sourceBranch.name] : view.branches
+  Object.assign(byId('header-branch'), { textContent: branches.join(', '), hidden: !branches.length })
   byId('header-actions').hidden = !view.directories.length
   renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
@@ -870,6 +875,7 @@ function render() {
   if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
   if (results?.dir !== view.dir) results = null
+  if (sourceBranch?.dir !== view.dir) sourceBranch = null
   renderHeader(view)
   renderTabs(view)
   renderTabActions(view)
@@ -904,15 +910,17 @@ async function refresh() {
   }
   const dir = selectedDir()
   const showsResults = currentTab(selectedView(projectInView())) === 'result'
-  const [specFile, events, summary] = await Promise.all([
+  const [specFile, events, summary, branch] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     showsResults && window.clarity.readResults(dir),
+    selectedProjectDir && window.clarity.readCurrentBranch(projectInView()?.path),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, file: specFile }
   taskEvents = events && { dir, events }
   if (summary) results = { dir, ...summary }
+  sourceBranch = branch && { dir, name: branch }
   render()
   await refreshSubTask()
 }
