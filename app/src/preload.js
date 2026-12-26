@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('clarity', {
   settings: () => call('settings'),
   updateSettings: (change) => call('update-settings', change),
   chooseDirectory: () => call('choose-directory'),
+  readCurrentBranch: (directory) => call('read-current-branch', directory),
   pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
   describeDraft: (taskDir, description) => call('describe-draft', taskDir, description),

@@ -30,6 +30,7 @@ things out.
 | `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events. Also the live duration of one sub-task |
+| `src/git.js`          | Reads the current branch of a directory                                   |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
 | `src/spec.js`         | Reads `spec.json`, drops broken items                                     |

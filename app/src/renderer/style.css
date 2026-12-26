@@ -464,6 +464,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
 #settings-dialog section { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 #task-dialog { anchor-name: --task-dialog; }
+#current-branch { margin: -6px 0 0; padding: 0 10px; font-size: 12px; overflow-wrap: anywhere; }
 #dialog-drop-overlay { position-anchor: --task-dialog; }
 #tab-content { anchor-name: --tab-content; }
 #draft-drop-overlay { position-anchor: --tab-content; }
