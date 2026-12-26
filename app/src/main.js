@@ -17,7 +17,7 @@ const {
 const { readTaskEvents } = require('./events')
 const { readCurrentBranch } = require('./git')
 const { readSubTaskLog, readTaskCost } = require('./log')
-const { readResults, readSubTaskDuration } = require('./result')
+const { readResults, readSubTaskDuration, readTaskResults } = require('./result')
 const {
   addReply,
   attachToDraft,
@@ -123,6 +123,7 @@ function registerHandlers() {
     const [entries, cost] = await Promise.all([readResults(taskDir), readTaskCost(taskDir)])
     return { entries, cost }
   })
+  handle('read-task-results', readTaskResults)
   handle('describe-sub-task', describeSubTask)
   handle('reply', (taskDir, reply) => {
     addReply(taskDir, reply)

@@ -2,6 +2,7 @@ const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const { childEnvironment } = require('./environment')
 const { readTaskEvents } = require('./events')
+const { readTaskCost } = require('./log')
 const { readTask, sourceDirOf } = require('./store')
 
 const COMMIT_HASH = /^[0-9a-f]{7,64}$/
@@ -90,4 +91,14 @@ async function readResults(taskDir) {
   }))
 }
 
-module.exports = { readResults, readSubTaskDuration, spentMs }
+// One task at a time: the logs are large. Whatever cannot be read is unknown and does not hide the rest.
+async function readTaskResults(taskDirs) {
+  const results = []
+  for (const dir of taskDirs) {
+    const [entries, cost] = await Promise.allSettled([readResults(dir), readTaskCost(dir)])
+    results.push({ dir, entries: entries.value ?? [], cost: cost.value ?? null })
+  }
+  return results
+}
+
+module.exports = { readResults, readSubTaskDuration, readTaskResults, spentMs }

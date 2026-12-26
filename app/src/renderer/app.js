@@ -80,6 +80,7 @@ let manualTab = null
 let spec = null
 let taskEvents = null
 let results = null
+let projectRead = null
 let sourceBranch = null
 let openTaskDir = null
 let openSubTaskId = null
@@ -135,7 +136,8 @@ function statusText(task) {
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
 }
 
-const isListed = (task) => !settings.hideCompleted || statusText(task) !== 'Done'
+const isCompleted = (task) => statusText(task) === 'Done'
+const isListed = (task) => !settings.hideCompleted || !isCompleted(task)
 
 const iconImage = (icon) => byId(`${icon}-icon`).content.cloneNode(true)
 
@@ -300,6 +302,7 @@ function projectView(project) {
     showTaskNames: true,
     stoppableTaskDirs: stoppableTaskDirs(tasks),
     isWritingSpec: running,
+    hasResults: project.tasks.some(isCompleted),
   }
 }
 
@@ -799,19 +802,36 @@ function renderCommit({ hash, subject, added, removed }) {
   return element('li', {}, code, element('span', { textContent: subject }), ...lineCounts({ added, removed }))
 }
 
-function renderResult({ id, title, note, commits, spentMs, directories }, task) {
-  const menu = actionsMenu({
-    label: `Actions of ${title ?? id}`,
-    directories,
-    directoryButton: headerButton,
-    onDelete: () => openSubTaskDeletion(task.dir, id),
-  })
-  const top = element('div', { className: 'top' }, ...menu, element('h4', { textContent: title ?? id }))
-  if (spentMs !== null) top.append(durationLabel(spentMs, 'Time the agent spent'))
-  const entry = element('li', { className: 'result' }, top)
+function resultTop({ title, lines, cost, duration, durationTitle }, menu = []) {
+  const top = element('div', { className: 'top' }, ...menu, element('h4', { textContent: title }))
+  if (lines) top.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
+  if (cost != null) top.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
+  if (duration !== null) top.append(durationLabel(duration, durationTitle))
+  return top
+}
+
+function renderResult(result) {
+  const { title, note, commits, directories, onDelete } = result
+  const menu = actionsMenu({ label: `Actions of ${title}`, directories, directoryButton: headerButton, onDelete })
+  const entry = element('li', { className: 'result' }, resultTop(result, menu))
   if (note) entry.append(element('p', { className: 'text', textContent: note }))
   if (commits.length) entry.append(element('ul', { ariaLabel: 'Commits' }, ...commits.map(renderCommit)))
   return entry
+}
+
+const uniqueCommits = (commits) => [...new Map(commits.map((commit) => [commit.hash, commit])).values()]
+
+const sumOf = (values) => values.reduce((total, value) => total + value, 0)
+
+function sumOfKnown(values) {
+  const known = values.filter((value) => value !== null)
+  return known.length ? sumOf(known) : null
+}
+
+function totalLines(entries) {
+  const commits = uniqueCommits(entries.flatMap(({ commits }) => commits).filter(({ subject }) => subject !== null))
+  if (!commits.length) return null
+  return { added: sumOf(commits.map(({ added }) => added)), removed: sumOf(commits.map(({ removed }) => removed)) }
 }
 
 function totalDuration(entries) {
@@ -820,40 +840,72 @@ function totalDuration(entries) {
   return starts.length && ends.length ? Math.max(...ends) - Math.min(...starts) : null
 }
 
-function totalLines(entries) {
-  const found = entries.flatMap(({ commits }) => commits).filter(({ subject }) => subject !== null)
-  const commits = [...new Map(found.map((commit) => [commit.hash, commit])).values()]
-  if (!commits.length) return null
-  const sum = (key) => commits.reduce((total, commit) => total + commit[key], 0)
-  return { added: sum('added'), removed: sum('removed') }
+const taskTotals = ({ entries, cost }) => ({
+  lines: totalLines(entries),
+  cost,
+  duration: totalDuration(entries),
+  durationTitle: 'Time from the first start to the last end',
+})
+
+function renderSummary({ lines, cost, duration, durationTitle }) {
+  if (!lines && cost == null && duration === null) return []
+  return [element('div', { className: 'result' }, resultTop({ title: 'Total', lines, cost, duration, durationTitle }))]
 }
 
-function renderSummary(entries, cost) {
-  const duration = totalDuration(entries)
-  const lines = totalLines(entries)
-  if (duration === null && !lines && cost == null) return []
-  const top = element('div', { className: 'top' }, element('h4', { textContent: 'Total' }))
-  if (lines) top.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
-  if (cost != null) top.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
-  if (duration !== null) top.append(durationLabel(duration, 'Time from the first start to the last end'))
-  return [element('div', { className: 'result' }, top)]
-}
-
-// `results` can be older than `projects`, its sub-tasks may be deleted by now.
-function resultEntries(project, task) {
-  return results.entries.flatMap((entry) => {
+// `results` can be older than `projects`, its tasks and sub-tasks may be deleted by now.
+function taskResults(project, task) {
+  const entries = results.entries.flatMap((entry) => {
     const subTask = task.subTasks.find(({ id }) => id === entry.id)
-    return subTask ? [{ ...entry, directories: subTaskDirectories(project, task, subTask) }] : []
+    if (!subTask) return []
+    return [{
+      ...entry,
+      title: entry.title ?? entry.id,
+      duration: entry.spentMs,
+      durationTitle: 'Time the agent spent',
+      directories: subTaskDirectories(project, task, subTask),
+      onDelete: () => openSubTaskDeletion(task.dir, entry.id),
+    }]
   })
+  return { summary: taskTotals({ entries, cost: results.cost }), entries }
+}
+
+function projectResults(project) {
+  const entries = project.tasks.filter(isCompleted).flatMap((task) => {
+    const result = results.tasks.find(({ dir }) => dir === task.dir)
+    if (!result) return []
+    return [{
+      ...taskTotals(result),
+      title: task.title,
+      commits: uniqueCommits(result.entries.flatMap(({ commits }) => commits)),
+      directories: directoriesOf(project.path, task.dir),
+      onDelete: () => openDeleteDialog(taskDeletion(project, task)),
+    }]
+  })
+  const summary = {
+    lines: totalLines(entries),
+    cost: sumOfKnown(entries.map(({ cost }) => cost)),
+    duration: sumOfKnown(entries.map(({ duration }) => duration)),
+    durationTitle: 'Sum of the times of the tasks',
+  }
+  return { summary, entries }
 }
 
 function renderResults(view, project) {
   const task = selectedTask(project)
-  const entries = results && task && resultEntries(project, task)
-  renderIfChanged('results', [view.dir, entries, results?.cost], () => {
-    const list = () => element('ol', {}, ...entries.map((entry) => renderResult(entry, task)))
-    byId('result').replaceChildren(...(entries ? [...renderSummary(entries, results.cost), list()] : []))
-  })
+  const shown = results && (task ? taskResults(project, task) : projectResults(project))
+  renderIfChanged('results', [view.dir, shown], () =>
+    byId('result').replaceChildren(...(shown ? [...renderSummary(shown.summary), element('ol', {}, ...shown.entries.map(renderResult))] : [])),
+  )
+}
+
+// The agent logs of all completed tasks are too large to read them on every refresh.
+function readProjectResults({ tasks }) {
+  const completed = tasks.filter(isCompleted)
+  const snapshot = JSON.stringify(completed)
+  if (projectRead?.snapshot !== snapshot) {
+    projectRead = { snapshot, tasks: window.clarity.readTaskResults(completed.map(({ dir }) => dir)) }
+  }
+  return projectRead.tasks.then((tasks) => ({ tasks }))
 }
 
 function renderSettings() {
@@ -909,12 +961,14 @@ async function refresh() {
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
   const dir = selectedDir()
-  const showsResults = currentTab(selectedView(projectInView())) === 'result'
+  const project = projectInView()
+  const showsResults = currentTab(selectedView(project)) === 'result'
+  if (!showsResults) projectRead = null
   const [specFile, events, summary, branch] = await Promise.all([
     dir && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
-    showsResults && window.clarity.readResults(dir),
-    selectedProjectDir && window.clarity.readCurrentBranch(projectInView()?.path),
+    showsResults && (selectedTaskDir ? window.clarity.readResults(dir) : readProjectResults(project)),
+    selectedProjectDir && window.clarity.readCurrentBranch(project?.path),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, file: specFile }
@@ -1390,6 +1444,7 @@ byId('tabs').querySelectorAll('[role=tab]').forEach((button) =>
   button.addEventListener('click', () => {
     manualTab = { dir: selectedDir(), tab: button.dataset.tab }
     render()
+    projectRead = null
     if (button.dataset.tab === 'result') runAction(() => {})
   }),
 )

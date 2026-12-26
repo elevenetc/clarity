@@ -5,10 +5,11 @@ const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
 const { recordEvent } = require('../src/events')
-const { readResults, readSubTaskDuration, spentMs } = require('../src/result')
+const { readResults, readSubTaskDuration, readTaskResults, spentMs } = require('../src/result')
 const store = require('../src/store')
 
 const UNKNOWN_HASH = '1'.repeat(40)
+let projectsDir
 let sourceDir
 let taskDir
 
@@ -16,7 +17,8 @@ beforeEach(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clarity-result-'))
   sourceDir = path.join(root, 'my-service')
   fs.mkdirSync(sourceDir)
-  taskDir = store.createTask(path.join(root, 'projects'), { description: 'Echo service', sourceDir }, new Date(0))
+  projectsDir = path.join(root, 'projects')
+  taskDir = store.createTask(projectsDir, { description: 'Echo service', sourceDir }, new Date(0))
 })
 
 const git = (...args) => execFileSync('git', args, { cwd: sourceDir, encoding: 'utf8' }).trim()
@@ -35,8 +37,13 @@ function commit(subject, files) {
   return git('rev-parse', 'HEAD')
 }
 
-const writeSubTask = (slug, content) =>
-  fs.writeFileSync(path.join(taskDir, `sub-task-${slug}.json`), JSON.stringify(content))
+const writeSubTask = (slug, content, dir = taskDir) =>
+  fs.writeFileSync(path.join(dir, `sub-task-${slug}.json`), JSON.stringify(content))
+
+const createOtherTask = () => store.createTask(projectsDir, { description: 'Add docs', sourceDir }, new Date(1000))
+
+const writeCost = (dir, cost) =>
+  fs.writeFileSync(path.join(dir, 'agent.log'), JSON.stringify({ type: 'result', session_id: 'session-1', total_cost_usd: cost }) + '\n')
 
 async function commitsOf(commits) {
   writeSubTask('echo', { state: 'done', commits })
@@ -214,3 +221,33 @@ for (const [name, [events, expected]] of Object.entries(PERIODS)) {
     assert.deepEqual([startedAt, endedAt], expected)
   })
 }
+
+test('results of several tasks have the entries and the cost of each, in the given order', async () => {
+  initRepository()
+  const otherDir = createOtherTask()
+  const shared = commit('Add echo', { 'echo.txt': 'one\n' })
+  writeSubTask('echo', { title: 'Add echo', state: 'done', commits: [shared] })
+  writeSubTask('docs', { title: 'Add docs', state: 'done', commits: [shared, commit('Add docs', { docs: 'docs\n' })] }, otherDir)
+  ;[started(1000, []), moved(2000, 'in_progress'), moved(6500, 'done')].forEach((event) => recordEvent(taskDir, event))
+  writeCost(taskDir, 1.5)
+  writeCost(otherDir, 0.25)
+  assert.deepEqual(await readTaskResults([otherDir, taskDir]), [
+    { dir: otherDir, entries: await readResults(otherDir), cost: 0.25 },
+    { dir: taskDir, entries: await readResults(taskDir), cost: 1.5 },
+  ])
+  assert.deepEqual(await readTaskResults([]), [])
+})
+
+test('what cannot be read does not hide the results of other tasks', async () => {
+  initRepository()
+  const otherDir = createOtherTask()
+  const missingDir = path.join(path.dirname(taskDir), 'missing')
+  const hash = commit('Add echo', { 'echo.txt': 'one\n' })
+  writeSubTask('echo', { state: 'done', commits: [hash] })
+  writeSubTask('docs', { state: 'done', commits: [hash] }, otherDir)
+  fs.mkdirSync(path.join(taskDir, 'agent.log'))
+  writeCost(otherDir, 0.25)
+  const results = await readTaskResults([missingDir, taskDir, otherDir])
+  const known = results.map(({ dir, entries, cost }) => [dir, entries.flatMap(({ commits }) => commits.map(({ added }) => added)), cost])
+  assert.deepEqual(known, [[missingDir, [], null], [taskDir, [1], null], [otherDir, [1], 0.25]])
+})
