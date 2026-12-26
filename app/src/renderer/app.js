@@ -1027,30 +1027,21 @@ const iconButton = (icon, label, properties) =>
 
 const headerButton = (icon, label, action) => iconButton(icon, label, { onclick: () => runAction(action) })
 
-const detailButton = (icon, label, action, error) =>
-  iconButton(icon, label, { onclick: () => runShowingError(action, error), autofocus: true })
-
 const directoryButtons = (directory, createButton) => [
   createButton('copy', 'Copy directory path', () => window.clarity.copyText(directory)),
   createButton('folder', 'Open directory', () => window.clarity.openDirectory(directory)),
 ]
 
-const detailRows = (rows) => rows.filter(([, value]) => value).flatMap(([label, value, ...buttons]) => [
+const detailRow = (label, value) => [
   element('dt', { textContent: label }),
-  element('dd', {}, element('span', { textContent: value, title: value }), ...buttons),
-])
+  element('dd', { textContent: value }),
+]
 
-const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
-  ...detailRows([
-    ['Created', createdAt && formatTime(createdAt)],
-    ['Updated', formatTime(updatedAt)],
-  ]),
+const subTaskDetails = ({ createdAt, updatedAt }) => [
+  ...(createdAt ? detailRow('Created', formatTime(createdAt)) : []),
+  ...detailRow('Updated', formatTime(updatedAt)),
   element('dt', { className: 'duration', textContent: 'Duration', hidden: true }),
   element('dd', { className: 'duration', hidden: true }),
-  ...detailRows([
-    ['Branch', branch, detailButton('copy', 'Copy branch', () => window.clarity.copyText(branch), error)],
-    ['Directory', worktree, ...directoryButtons(worktree, (icon, label, action) => detailButton(icon, label, action, error))],
-  ]),
 ]
 
 function renderDuration(ms) {
@@ -1147,7 +1138,7 @@ function openSubTask(task, subTask) {
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
-  byId('sub-task-details').replaceChildren(...subTaskDetails(subTask, form.querySelector('.error')))
+  byId('sub-task-details').replaceChildren(...subTaskDetails(subTask))
   const withLog = showsLog(subTask)
   byId('sub-task-description').textContent = withLog || isEditable ? '' : subTask.description ?? ''
   byId('sub-task-log').hidden = !withLog
@@ -1170,6 +1161,7 @@ function openSubTask(task, subTask) {
   // Added after the dialog is open, otherwise it would take the initial focus.
   byId('sub-task-actions').replaceChildren(...subTaskMenu(task, subTask, form.querySelector('.error')))
   if (withLog) form.querySelector('.actions [data-close]').focus()
+  subTaskDialog.scrollTop = 0
   refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
 }
 
