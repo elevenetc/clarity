@@ -383,12 +383,14 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 }
 #result ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 11px 14px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); }
+#result > .result { margin-bottom: 10px; }
 .result .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .result .menu-button { flex: none; margin: -3px -10px -3px -5px; }
 .result .menu { inset: anchor(bottom) auto auto anchor(left); margin: 4px 16px 0 0; }
 .result h4 { flex: 1; min-width: 0; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .result .spent { display: flex; align-items: center; flex: none; gap: 5px; color: var(--muted); font-size: 12px; }
 .result .spent .icon { width: 12px; height: 12px; }
+.result .lines { display: flex; align-self: center; flex: none; gap: 8px; }
 .result .text { color: var(--sub); }
 .result ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); list-style: none; }
 .result ul li { display: flex; align-items: baseline; gap: 8px; }

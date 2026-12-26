@@ -793,17 +793,17 @@ function formatDuration(ms) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
+const durationLabel = (ms, title) => element('span', { className: 'spent', title }, symbolIcon('clock'), formatDuration(ms))
+
+const lineCounts = ({ added, removed }) => [
+  element('code', { className: 'added', textContent: `+${added}` }),
+  element('code', { className: 'removed', textContent: `−${removed}` }),
+]
+
 function renderCommit({ hash, subject, added, removed }) {
   const code = element('code', { textContent: hash.slice(0, 7), title: hash })
   if (subject === null) return element('li', {}, code, element('span', { className: 'muted', textContent: 'Commit not found' }))
-  return element(
-    'li',
-    {},
-    code,
-    element('span', { textContent: subject }),
-    element('code', { className: 'added', textContent: `+${added}` }),
-    element('code', { className: 'removed', textContent: `−${removed}` }),
-  )
+  return element('li', {}, code, element('span', { textContent: subject }), ...lineCounts({ added, removed }))
 }
 
 function renderResult({ id, title, note, commits, spentMs, directories }, task) {
@@ -814,13 +814,35 @@ function renderResult({ id, title, note, commits, spentMs, directories }, task) 
     onDelete: () => openSubTaskDeletion(task.dir, id),
   })
   const top = element('div', { className: 'top' }, ...menu, element('h4', { textContent: title ?? id }))
-  if (spentMs !== null) {
-    top.append(element('span', { className: 'spent', title: 'Time the agent spent' }, symbolIcon('clock'), formatDuration(spentMs)))
-  }
+  if (spentMs !== null) top.append(durationLabel(spentMs, 'Time the agent spent'))
   const entry = element('li', { className: 'result' }, top)
   if (note) entry.append(element('p', { className: 'text', textContent: note }))
   if (commits.length) entry.append(element('ul', { ariaLabel: 'Commits' }, ...commits.map(renderCommit)))
   return entry
+}
+
+function totalDuration(entries) {
+  const starts = entries.map(({ startedAt }) => startedAt).filter((at) => at !== null)
+  const ends = entries.map(({ endedAt }) => endedAt).filter((at) => at !== null)
+  return starts.length && ends.length ? Math.max(...ends) - Math.min(...starts) : null
+}
+
+function totalLines(entries) {
+  const found = entries.flatMap(({ commits }) => commits).filter(({ subject }) => subject !== null)
+  const commits = [...new Map(found.map((commit) => [commit.hash, commit])).values()]
+  if (!commits.length) return null
+  const sum = (key) => commits.reduce((total, commit) => total + commit[key], 0)
+  return { added: sum('added'), removed: sum('removed') }
+}
+
+function renderSummary(entries) {
+  const duration = totalDuration(entries)
+  const lines = totalLines(entries)
+  if (duration === null && !lines) return []
+  const top = element('div', { className: 'top' }, element('h4', { textContent: 'Total' }))
+  if (lines) top.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
+  if (duration !== null) top.append(durationLabel(duration, 'Time from the first start to the last end'))
+  return [element('div', { className: 'result' }, top)]
 }
 
 // `results` can be older than `projects`, its sub-tasks may be deleted by now.
@@ -835,7 +857,8 @@ function renderResults(view, project) {
   const task = selectedTask(project)
   const entries = results && task && resultEntries(project, task)
   renderIfChanged('results', [view.dir, entries], () => {
-    byId('result').replaceChildren(...(entries ? [element('ol', {}, ...entries.map((entry) => renderResult(entry, task)))] : []))
+    const list = () => element('ol', {}, ...entries.map((entry) => renderResult(entry, task)))
+    byId('result').replaceChildren(...(entries ? [...renderSummary(entries), list()] : []))
   })
 }
 
