@@ -9,6 +9,7 @@ const {
   attachmentPaths,
   createNewProjectTask,
   deletableProjectDir,
+  deletableTaskDir,
   existingSpecOf,
   hasWorkLeft,
   listSubTaskIds,
@@ -23,6 +24,7 @@ const {
   recordFoldedTasks,
   recordNewSubTasks,
   removeProject,
+  removeTask,
   resumeAllStopped,
   sourceDirOf,
   specOf,
@@ -296,9 +298,6 @@ function resumeTask(taskDir) {
 
 const stopAllAgents = () => [...runs.keys()].forEach((dir) => stopAgent(dir, 'app-quit'))
 
-const runningDirs = (projectDir) =>
-  [...runs.keys()].filter((dir) => path.resolve(dir) === projectDir || projectDirOf(dir) === projectDir)
-
 const stopAndWait = (dir) =>
   new Promise((resolve) => {
     runs.get(dir).child.once('close', resolve)
@@ -306,15 +305,27 @@ const stopAndWait = (dir) =>
   })
 
 // An agent writes state files when it exits and may be started again right then.
+async function stopAgentsAndWait(isAffected) {
+  const runningDirs = () => [...runs.keys()].filter(isAffected)
+  while (runningDirs().length) await Promise.all(runningDirs().map(stopAndWait))
+}
+
 async function deleteProject(projectsDir, projectDir) {
   const directory = deletableProjectDir(projectsDir, projectDir)
-  while (runningDirs(directory).length) await Promise.all(runningDirs(directory).map(stopAndWait))
+  await stopAgentsAndWait((dir) => path.resolve(dir) === directory || projectDirOf(dir) === directory)
   removeProject(projectsDir, directory)
+}
+
+async function deleteTask(projectsDir, taskDir) {
+  const directory = deletableTaskDir(projectsDir, taskDir)
+  await stopAgentsAndWait((dir) => path.resolve(dir) === directory)
+  removeTask(projectsDir, directory)
 }
 
 module.exports = {
   clarifyProject,
   deleteProject,
+  deleteTask,
   isRunning,
   resumeTask,
   startAgent,

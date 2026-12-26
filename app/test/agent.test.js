@@ -6,6 +6,7 @@ const { beforeEach, test } = require('node:test')
 const {
   clarifyProject,
   deleteProject,
+  deleteTask,
   isRunning,
   resumeTask,
   startAgent,
@@ -721,6 +722,62 @@ test('refused deletion of a project does not stop its agent', async () => {
   await startRun(slowToStop)
   await assert.rejects(deleteProject(projectsDir(), store.projectDirOf(taskDir)), /contains the sources/)
   await assert.rejects(deleteProject(projectsDir(), taskDir), /Not a project directory/)
+  await pause(600)
+  assert.ok(isRunning(taskDir) && fs.existsSync(worktree))
+  assert.equal(state().stopReason, null)
+  await stopRun()
+})
+
+test('deleting a task stops only its agent first', async () => {
+  const projectDir = store.projectDirOf(taskDir)
+  const siblingDir = store.createTask(projectsDir(), { description: 'Sibling', sourceDir: root })
+  await startRun(slowToStop)
+  clarifyProject(projectDir)
+  startAgent(siblingDir)
+  await until(() => callCount() === 3)
+
+  const deletion = deleteTask(projectsDir(), taskDir)
+  assert.ok(isRunning(taskDir) && fs.existsSync(taskDir))
+  await deletion
+  assert.ok(!isRunning(taskDir) && !fs.existsSync(taskDir))
+  await pause(600)
+  assert.ok(!fs.existsSync(taskDir))
+  assert.ok(isRunning(siblingDir) && isRunning(projectDir) && fs.existsSync(siblingDir))
+  assert.equal(store.readState(siblingDir).stopReason, null)
+  stopAgent(siblingDir)
+  stopAgent(projectDir)
+  await until(() => !isRunning(siblingDir) && !isRunning(projectDir))
+})
+
+test('deleting a task cancels a pending restart of its agent', async () => {
+  writeSubTask('a', { state: 'in_progress' })
+  writeSubTask('b', { state: 'in_progress' })
+  await startRun(slowToStop)
+  stopSubTask(taskDir, 'a')
+  assert.equal(state().stopReason, 'restart')
+  await deleteTask(projectsDir(), taskDir)
+  await pause(200)
+  assert.equal(callCount(), 1)
+  assert.ok(!isRunning(taskDir) && !fs.existsSync(taskDir))
+})
+
+test('agent restarted while its task is being deleted is stopped too', async () => {
+  await startRun(slowToStop)
+  const deletion = deleteTask(projectsDir(), taskDir)
+  startAgent(taskDir)
+  assert.equal(state().stopReason, 'restart')
+  await deletion
+  await pause(200)
+  assert.ok(!isRunning(taskDir) && !fs.existsSync(taskDir))
+})
+
+test('refused deletion of a task does not stop its agent', async () => {
+  const worktree = path.join(taskDir, 'worktrees/a')
+  fs.mkdirSync(worktree, { recursive: true })
+  store.createProject(projectsDir(), worktree)
+  await startRun(slowToStop)
+  await assert.rejects(deleteTask(projectsDir(), taskDir), /contains the sources/)
+  await assert.rejects(deleteTask(projectsDir(), store.projectDirOf(taskDir)), /Not a task directory/)
   await pause(600)
   assert.ok(isRunning(taskDir) && fs.existsSync(worktree))
   assert.equal(state().stopReason, null)

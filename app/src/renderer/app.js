@@ -49,6 +49,10 @@ const EVENT_ENTRIES = {
   'sub-task': ({ from, to }, name) => ({ label: to ? columnName(to) : 'Removed', text: subTaskChangeText(from, to, name), tone: to }),
   'all-done': () => ({ label: 'Done', text: 'All sub-tasks done', tone: 'done' }),
 }
+const DELETE_TEXTS = {
+  project: 'This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.',
+  task: 'This deletes the spec, sub-tasks, logs, attached files and worktrees of the task, including uncommitted changes in the worktrees. A running agent is stopped first. You cannot undo this.',
+}
 const LOG_TITLES = {
   'sub-task': 'Agent log',
   task: 'Main agent log: no subagent works on this sub-task yet',
@@ -77,7 +81,7 @@ let results = null
 let openTaskDir = null
 let openSubTaskId = null
 let openQuestions = []
-let projectDirToDelete = null
+let confirmedDeletion = null
 let logDir = null
 let attachments = []
 // `projects` can be older than the last typed text or a pressed Implement.
@@ -247,6 +251,7 @@ const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
   path: '',
+  hasTopBar: true,
   directories: [],
   brief: null,
   attachments: [],
@@ -271,6 +276,8 @@ function projectClarifyLabel({ spec, tasksToFold }) {
   return tasksToFold.length ? `Update spec (${tasksToFold.length})` : 'Re-Spec'
 }
 
+const directoriesOf = (sourceDir, clarityDir) => [['Source', sourceDir], ['Clarity', clarityDir]]
+
 function projectView(project) {
   const running = project.specStatus === 'running'
   const tasks = project.tasks.filter(isListed)
@@ -278,7 +285,8 @@ function projectView(project) {
     ...EMPTY_VIEW,
     dir: project.dir,
     title: projectName(project),
-    directories: [['Source', project.path], ['Clarity', project.dir]],
+    hasTopBar: false,
+    directories: directoriesOf(project.path, project.dir),
     errors: [project.specError],
     canStopSpec: running,
     clarifyLabel: running ? null : projectClarifyLabel(project),
@@ -310,6 +318,7 @@ function taskView(project, task) {
     dir: task.dir,
     title: task.title,
     path: project.path,
+    directories: directoriesOf(project.path, task.dir),
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
     errors: [task.error, draftFileErrors.get(task.dir), ...task.problems],
@@ -334,17 +343,17 @@ function selectedView(project) {
 }
 
 function renderDirectories(directories) {
-  renderIfChanged('directories', directories, () => byId('project-directories').replaceChildren(...directories.flatMap(([label, path]) => [
+  renderIfChanged('directories', directories, () => byId('header-directories').replaceChildren(...directories.flatMap(([label, path]) => [
     element('dt', { textContent: label }),
     element('dd', {}, element('code', { textContent: path, title: path }), ...directoryButtons(path, headerButton)),
   ])))
 }
 
 function renderHeader(view) {
-  byId('top-bar').hidden = view.directories.length > 0
+  byId('top-bar').hidden = !view.hasTopBar
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
-  byId('project-actions').hidden = !view.directories.length
+  byId('header-actions').hidden = !view.directories.length
   renderDirectories(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
@@ -1141,11 +1150,47 @@ submitWith(subTaskDialog, async (data, submitter) => {
 })
 subTaskDialog.addEventListener('input', () => updateAnswerButton(subTaskDialog.querySelector('form')))
 
-function openDeleteDialog(project) {
-  projectDirToDelete = project.dir
-  byId('delete-title').textContent = `Delete ${projectName(project)}?`
-  byId('deleted-directory').textContent = project.dir
-  byId('kept-directory').textContent = project.path
+async function deleteProject(dir) {
+  await window.clarity.deleteProject(dir)
+  if (selectedProjectDir !== dir && !selectedTaskDir?.startsWith(`${dir}/`)) return
+  selectedProjectDir = null
+  selectedTaskDir = null
+}
+
+const forgetDraft = (taskDir) =>
+  [draftTexts, implementedDrafts, draftFileChanges, draftFileErrors].forEach((entries) => entries.delete(taskDir))
+
+async function deleteTask(dir, projectDir) {
+  await draftFileChanges.get(dir)
+  await window.clarity.deleteTask(dir)
+  forgetDraft(dir)
+  if (selectedTaskDir !== dir) return
+  selectedTaskDir = null
+  selectedProjectDir = projectDir
+}
+
+const projectDeletion = (project) => ({
+  title: `Delete ${projectName(project)}?`,
+  text: DELETE_TEXTS.project,
+  dir: project.dir,
+  sourceDir: project.path,
+  run: () => deleteProject(project.dir),
+})
+
+const taskDeletion = (project, { dir, title }) => ({
+  title: `Delete task "${title}"?`,
+  text: DELETE_TEXTS.task,
+  dir,
+  sourceDir: project.path,
+  run: () => deleteTask(dir, project.dir),
+})
+
+function openDeleteDialog(deletion) {
+  confirmedDeletion = deletion.run
+  byId('delete-title').textContent = deletion.title
+  byId('delete-text').textContent = deletion.text
+  byId('deleted-directory').textContent = deletion.dir
+  byId('kept-directory').textContent = deletion.sourceDir
   deleteDialog.querySelector('.error').textContent = ''
   deleteDialog.showModal()
 }
@@ -1154,16 +1199,12 @@ const setDeleting = (deleting) =>
   deleteDialog.querySelectorAll('button').forEach((button) => { button.disabled = deleting })
 
 submitWith(deleteDialog, async () => {
-  const dir = projectDirToDelete
   setDeleting(true)
   try {
-    await window.clarity.deleteProject(dir)
+    await confirmedDeletion()
   } finally {
     setDeleting(false)
   }
-  if (selectedProjectDir !== dir && !selectedTaskDir?.startsWith(`${dir}/`)) return
-  selectedProjectDir = null
-  selectedTaskDir = null
 })
 
 function renderPaths(paths) {
@@ -1236,9 +1277,11 @@ byId('new-project').addEventListener('click', () => runAction(async () => {
   selectedTaskDir = null
 }))
 
-byId('delete-project').addEventListener('click', () => {
-  byId('project-menu').hidePopover()
-  openDeleteDialog(projectInView())
+byId('delete').addEventListener('click', () => {
+  byId('header-menu').hidePopover()
+  const project = projectInView()
+  const task = selectedTask(project)
+  openDeleteDialog(task ? taskDeletion(project, task) : projectDeletion(project))
 })
 
 byId('clarify').addEventListener('click', () => runAction(() => {

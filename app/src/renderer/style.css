@@ -183,16 +183,16 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #task-title { flex: 1 1 200px; margin-top: -3px; overflow-wrap: anywhere; }
 #task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
-#project-directories { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; padding: 0 6px 4px 10px; color: var(--muted); font-size: 12px; line-height: 20px; }
-#project-directories dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
-#project-directories code { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#project-directories button { flex: none; padding: 2px; opacity: 0; }
-#project-directories dd:is(:hover, :has(:focus-visible)) button { opacity: 1; }
+#header-directories { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; padding: 0 6px 4px 10px; color: var(--muted); font-size: 12px; line-height: 20px; }
+#header-directories dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
+#header-directories code { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#header-directories button { flex: none; padding: 2px; opacity: 0; }
+#header-directories dd:is(:hover, :has(:focus-visible)) button { opacity: 1; }
 #top-bar[hidden] + header { -webkit-app-region: drag; }
-#project-actions { margin: -4px 0; }
-#project-menu-button { anchor-name: --project-menu-button; }
-#project-menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
-#project-menu {
+#header-actions { margin: -4px 0; }
+#header-menu-button { anchor-name: --header-menu-button; }
+#header-menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
+#header-menu {
   inset: anchor(bottom) anchor(right) auto auto;
   max-width: 560px;
   margin: 4px 0 0 16px;
@@ -201,12 +201,12 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   border-radius: 8px;
   background: var(--surface-raised);
   box-shadow: 0 8px 24px #0003;
-  position-anchor: --project-menu-button;
+  position-anchor: --header-menu-button;
 }
-#project-menu h5 { margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
-#delete-project { width: 100%; border: none; background: none; }
-#delete-project:hover { background: var(--hover); }
-#top-bar[hidden] + header :is(.error, #project-actions, #project-menu) { -webkit-app-region: no-drag; }
+#header-menu h5 { margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+#delete { width: 100%; border: none; background: none; }
+#delete:hover { background: var(--hover); }
+#top-bar[hidden] + header :is(.error, #header-actions, #header-menu) { -webkit-app-region: no-drag; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
@@ -529,7 +529,8 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .log .result { color: var(--accent); }
 #delete-dialog dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 12px; }
 #delete-dialog dt { color: var(--muted); }
-#delete-dialog dd { margin: 0; overflow-wrap: anywhere; }
+#delete-dialog dd { margin: 0; }
+#delete-dialog :is(h2, dd) { overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 .actions .switch { margin-right: auto; }
