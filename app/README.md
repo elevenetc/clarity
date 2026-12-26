@@ -44,9 +44,12 @@ npm test
    Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
    sub-task in the current run, the log of the main agent is shown instead, for example after a resume.
    The details show the state in the top right corner and, under the title, when the sub-task was created and last
-   updated, its branch and its directory. Hover over the branch or the directory to show the buttons that copy the branch
-   or the path and open the directory. Values that are not known are left out, for example the branch before the work
-   starts.
+   updated, its duration, its branch and its directory. Hover over the branch or the directory to show the buttons that
+   copy the branch or the path and open the directory. Values that are not known are left out, for example the branch
+   before the work starts.
+   The duration is the time spent on the sub-task, counted as on the **Result** tab. It ticks while the agent works on
+   the sub-task, stands still in any other state, continues when the sub-task is `In progress` again and is final in
+   `Done`.
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. A card with a reply in flight stays in its column with a

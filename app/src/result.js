@@ -42,13 +42,14 @@ async function readCommits(sourceDir, hashes) {
 // A crash is recorded at the next start of the app, so nobody knows how long the agent worked before it.
 const endsUnknownInterval = ({ kind, reason }) => kind === 'run-stopped' && reason === 'crash'
 
-function spentMs(events, subTaskId) {
+// An open period counts up to `now`, by default the last event.
+function spentMs(events, subTaskId, now = events.at(-1)?.at) {
   let spent = null
   let running = false
   let inProgress = false
   let stopped = false
   let previousAt = 0
-  for (const event of events) {
+  for (const event of [...events, { at: now }]) {
     if (running && inProgress && !stopped && !endsUnknownInterval(event)) spent += event.at - previousAt
     previousAt = event.at
     if (event.kind === 'run-started') {
@@ -63,6 +64,8 @@ function spentMs(events, subTaskId) {
   }
   return spent
 }
+
+const readSubTaskDuration = (taskDir, subTaskId, now = Date.now()) => spentMs(readTaskEvents(taskDir), subTaskId, now)
 
 async function readResults(taskDir) {
   const done = readTask(taskDir).subTasks.filter(({ state }) => state === 'done')
@@ -79,4 +82,4 @@ async function readResults(taskDir) {
   }))
 }
 
-module.exports = { readResults, spentMs }
+module.exports = { readResults, readSubTaskDuration, spentMs }

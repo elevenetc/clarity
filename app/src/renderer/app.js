@@ -850,7 +850,7 @@ async function refresh() {
   taskEvents = events && { dir, events }
   if (entries) results = { dir, entries }
   render()
-  await refreshLog()
+  await refreshSubTask()
 }
 
 async function runAction(action) {
@@ -896,15 +896,29 @@ const directoryButtons = (directory, createButton) => [
   createButton('folder', 'Open directory', () => window.clarity.openDirectory(directory)),
 ]
 
-const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
-  ['Created', createdAt && formatTime(createdAt)],
-  ['Updated', formatTime(updatedAt)],
-  ['Branch', branch, detailButton('copy', 'Copy branch', () => window.clarity.copyText(branch), error)],
-  ['Directory', worktree, ...directoryButtons(worktree, (icon, label, action) => detailButton(icon, label, action, error))],
-].filter(([, value]) => value).flatMap(([label, value, ...buttons]) => [
+const detailRows = (rows) => rows.filter(([, value]) => value).flatMap(([label, value, ...buttons]) => [
   element('dt', { textContent: label }),
   element('dd', {}, element('span', { textContent: value, title: value }), ...buttons),
 ])
+
+const subTaskDetails = ({ createdAt, updatedAt, branch, worktree }, error) => [
+  ...detailRows([
+    ['Created', createdAt && formatTime(createdAt)],
+    ['Updated', formatTime(updatedAt)],
+  ]),
+  element('dt', { className: 'duration', textContent: 'Duration', hidden: true }),
+  element('dd', { className: 'duration', hidden: true }),
+  ...detailRows([
+    ['Branch', branch, detailButton('copy', 'Copy branch', () => window.clarity.copyText(branch), error)],
+    ['Directory', worktree, ...directoryButtons(worktree, (icon, label, action) => detailButton(icon, label, action, error))],
+  ]),
+]
+
+function renderDuration(ms) {
+  const [label, value] = byId('sub-task-details').querySelectorAll('.duration')
+  label.hidden = value.hidden = ms === null
+  value.textContent = ms === null ? '' : formatDuration(ms)
+}
 
 const isBriefChanged = ({ value, defaultValue }) => value.trim() !== defaultValue.trim()
 
@@ -988,6 +1002,7 @@ function openSubTask(task, subTask) {
   byId('sub-task-log').hidden = !withLog
   byId('sub-task-log').querySelector('ol').replaceChildren()
   delete rendered.log
+  delete rendered.duration
   byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   openQuestions = awaited === 'clarify' ? subTask.questions : []
   byId('sub-task-questions').replaceChildren(...openQuestions.map(questionField))
@@ -1001,7 +1016,7 @@ function openSubTask(task, subTask) {
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
   subTaskDialog.showModal()
   if (withLog) form.querySelector('.actions [data-close]').focus()
-  refreshLog().catch((error) => { form.querySelector('.error').textContent = error.message })
+  refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
 }
 
 const showsLog = (subTask) => subTask.state === 'in_progress'
@@ -1016,12 +1031,16 @@ function renderLog({ source, entries }) {
   if (atBottom) list.scrollTop = list.scrollHeight
 }
 
-async function refreshLog() {
-  if (!subTaskDialog.open || byId('sub-task-log').hidden) return
+async function refreshSubTask() {
+  if (!subTaskDialog.open) return
   const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]
-  const log = await window.clarity.readSubTaskLog(taskDir, subTaskId)
+  const [duration, log] = await Promise.all([
+    window.clarity.readSubTaskDuration(taskDir, subTaskId),
+    !byId('sub-task-log').hidden && window.clarity.readSubTaskLog(taskDir, subTaskId),
+  ])
   if (!subTaskDialog.open || taskDir !== openTaskDir || subTaskId !== openSubTaskId) return
-  renderIfChanged('log', log, () => renderLog(log))
+  renderIfChanged('duration', duration, () => renderDuration(duration))
+  if (log) renderIfChanged('log', log, () => renderLog(log))
 }
 
 function updateTextButtons(form) {

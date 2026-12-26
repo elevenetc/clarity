@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { beforeEach, test } = require('node:test')
 const { recordEvent } = require('../src/events')
-const { readResults, spentMs } = require('../src/result')
+const { readResults, readSubTaskDuration, spentMs } = require('../src/result')
 const store = require('../src/store')
 
 const UNKNOWN_HASH = '1'.repeat(40)
@@ -153,6 +153,39 @@ const SPENT_TIMES = {
 for (const [name, [events, expected]] of Object.entries(SPENT_TIMES)) {
   test(`spent time: ${name}`, () => assert.equal(spentMs(events, 'echo'), expected))
 }
+
+const DURATIONS = {
+  'never in progress': [[started(0), moved(10, 'todo')], null],
+  running: [[started(0), moved(10, 'in_progress'), moved(15, 'in_progress', 'docs')], 990],
+  'in review': [[started(0), moved(10, 'in_progress'), moved(40, 'review')], 30],
+  'resumed after review': [
+    [started(0), moved(10, 'in_progress'), moved(40, 'review'), finished(50), started(100), moved(200, 'in_progress')],
+    830,
+  ],
+  'sub-task stopped': [[started(0), moved(10, 'in_progress'), subTaskStopped(20), started(25, ['echo'])], 10],
+  'resumed after a stop': [
+    [started(0), moved(10, 'in_progress'), subTaskStopped(20), started(25, ['echo']), finished(80), started(900, [])],
+    110,
+  ],
+  'agent not running': [[started(0), moved(10, 'in_progress'), finished(30)], 20],
+  done: [[started(0), moved(10, 'in_progress'), moved(40, 'done')], 30],
+}
+
+for (const [name, [events, expected]] of Object.entries(DURATIONS)) {
+  test(`duration up to now: ${name}`, () => assert.equal(spentMs(events, 'echo', 1000), expected))
+}
+
+test('duration of a sub-task ticks until it is done, then equals its spent time', async () => {
+  const record = (...events) => events.forEach((event) => recordEvent(taskDir, event))
+  assert.equal(readSubTaskDuration(taskDir, 'echo', 1000), null)
+  record(started(1000, []), moved(2000, 'in_progress'))
+  assert.equal(readSubTaskDuration(taskDir, 'echo', 3000), 1000)
+  assert.equal(readSubTaskDuration(taskDir, 'echo', 4000), 2000)
+  record(moved(6500, 'done'))
+  writeSubTask('echo', { state: 'done' })
+  assert.equal(readSubTaskDuration(taskDir, 'echo', 9000), 4500)
+  assert.equal((await readResults(taskDir))[0].spentMs, 4500)
+})
 
 test('spent time comes from the recorded events', async () => {
   writeSubTask('echo', { state: 'done' })

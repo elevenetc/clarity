@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('clarity', {
   openUnsavedAttachment: (attachment) => call('open-unsaved-attachment', attachment),
   readSpec: (directory) => call('read-spec', directory),
   readSubTaskLog: (taskDir, subTaskId) => call('read-sub-task-log', taskDir, subTaskId),
+  readSubTaskDuration: (taskDir, subTaskId) => call('read-sub-task-duration', taskDir, subTaskId),
   readTaskEvents: (taskDir) => call('read-task-events', taskDir),
   readResults: (taskDir) => call('read-results', taskDir),
   describeSubTask: (taskDir, subTaskId, description) => call('describe-sub-task', taskDir, subTaskId, description),

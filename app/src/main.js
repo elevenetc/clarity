@@ -14,7 +14,7 @@ const {
 } = require('./agent')
 const { readTaskEvents } = require('./events')
 const { readSubTaskLog } = require('./log')
-const { readResults } = require('./result')
+const { readResults, readSubTaskDuration } = require('./result')
 const {
   addReply,
   attachToDraft,
@@ -111,6 +111,7 @@ function registerHandlers() {
   handle('open-unsaved-attachment', (attachment) => openPath(unsavedAttachmentPath(attachment)))
   handle('read-spec', readSpec)
   handle('read-sub-task-log', readSubTaskLog)
+  handle('read-sub-task-duration', readSubTaskDuration)
   handle('read-task-events', readTaskEvents)
   handle('read-results', readResults)
   handle('describe-sub-task', describeSubTask)
