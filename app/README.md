@@ -115,9 +115,10 @@ project, for example a worktree that was added as a project, cannot be deleted.
 and shows its project. Other tasks, the source directory and the `clarity/...` branches stay. A task whose directory
 contains the sources of a project cannot be deleted either.
 
-A sub-task has the same menu in the top right corner of its details and in the top left corner of its entry on the
-**Result** tab. Cards on the board have no menu. **Paths** lists the source directory, the directory of the task and the
-worktree of the sub-task if it has one.
+The entry of a task on the **Result** tab of its project has the same menu in its top left corner. A sub-task has it in the
+top right corner of its details and in the top left corner of its entry on the **Result** tab of its task. Cards on the
+board have no menu. For a sub-task **Paths** lists the source directory, the directory of the task and the worktree of the
+sub-task if it has one.
 
 **Delete** for a sub-task removes its file and its worktree, including uncommitted changes in it. Sub-tasks that depend on
 it no longer wait for it. If the agent is running, the app interrupts it and continues it with the other sub-tasks. The
@@ -151,16 +152,22 @@ The cross next to a file removes it from the draft, your original file stays. **
 being added. If one of them cannot be attached, the error is shown and the task stays a draft. After **Implement** the
 files cannot be changed.
 
-The **Result** tab is shown for a task, not for a project, once at least one of its sub-tasks is done. It lists each done
-sub-task with its note, its commits with the number of added and removed lines, and the time spent on it. The time counts
-while the sub-task is `In progress`, the agent runs and you have not stopped the sub-task. The stretch before a crash of
-the app is not counted, because its length is unknown. What is not known is left out, for example the commits of
-sub-tasks from before this feature. A commit that is gone from the repository, for example after a rebase, is shown as
-**Commit not found**.
+The **Result** tab of a task is shown once at least one of its sub-tasks is done. It lists each done sub-task with its
+note, its commits with the number of added and removed lines, and the time spent on it. The time counts while the
+sub-task is `In progress`, the agent runs and you have not stopped the sub-task. The stretch before a crash of the app
+is not counted, because its length is unknown. What is not known is left out, for example the commits of sub-tasks from
+before this feature. A commit that is gone from the repository, for example after a rebase, is shown as **Commit not
+found**.
 
-A summary above the list shows the total duration and the total number of added and removed lines. The duration runs from
-the first start of a listed sub-task to the last end: parallel work counts once, idle time in between counts too. A commit
-of several sub-tasks counts once. Without any known value there is no summary.
+A summary above the list shows the total number of added and removed lines, the cost of the task and the total duration.
+The duration runs from the first start of a listed sub-task to the last end: parallel work counts once, idle time in
+between counts too. A commit of several sub-tasks counts once. Without any known value there is no summary.
+
+The **Result** tab of a project looks the same and is shown once at least one of its tasks is completed: all its sub-tasks
+are done and no agent works on it. It lists the completed tasks, newest first, including those hidden by **Hide
+completed**. The entry of a task shows the totals of its own **Result** tab and its commits. The summary covers the listed
+tasks only: time and cost are the sums over them, idle time between tasks does not count, and a commit of several tasks
+counts once. The list is read again when a completed task changes and when you open the tab, not every second.
 
 The board columns follow the life of a sub-task: `Clarify`, `To do`, `In progress`, `Review`, `Done`. `Clarify` comes
 first because its questions hold back the work, for a new project from a brief as for a task on existing code.
