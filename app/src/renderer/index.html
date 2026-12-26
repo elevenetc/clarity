@@ -26,12 +26,15 @@
     <header>
       <h1 id="task-title">No tasks yet</h1>
       <div id="project-actions" hidden>
-        <button id="project-menu-button" class="icon-button" popovertarget="project-menu" aria-haspopup="menu" title="Project actions" aria-label="Project actions"><svg class="icon"><use href="#i-more"/></svg></button>
-        <div id="project-menu" popover role="menu" aria-label="Project actions">
-          <button id="delete-project" class="danger" role="menuitem" autofocus>Delete</button>
+        <button id="project-menu-button" class="icon-button" popovertarget="project-menu" aria-haspopup="dialog" title="Project actions" aria-label="Project actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        <div id="project-menu" popover role="dialog" aria-label="Project actions">
+          <button id="delete-project" class="danger" autofocus>Delete</button>
+          <div role="group" aria-labelledby="paths-title">
+            <h5 id="paths-title">Paths</h5>
+            <dl id="project-directories"></dl>
+          </div>
         </div>
       </div>
-      <dl id="project-directories" hidden></dl>
       <p id="task-error" class="error"></p>
     </header>
     <div id="tabs" role="tablist">

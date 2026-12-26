@@ -329,9 +329,7 @@ function selectedView(project) {
 }
 
 function renderDirectories(directories) {
-  const list = byId('project-directories')
-  list.hidden = !directories.length
-  renderIfChanged('directories', directories, () => list.replaceChildren(...directories.flatMap(([label, path]) => [
+  renderIfChanged('directories', directories, () => byId('project-directories').replaceChildren(...directories.flatMap(([label, path]) => [
     element('dt', { textContent: label }),
     element('dd', {}, element('code', { textContent: path, title: path }), ...directoryButtons(path, headerButton)),
   ])))
