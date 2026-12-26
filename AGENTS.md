@@ -56,8 +56,10 @@ things out.
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `describeSubTask` in `store.js` must allow it for the same
   sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
-- Sub-task file fields: `orchestrator.md` defines them, `store.js`, `result.js` and `renderer/app.js` read them. `commits`
-  is the only link from a done sub-task to its commits, its branch is gone by then.
+- Sub-task file fields: `orchestrator.md` defines them, `store.js`, `result.js` and `renderer/app.js` read them.
+  `questions` holds IDs of spec questions, `parseQuestions` in `store.js` looks them up with `findQuestion` of `spec.js`
+  and still accepts the question objects of older tasks. `commits` is the only link from a done sub-task to its commits,
+  its branch is gone by then.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.

@@ -50,8 +50,8 @@ npm test
    A task is named after its description at first. After the first commit the session replaces that with a short name.
 4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
    session with your answer, approval or change request. A card with a reply in flight stays in its column with a
-   spinner. A `Clarify` card lists its questions. In its details each question has the agent's options, with its
-   default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
+   spinner. A `Clarify` card lists its questions, taken by their IDs from the task spec. In its details each question
+   has the agent's options, with its default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
    once, a question without an answer stays open. After **Clarify** the session either moves the sub-task to `To do`, also in auto mode, where it waits for
    **Start**, moves it to `Done` if nothing is left to build, or keeps it in `Clarify` with the remaining questions. It
    also updates the other cards the answer changes, and moves those it contradicts that are already in progress, in

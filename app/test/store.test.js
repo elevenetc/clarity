@@ -497,6 +497,34 @@ test('keeps only well-formed questions and defaults', () => {
   assert.deepEqual(task.problems, [])
 })
 
+test('question IDs of a sub-task are read from the spec of the task', () => {
+  const taskDir = createTask()
+  fs.writeFileSync(store.specOf(taskDir), JSON.stringify({
+    questions: [
+      { id: 'Q1', blocking: true, text: 'Which stack?', options: [{ text: 'Kotlin' }, { text: 'Go', default: true }], status: 'open' },
+      { id: 'Q2', blocking: true, text: 'Which port?', options: [], status: 'open' },
+    ],
+  }))
+  writeSubTask(taskDir, 'a', { state: 'clarify', questions: ['Q1', 'Q2', 'Q9', 'q1'] })
+  assert.deepEqual(store.readTask(taskDir).subTasks[0].questions, [
+    { id: 'Q1', text: 'Which stack?', options: ['Kotlin', 'Go'], default: 1 },
+    { id: 'Q2', text: 'Which port?', options: [], default: null },
+    { id: 'Q9', text: 'Not in the spec', options: [], default: null },
+  ])
+})
+
+test('question IDs of a task with a Markdown or broken spec are kept', () => {
+  const taskDir = createTask()
+  fs.writeFileSync(path.join(taskDir, 'spec.md'), '# Echo')
+  writeSubTask(taskDir, 'a', { state: 'clarify', questions: ['Q1', { id: 'Q2', text: 'Which port?' }] })
+  assert.deepEqual(store.readTask(taskDir).subTasks[0].questions, [
+    { id: 'Q1', text: 'Not in the spec', options: [], default: null },
+    { id: 'Q2', text: 'Which port?', options: [], default: null },
+  ])
+  fs.writeFileSync(store.specOf(taskDir), '{')
+  assert.equal(store.readTask(taskDir).subTasks[0].questions[0].text, 'Not in the spec')
+})
+
 test('keeps only known complexity levels', () => {
   const taskDir = createTask()
   writeSubTask(taskDir, 'a', { state: 'todo', priority: 1, complexity: 'hard' })

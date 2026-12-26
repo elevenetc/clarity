@@ -2,11 +2,12 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { parseSpec } = require('./spec')
+const { findQuestion, parseSpec } = require('./spec')
 
 const SUB_TASK_STATES = ['todo', 'clarify', 'in_progress', 'review', 'done']
 const SUB_TASK_FILE = /^sub-task-(.+)\.json$/
 const COMPLEXITIES = ['easy', 'mid', 'hard']
+const QUESTION_ID = /^Q\d+$/
 const REPLY_KINDS = { todo: ['start'], clarify: ['answer'], in_progress: ['resume'], review: ['approve', 'changes'] }
 const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve', 'resume']
@@ -280,10 +281,22 @@ function parseQuestion({ id, text, options, default: preset }) {
   }
 }
 
-const parseQuestions = (questions) =>
-  Array.isArray(questions) ? questions.filter((question) => isText(question?.text)).map(parseQuestion) : []
+function specQuestion(id, spec) {
+  const question = findQuestion(spec, id)
+  if (!question) return { id, text: 'Not in the spec', options: [], default: null }
+  const preset = question.options.findIndex((option) => option.default)
+  return { id, text: question.text, options: question.options.map(({ text }) => text), default: preset < 0 ? null : preset }
+}
 
-function parseSubTask(directory, name) {
+// Questions are IDs of spec questions. Objects with the text are from before that.
+function parseQuestions(questions, readSpecContent) {
+  if (!Array.isArray(questions)) return []
+  return questions
+    .filter((question) => QUESTION_ID.test(question) || isText(question?.text))
+    .map((question) => (typeof question === 'string' ? specQuestion(question, readSpecContent()) : parseQuestion(question)))
+}
+
+function parseSubTask(directory, name, readSpecContent) {
   const file = path.join(directory, name)
   const content = JSON.parse(fs.readFileSync(file, 'utf8'))
   const state = content?.state === 'waiting' ? 'todo' : content?.state
@@ -292,18 +305,27 @@ function parseSubTask(directory, name) {
     ...content,
     state,
     complexity: COMPLEXITIES.includes(content.complexity) ? content.complexity : null,
-    questions: parseQuestions(content.questions),
+    questions: parseQuestions(content.questions, readSpecContent),
     id: subTaskIdOf(name),
     updatedAt: fs.statSync(file).mtimeMs,
+  }
+}
+
+function lazySpecContent(directory) {
+  let spec
+  return () => {
+    if (spec === undefined) spec = readSpec(directory)?.spec ?? null
+    return spec
   }
 }
 
 function readSubTasks(directory) {
   const subTasks = []
   const problems = []
+  const readSpecContent = lazySpecContent(directory)
   for (const name of subTaskFiles(directory)) {
     try {
-      subTasks.push(parseSubTask(directory, name))
+      subTasks.push(parseSubTask(directory, name, readSpecContent))
     } catch (error) {
       problems.push(`${name}: ${error.message}`)
     }

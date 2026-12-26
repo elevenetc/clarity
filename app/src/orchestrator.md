@@ -47,15 +47,12 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 - `commits`: full hashes of the commits made for the sub-task, oldest first, without the merge commit. Set it together
   with `done`, also for a sub-task done directly in the source directory. Empty if nothing was built.
 - `note`: what the user must know in the current state. Required for `review`, and for `todo` after `in_progress`.
-- `questions`: what the user must answer, only in `clarify`, at least one there. Empty in all other states. The app shows
-  each question with its options to pick from and a free-form field, and sends all answers as one `answer` reply.
-
-  ```json
-  { "id": "Q1", "text": "Which stack and store?", "options": ["Kotlin, Spring Boot, PostgreSQL", "Go, SQLite"], "default": 0 }
-  ```
-
-  `id`: the ID of the question in the spec, if it has one. `options`: short and self-contained, empty for an open
-  question. `default`: index of the option you recommend, `null` for none.
+- `questions`: IDs of the open spec questions the user must answer, for example `["Q1", "Q3"]`, only in `clarify`, at
+  least one there. Empty in all other states. The app shows each question with the text and the options from the spec, a
+  free-form field, and sends all answers as one `answer` reply. Every question lives in the spec: one that comes up later,
+  for example from a subagent, is first added to the spec with the next ID, `blocking: true` and `status: "open"`, as
+  the `clarify` skill does in `ask` mode. Keep its options short and self-contained, mark the one you recommend as the
+  default.
 
 | State         | Meaning                                                | `note`                                             |
 |---------------|--------------------------------------------------------|----------------------------------------------------|
@@ -125,7 +122,8 @@ Repeat until no sub-task can move:
    the sub-task was worked on before, tell it what is already done and verified, so it does not start over.
 4. Check the subagent's result yourself, then:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried and what was
-     observed, put what you need from the user into `questions`. Leave its uncommitted changes in the worktree.
+     observed, add what you need from the user to the spec and its IDs to `questions`. Leave its uncommitted changes
+     in the worktree.
    - Needs a human decision before merge: set `review`. Use it if the user asked for review, or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: add its slug to `dependsOn` and set `todo`. Keep the branch, the worktree and
@@ -175,7 +173,8 @@ against its current code:
 3. Go through every sub-task in `todo` and `clarify`. Leave the other states untouched.
    - Still valid: leave the file alone.
    - Partly outdated: update `title`, `description`, `priority`, `complexity`, `dependsOn`, `note` and `questions`.
-   - Question answered by the code: clear `note` and `questions`, set `todo`.
+   - Question answered by the code: record the answer in the spec with `source: "code"`, clear `note` and `questions`,
+     set `todo`.
    - Irrelevant: remove it.
    - Has a branch or worktree and is irrelevant or no longer fits the base branch: never remove it here. Set `clarify`
      and ask in `note` whether to drop or redo it.
@@ -202,14 +201,14 @@ removed.
     and branch, and start over from the current base branch.
   - Clear, but nothing is left to build: delete its worktree and branch if it has them, clear `questions`, set `done`
     with the reason in `note`.
-  - Still unclear: keep `clarify` and replace `questions` with the remaining ones.
+  - Still unclear: keep `clarify` and set `questions` to the IDs of the questions still open.
   If the answer says to drop the sub-task, remove it instead.
 
   Then check the answer against every other sub-task, before you implement anything:
   - `todo` and `clarify`: update `title`, `description`, `dependsOn`, `note` and `questions` where the answer changes them.
     A question the answer settles: clear `note` and `questions`, set `todo`.
-  - `in_progress`, `review` and `done` whose work the answer contradicts: set `clarify` and ask in `questions` whether to
-    keep, redo or drop it. Keep their branches and worktrees, never undo merged commits on your own.
+  - `in_progress`, `review` and `done` whose work the answer contradicts: set `clarify` and ask in a new spec question
+    whether to keep, redo or drop it. Keep their branches and worktrees, never undo merged commits on your own.
 - `approve`: merge it as in "Ready" of phase 2.
 - `changes`: set `in_progress`, let a subagent fix it in the same worktree with a new commit, then decide again.
 
