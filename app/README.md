@@ -85,12 +85,14 @@ Blocking questions of the project spec stay blocking: a question that concerns t
 becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not create a second
 task.
 
-Click a task or a project name in the sidebar to open it. The header of a project shows its name, its source directory,
-and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it. The header
-of a task shows its title and the error of a failed run, the bar above it the project and its source directory.
+Click a task or a project name in the sidebar to open it. The header of a project shows its name and a menu. The
+header of a task shows its title and the error of a failed run, the bar above it the project and its source directory.
 
-The menu at the right of the project header has one action, **Delete**. After you confirm, the app stops the running agents
-of the project and deletes its directory in `~/.clarity/projects` with all tasks, specs, logs, attached files and
+The menu at the right of the project header has the action **Delete** and, under **Paths**, the source directory of the
+project and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it.
+
+After you confirm **Delete**, the app stops the running agents of the project and deletes its directory in
+`~/.clarity/projects` with all tasks, specs, logs, attached files and
 worktrees, including uncommitted changes in the worktrees. The source directory is never deleted, and the
 `clarity/...` branches of unfinished sub-tasks stay in its repository. A project whose directory contains the sources of a
 project, for example a worktree that was added as a project, cannot be deleted.

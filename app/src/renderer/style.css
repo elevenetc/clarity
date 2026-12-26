@@ -183,7 +183,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #task-title { flex: 1 1 200px; margin-top: -3px; overflow-wrap: anywhere; }
 #task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
-#project-directories { display: grid; flex: 1 0 100%; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; color: var(--muted); font-size: 12px; line-height: 20px; }
+#project-directories { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; padding: 0 6px 4px 10px; color: var(--muted); font-size: 12px; line-height: 20px; }
 #project-directories dd { display: flex; justify-self: start; min-width: 0; max-width: 100%; margin: 0; }
 #project-directories code { margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #project-directories button { flex: none; padding: 2px; opacity: 0; }
@@ -194,8 +194,8 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #project-menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
 #project-menu {
   inset: anchor(bottom) anchor(right) auto auto;
-  min-width: 120px;
-  margin: 4px 0 0;
+  max-width: 560px;
+  margin: 4px 0 0 16px;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -203,9 +203,10 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
   box-shadow: 0 8px 24px #0003;
   position-anchor: --project-menu-button;
 }
-#project-menu button { width: 100%; border: none; background: none; }
-#project-menu button:hover { background: var(--hover); }
-#top-bar[hidden] + header :is(dd, .error, #project-actions, #project-menu) { -webkit-app-region: no-drag; }
+#project-menu h5 { margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+#delete-project { width: 100%; border: none; background: none; }
+#delete-project:hover { background: var(--hover); }
+#top-bar[hidden] + header :is(.error, #project-actions, #project-menu) { -webkit-app-region: no-drag; }
 
 #tabs { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 #tabs [role="tab"] {
