@@ -251,8 +251,6 @@ const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(render
 const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
-  path: '',
-  hasTopBar: true,
   directories: [],
   brief: null,
   attachments: [],
@@ -289,7 +287,6 @@ function projectView(project) {
     ...EMPTY_VIEW,
     dir: project.dir,
     title: projectName(project),
-    hasTopBar: false,
     directories: directoriesOf(project.path, project.dir),
     errors: [project.specError],
     canStopSpec: running,
@@ -320,8 +317,7 @@ function taskView(project, task) {
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
-    title: task.title,
-    path: project.path,
+    title: `${projectName(project)}: ${task.title}`,
     directories: directoriesOf(project.path, task.dir),
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
@@ -378,19 +374,10 @@ function renderHeaderMenu(directories) {
 }
 
 function renderHeader(view) {
-  byId('top-bar').hidden = !view.hasTopBar
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
-  Object.assign(byId('task-path'), { textContent: view.path, title: view.path })
   byId('header-actions').hidden = !view.directories.length
   renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
-}
-
-function renderBreadcrumb(project) {
-  renderIfChanged('breadcrumb', project?.dir, () => {
-    const projectButton = project && element('button', { onclick: () => selectProject(project.dir) }, symbolIcon('folder'), projectName(project))
-    byId('breadcrumb').replaceChildren(...(project ? [projectButton] : []))
-  })
 }
 
 const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
@@ -881,7 +868,6 @@ function render() {
   if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
   if (results?.dir !== view.dir) results = null
-  renderBreadcrumb(project)
   renderHeader(view)
   renderTabs(view)
   renderTabActions(view)

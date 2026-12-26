@@ -96,9 +96,8 @@ Blocking questions of the project spec stay blocking: a question that concerns t
 becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not create a second
 task.
 
-Click a task or a project name in the sidebar to open it. The header of a project shows its name and a menu. The
-header of a task shows its title, the same menu and the error of a failed run, the bar above it the project and its source
-directory.
+Click a task or a project name in the sidebar to open it. The header of a project shows its name, the header of a
+task `project-name: task-name`. Both have the same menu and show the error of a failed run.
 
 The menu at the right of the header has the action **Delete** and, under **Paths**, the source directory of the project
 and the directory of the project or task in `~/.clarity/projects`. Hover over one of these directories to copy its path or

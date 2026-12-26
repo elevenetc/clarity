@@ -98,7 +98,6 @@ input.text-input:focus { border-color: var(--accent); outline: none; }
   height: 40px;
   -webkit-app-region: drag;
 }
-.titlebar button { -webkit-app-region: no-drag; }
 
 aside {
   display: flex;
@@ -173,19 +172,12 @@ nav button.task :is(.badge, .spinner) { margin-top: 1px; }
 nav button.task[aria-current="true"] { background: var(--selected); color: var(--on-selected); }
 
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-main > .titlebar { padding: 0 16px; border-bottom: 1px solid var(--border); color: var(--sub); font-size: 12px; }
-#breadcrumb { display: flex; align-items: center; flex: none; }
-#breadcrumb button { margin-left: -6px; padding: 4px 6px; border: none; background: none; color: var(--text); font-weight: 600; }
-#breadcrumb button:hover { background: var(--hover); }
-#breadcrumb .icon { color: var(--muted); }
 
-main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 16px 16px 8px; }
+main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 16px 16px 8px; -webkit-app-region: drag; }
 #task-title { flex: 1 1 200px; margin-top: -3px; overflow-wrap: anywhere; }
-#task-path { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
-#top-bar[hidden] + header { -webkit-app-region: drag; }
 #header-actions { margin: -4px 0; }
-#top-bar[hidden] + header :is(.error, #header-actions, .menu) { -webkit-app-region: no-drag; }
+main > header :is(.error, #header-actions, .menu) { -webkit-app-region: no-drag; }
 
 .menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
 .menu {
@@ -542,7 +534,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 .actions .switch { margin-right: auto; }
 
 @media (max-width: 1050px) {
-  main > .titlebar, main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
+  main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
   h1 { font-size: 17px; }
   #task-title { margin-top: -1px; }
 }
