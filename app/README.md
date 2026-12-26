@@ -97,16 +97,22 @@ becomes a `Clarify` card that the other cards wait for. A **Re-Spec** does not c
 task.
 
 Click a task or a project name in the sidebar to open it. The header of a project shows its name and a menu. The
-header of a task shows its title and the error of a failed run, the bar above it the project and its source directory.
+header of a task shows its title, the same menu and the error of a failed run, the bar above it the project and its source
+directory.
 
-The menu at the right of the project header has the action **Delete** and, under **Paths**, the source directory of the
-project and its directory in `~/.clarity/projects`. Hover over one of these directories to copy its path or open it.
+The menu at the right of the header has the action **Delete** and, under **Paths**, the source directory of the project
+and the directory of the project or task in `~/.clarity/projects`. Hover over one of these directories to copy its path or
+open it.
 
-After you confirm **Delete**, the app stops the running agents of the project and deletes its directory in
+After you confirm **Delete** for a project, the app stops its running agents and deletes its directory in
 `~/.clarity/projects` with all tasks, specs, logs, attached files and
 worktrees, including uncommitted changes in the worktrees. The source directory is never deleted, and the
 `clarity/...` branches of unfinished sub-tasks stay in its repository. A project whose directory contains the sources of a
 project, for example a worktree that was added as a project, cannot be deleted.
+
+**Delete** for a task, also for a draft, does the same with the task only: the app stops its agent, deletes its directory
+and shows its project. Other tasks, the source directory and the `clarity/...` branches stay. A task whose directory
+contains the sources of a project cannot be deleted either.
 
 The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
 the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only

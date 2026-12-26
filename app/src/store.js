@@ -449,20 +449,39 @@ function isInside(directory, target) {
   return relative !== '..' && !relative.startsWith(`..${path.sep}`)
 }
 
+function checkContainsNoSources(projectsDir, directory, kind) {
+  const realDirectory = fs.realpathSync.native(directory)
+  const source = listStateDirs(projectsDir).map((other) => readState(other).path).find((other) => isInside(realDirectory, other))
+  if (source) throw new Error(`Cannot delete the ${kind}, its directory contains the sources of a project: ${source}`)
+}
+
 function deletableProjectDir(projectsDir, projectDir) {
   const directory = path.resolve(projectDir)
   if (path.dirname(directory) !== path.resolve(projectsDir) || !fs.existsSync(stateFile(directory))) {
     throw new Error(`Not a project directory: ${directory}`)
   }
-  const realDirectory = fs.realpathSync.native(directory)
-  const source = listStateDirs(projectsDir).map((other) => readState(other).path).find((other) => isInside(realDirectory, other))
-  if (source) throw new Error(`Cannot delete the project, its directory contains the sources of a project: ${source}`)
+  checkContainsNoSources(projectsDir, directory, 'project')
+  return directory
+}
+
+function deletableTaskDir(projectsDir, taskDir) {
+  const directory = path.resolve(taskDir)
+  const projectDir = projectDirOf(directory)
+  const isTask =
+    path.dirname(projectDir) === path.resolve(projectsDir) &&
+    path.dirname(directory) === path.join(projectDir, 'tasks') &&
+    [projectDir, directory].every((parent) => fs.existsSync(stateFile(parent)))
+  if (!isTask) throw new Error(`Not a task directory: ${directory}`)
+  checkContainsNoSources(projectsDir, directory, 'task')
   return directory
 }
 
 // Processes started by a stopped agent may still write to its worktrees, hence the retries.
-const removeProject = (projectsDir, projectDir) =>
-  fs.rmSync(deletableProjectDir(projectsDir, projectDir), { recursive: true, maxRetries: 3 })
+const removeDirectory = (directory) => fs.rmSync(directory, { recursive: true, maxRetries: 3 })
+
+const removeProject = (projectsDir, projectDir) => removeDirectory(deletableProjectDir(projectsDir, projectDir))
+
+const removeTask = (projectsDir, taskDir) => removeDirectory(deletableTaskDir(projectsDir, taskDir))
 
 function findSubTask(taskDir, subTaskId) {
   const subTask = readTask(taskDir).subTasks.find(({ id }) => id === subTaskId)
@@ -576,6 +595,7 @@ module.exports = {
   createProject,
   createTask,
   deletableProjectDir,
+  deletableTaskDir,
   describeDraft,
   describeSubTask,
   detachFromDraft,
@@ -598,6 +618,7 @@ module.exports = {
   recordNewSubTasks,
   recoverInterrupted,
   removeProject,
+  removeTask,
   requestClarification,
   resumeAllStopped,
   sourceDirOf,

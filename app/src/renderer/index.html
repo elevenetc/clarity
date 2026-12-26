@@ -25,13 +25,13 @@
     </div>
     <header>
       <h1 id="task-title">No tasks yet</h1>
-      <div id="project-actions" hidden>
-        <button id="project-menu-button" class="icon-button" popovertarget="project-menu" aria-haspopup="dialog" title="Project actions" aria-label="Project actions"><svg class="icon"><use href="#i-more"/></svg></button>
-        <div id="project-menu" popover role="dialog" aria-label="Project actions">
-          <button id="delete-project" class="danger" autofocus>Delete</button>
+      <div id="header-actions" hidden>
+        <button id="header-menu-button" class="icon-button" popovertarget="header-menu" aria-haspopup="dialog" title="Actions" aria-label="Actions"><svg class="icon"><use href="#i-more"/></svg></button>
+        <div id="header-menu" popover role="dialog" aria-label="Actions">
+          <button id="delete" class="danger" autofocus>Delete</button>
           <div role="group" aria-labelledby="paths-title">
             <h5 id="paths-title">Paths</h5>
-            <dl id="project-directories"></dl>
+            <dl id="header-directories"></dl>
           </div>
         </div>
       </div>
@@ -150,7 +150,7 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form>
       <h2 id="delete-title"></h2>
-      <p>This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.</p>
+      <p id="delete-text"></p>
       <dl>
         <dt>Deleted</dt>
         <dd id="deleted-directory"></dd>

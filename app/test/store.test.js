@@ -901,6 +901,57 @@ test('keeps a project whose directory contains the sources of any project', () =
   assert.ok(fs.existsSync(worktree))
 })
 
+test('deletes only the directory of the task', () => {
+  fs.writeFileSync(path.join(sourceDir, 'main.go'), 'package main')
+  const taskDir = createTask({ draft: true, attachments: [pasted('notes.txt', 'notes')] })
+  fs.symlinkSync(sourceDir, path.join(taskDir, 'link-to-source'))
+  const siblingDir = createTask({ description: 'Ping service' })
+  store.removeTask(projectsDir, taskDir)
+  assert.ok(!fs.existsSync(taskDir))
+  assert.equal(fs.readFileSync(path.join(sourceDir, 'main.go'), 'utf8'), 'package main')
+  const [project] = store.listProjects(projectsDir)
+  assert.equal(project.dir, store.projectDirOf(taskDir))
+  assert.deepEqual(project.tasks.map(({ dir }) => dir), [siblingDir])
+})
+
+test('deletes nothing but tasks', () => {
+  const taskDir = createTask()
+  const projectDir = store.projectDirOf(taskDir)
+  const tasksDir = path.join(projectDir, 'tasks')
+  const worktree = path.join(taskDir, 'worktrees/a')
+  const withoutState = path.join(tasksDir, 'not-a-task')
+  const outsideTasks = path.join(projectDir, 'other/a')
+  const withoutProject = path.join(projectsDir, 'not-a-project/tasks/a')
+  const outsideProjects = path.join(sourceDir, 'tasks/a')
+  const directories = [worktree, withoutState, outsideTasks, withoutProject, outsideProjects]
+  directories.forEach((directory) => fs.mkdirSync(directory, { recursive: true }))
+  for (const directory of [projectsDir, tasksDir, sourceDir, worktree, outsideTasks, withoutProject, outsideProjects]) {
+    fs.writeFileSync(path.join(directory, 'state.json'), '{}')
+  }
+  const invalid = [
+    ...directories, projectsDir, projectDir, tasksDir, sourceDir, `${taskDir}/..`, `${projectsDir}/../source/tasks/a`, `${taskDir}-missing`,
+  ]
+  for (const directory of invalid) {
+    assert.throws(() => store.removeTask(projectsDir, directory), /Not a task directory/)
+  }
+  assert.ok([taskDir, ...directories].every((directory) => fs.existsSync(directory)))
+})
+
+test('keeps a task whose directory contains the sources of any project', () => {
+  const taskDir = createTask()
+  const siblingDir = createTask({ description: 'Ping service' })
+  const worktree = path.join(taskDir, 'worktrees/a')
+  fs.mkdirSync(worktree, { recursive: true })
+  const worktreeProject = store.createProject(projectsDir, worktree)
+  assert.throws(() => store.removeTask(projectsDir, taskDir), /Cannot delete the task, .* contains the sources/)
+  assert.ok(fs.existsSync(worktree))
+
+  store.removeTask(projectsDir, siblingDir)
+  store.removeProject(projectsDir, worktreeProject)
+  store.removeTask(projectsDir, taskDir)
+  assert.ok(!fs.existsSync(taskDir) && !fs.existsSync(siblingDir))
+})
+
 test('reads a Markdown spec of a task from before spec.json, the JSON one wins', () => {
   const taskDir = createTask()
   fs.writeFileSync(path.join(taskDir, 'spec.md'), '# Old')
