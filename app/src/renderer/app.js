@@ -820,17 +820,14 @@ const boardColumns = (view) =>
     .filter(([, cards]) => cards.length || !settings.hideEmptyColumns)
     .map(([state, cards]) => renderColumn(state, cards))
 
-function emptyBoard(view) {
-  if (!view.hiddenTasks) return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'No sub-tasks yet.' }))
-  const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
-  return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
-}
+const emptyBoard = () =>
+  element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'No sub-tasks yet.' }))
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
   const cards = tasks.map((task) => [task.dir, task.projectName, task.title, task.subTasks, canStop(task)])
   const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, view.hiddenTasks > 0, cards]
-  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
+  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length || view.hiddenTasks ? boardColumns(view) : [emptyBoard()])))
 }
 
 function formatDuration(ms) {
