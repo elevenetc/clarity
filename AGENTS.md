@@ -68,9 +68,12 @@ things out.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
-- Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project lists and whether
-  the tab is shown. `readProjectResults` reads them again only when their data changed or the tab is opened, because the
-  agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its entry on the project tab.
+- Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
+  projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the
+  tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its
+  entry on the other two.
+- View of all projects: `ALL_PROJECTS` in `renderer/app.js` takes the place of a project directory in
+  `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
