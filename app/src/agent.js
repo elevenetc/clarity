@@ -4,6 +4,7 @@ const path = require('node:path')
 const readline = require('node:readline')
 const { childEnvironment } = require('./environment')
 const { recordChanges, recordEvent } = require('./events')
+const { prepareTask, finishTask } = require('./integration')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
@@ -41,8 +42,20 @@ const runs = new Map()
 
 const isRunning = (taskDir) => runs.has(taskDir)
 
+function taskInstructions(dir, { target, branch, base }) {
+  const tree = path.join(dir, 'integration')
+  return [
+    `The base branch for every sub-task is \`${branch}\` in the integration directory \`${tree}\`.`,
+    !base && `If missing, initialize Git on ${target} in the source directory and make only an empty initial commit (git commit --allow-empty --only -m "Initialize repository"). Before implementation create the task worktree at ${tree} on ${branch} from ${target}. Reuse it on resume.`,
+    `Never merge to ${target} or implement in the source directory. Only the app merges the task. Leave the task branch and its worktree intact.`,
+  ].filter(Boolean).join('\n')
+}
+
 function systemPrompt(taskDir, state) {
   const values = {
+    INTEGRATION: state.integration
+      ? taskInstructions(taskDir, state.integration)
+      : 'Legacy task: the base branch and integration directory are the current source branch and source directory. Initialize Git there if needed.',
     SOURCE_DIR: sourceDirOf(taskDir),
     TASK_DIR: taskDir,
     TASK_ID: state.id,
@@ -184,6 +197,13 @@ function startAgent(taskDir) {
     return
   }
 
+  if (readState(taskDir).integrated) return
+  try {
+    prepareTask(taskDir)
+  } catch (error) {
+    updateState(taskDir, { status: 'failed', error: error.message })
+    return
+  }
   const knownIds = listSubTaskIds(taskDir)
   const { sessionId, stopReason } = readState(taskDir)
   if (stopReason === 'crash') recordEvent(taskDir, { kind: 'run-stopped', reason: 'crash' })
@@ -222,6 +242,7 @@ function startAgent(taskDir) {
       const { replies, stopReason } = readState(taskDir)
       const hasNewReplies = replies.some(({ status }) => status === 'queued')
       if ((clean && hasNewReplies) || stopReason === 'restart') startAgent(taskDir)
+      else if (clean) finishTask(taskDir)
     },
   })
 }
@@ -337,6 +358,7 @@ async function deleteSubTask(projectsDir, taskDir, subTaskId) {
     recordChanges(taskDir)
     removeSubTask(projectsDir, taskDir, subTaskId)
     recordChanges(taskDir)
+    if (readState(taskDir).status === 'idle') finishTask(taskDir)
   } finally {
     if (readState(taskDir).stopReason === 'sub-task-deletion') startAgent(taskDir)
   }

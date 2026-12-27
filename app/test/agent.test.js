@@ -905,3 +905,36 @@ test('refused deletion of a sub-task does not stop the agent, a failed one conti
   assert.equal(state().stopReason, null)
   await stopRun()
 })
+
+test('the agent integrates in the task worktree and leaves the final merge to the app', async () => {
+  const { execFileSync } = require('node:child_process')
+  const source = path.join(root, 'my-service')
+  fs.mkdirSync(source)
+  const git = (...args) => execFileSync('git', args, { cwd: source, encoding: 'utf8' }).trim()
+  git('init', '-q', '-b', 'trunk')
+  git('config', 'user.name', 'Test')
+  git('config', 'user.email', 'test@example.com')
+  git('config', 'commit.gpgSign', 'false')
+  git('commit', '-qm', 'Initial', '--allow-empty')
+  const initial = git('rev-parse', 'HEAD')
+  taskDir = store.createTask(path.join(root, 'projects'), { description: 'Add echo', sourceDir: source, autoMerge: false })
+  fakeClaude(`
+    const tree = ${JSON.stringify(path.join(taskDir, 'integration'))}
+    const git = (...args) => require('node:child_process').execFileSync('git', args, { cwd: tree, encoding: 'utf8' }).trim()
+    git('commit', '-qm', 'Add echo', '--allow-empty')
+    fs.writeFileSync(${JSON.stringify(path.join(taskDir, 'sub-task-echo.json'))},
+      JSON.stringify({ state: 'done', commits: [git('rev-parse', 'HEAD')] }))
+    ${success}
+  `)
+  startAgent(taskDir)
+  await finished()
+  const task = store.readTask(taskDir)
+  assert.equal(task.awaitingMerge, true, task.error)
+  assert.equal(task.integration.target, 'trunk')
+  assert.equal(git('rev-parse', 'HEAD'), initial)
+  const [call] = calls()
+  const prompt = call.args[call.args.indexOf('--append-system-prompt') + 1]
+  assert.ok(prompt.includes(task.integrationDir))
+  assert.ok(prompt.includes(task.integration.branch))
+  assert.match(prompt, /Never merge to trunk/)
+})

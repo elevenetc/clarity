@@ -125,8 +125,11 @@ const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && 
 const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyPending
 const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
-const taskState = ({ subTasks }) =>
-  TASK_STATE_PRIORITY.find((state) => subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
+function taskState(task) {
+  if (task.awaitingMerge) return 'review'
+  if (task.integration && !task.integrated && isDone(task)) return 'in_progress'
+  return TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
+}
 
 const isDraft = (task) => task.status === 'draft'
 
@@ -134,7 +137,8 @@ function statusText(task) {
   if (isDraft(task)) return 'Draft'
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
-  if (isDone(task)) return 'Done'
+  if (task.awaitingMerge) return 'Needs you'
+  if (isDone(task) && (!task.integration || task.integrated)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
   if (task.status === 'idle' && task.subTasks.some(needsUser)) return 'Needs you'
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
@@ -345,17 +349,31 @@ function boardProgress(tasks) {
   }
 }
 
+function integrationLabel(task) {
+  const { branch, target } = task.integration
+  if (task.integrated) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
+  const mode = task.awaitingMerge ? 'Review' : task.autoMerge ? 'Auto-merge' : 'Manual merge'
+  return `${mode} · ${branch} → ${target}`
+}
+
 function taskView(project, task) {
   const progress = boardProgress([task])
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: titleWithProject(project, task),
-    branches: task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
-    directories: directoriesOf(project.path, task.dir),
+    awaitingMerge: task.awaitingMerge,
+    branches: [
+      ...(task.integration ? [integrationLabel(task)] : []),
+      ...task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
+    ],
+    directories: [
+      ...directoriesOf(project.path, task.dir),
+      ...(task.integrationDir ? [['Task worktree', task.integrationDir]] : []),
+    ],
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
-    errors: [task.error, draftFileErrors.get(task.dir), ...task.problems],
+    errors: [task.error, task.mergeError, draftFileErrors.get(task.dir), ...task.problems],
     canStopSpec: canStop(task) && isSpecPhase(task),
     canResumeSpec: canResume(task) && isSpecPhase(task),
     canResumeBoard: canResume(task),
@@ -413,6 +431,7 @@ function renderHeader(view) {
   const branches = sourceBranch ? [sourceBranch.name] : view.branches
   Object.assign(byId('header-branch'), { textContent: branches.join(', '), hidden: !branches.length })
   byId('header-actions').hidden = !view.directories.length
+  byId('review-task').hidden = !view.awaitingMerge
   renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
@@ -1184,6 +1203,7 @@ function renderSubTask(task, subTask) {
   const { state, createdAt, updatedAt, ...content } = subTask
   renderIfChanged('sub-task-status', [state, createdAt, updatedAt], () => renderSubTaskStatus(subTask))
   if (hasUnsavedInput(form)) return
+  form.querySelector('[value=approve]').textContent = task.integration ? 'Approve into task branch' : 'Approve and merge'
   const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   renderIfChanged('sub-task-content', [state, content, note, blockers.length], () =>
@@ -1314,6 +1334,7 @@ submitWith(taskDialog, async (data, submitter) => {
   const taskDir = await window.clarity.createTask({
     ...Object.fromEntries(data),
     auto: data.has('auto'),
+    autoMerge: data.has('autoMerge'),
     draft: submitter?.value === 'draft',
     attachments: await Promise.all(attachments.map(attachmentInput)),
   })
@@ -1479,11 +1500,12 @@ sourceDirSelect.addEventListener('change', renderCurrentBranch)
 const recentPaths = () => [...new Set([projectInView()?.path, ...projects.map(({ path }) => path)].filter(Boolean))]
 
 byId('new-task').addEventListener('click', () => runAction(async () => {
-  const { auto } = await window.clarity.settings()
+  const { auto, autoMerge } = await window.clarity.settings()
   const form = taskDialog.querySelector('form')
   form.reset()
   updateTextButtons(form)
   form.elements.auto.checked = auto
+  form.elements.autoMerge.checked = autoMerge
   renderPaths(recentPaths())
   setAttachments([])
   form.querySelector('.error').textContent = ''
@@ -1505,9 +1527,25 @@ taskDialog.addEventListener('keydown', (event) => {
   if (!event.repeat) taskDialog.querySelector('form').requestSubmit()
 })
 
-taskDialog.querySelector('[name=auto]').addEventListener('change', ({ target }) =>
-  runAction(() => window.clarity.updateSettings({ auto: target.checked })),
+taskDialog.querySelectorAll('input[role=switch]').forEach((input) =>
+  input.addEventListener('change', () => {
+    runAction(() => window.clarity.updateSettings({ [input.name]: input.checked }))
+  }),
 )
+
+const reviewDialog = byId('review-dialog')
+let approval
+byId('review-task').addEventListener('click', () => runAction(async () => {
+  const task = selectedTask(projectInView())
+  const { tip, initial, diff } = await window.clarity.taskDiff(task.dir)
+  if (task.dir !== selectedTaskDir) return
+  approval = { dir: task.dir, tip, initial }
+  reviewDialog.querySelector('.muted').textContent = integrationLabel(task)
+  reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
+  reviewDialog.querySelector('.error').textContent = ''
+  reviewDialog.showModal()
+}))
+submitWith(reviewDialog, () => window.clarity.approveTask(approval.dir, approval))
 
 byId('settings').addEventListener('click', () => settingsDialog.showModal())
 

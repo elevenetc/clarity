@@ -15,6 +15,7 @@ const {
   stopTask,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
+const { taskDiff, approveTask } = require('./integration')
 const { readCurrentBranch } = require('./git')
 const { readSubTaskLog, readTaskCost } = require('./log')
 const { readResults, readSubTaskDuration, readTaskResults } = require('./result')
@@ -92,6 +93,8 @@ function registerHandlers() {
     if (!input.draft) startAgent(taskDir)
     return taskDir
   })
+  handle('task-diff', (dir) => taskDiff(projectsDir, dir))
+  handle('approve-task', (dir, approval) => approveTask(projectsDir, dir, approval))
   handle('describe-draft', (taskDir, description) => { describeDraft(taskDir, description) })
   handle('attach-to-draft', (taskDir, attachments) => { attachToDraft(taskDir, attachments) })
   handle('detach-from-draft', (taskDir, name) => { detachFromDraft(taskDir, name) })

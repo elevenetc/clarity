@@ -45,7 +45,7 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
   sub-task merges or splits steps.
 - `dependsOn`: slugs of sub-tasks that must be merged first.
 - `commits`: full hashes of the commits made for the sub-task, oldest first, without the merge commit. Set it together
-  with `done`, also for a sub-task done directly in the source directory. Empty if nothing was built.
+  with `done`, after verifying those commits are on the base branch. Empty if nothing was built.
 - `note`: what the user must know in the current state. Required for `review`, and for `todo` after `in_progress`.
 - `questions`: IDs of the open spec questions the user must answer, for example `["Q1", "Q3"]`, only in `clarify`, at
   least one there. Empty in all other states. The app shows each question with the text and the options from the spec, a
@@ -115,7 +115,7 @@ subagents of the others are gone too: start new ones in the existing worktrees.
 
 ## Phase 2: implement
 
-The base branch is the branch checked out in the source directory when the task starts.
+{{INTEGRATION}}
 
 Repeat until no sub-task can move:
 
@@ -134,15 +134,12 @@ Repeat until no sub-task can move:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried and what was
      observed, add what you need from the user to the spec and its IDs to `questions`. Leave its uncommitted changes
      in the worktree.
-   - Needs a human decision before merge: set `review`. Use it if the user asked for review, or the change is
+   - Needs a human decision before integration: set `review`. Use it if the user requested per-card review or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: add its slug to `dependsOn` and set `todo`. Keep the branch, the worktree and
      the uncommitted changes, say in `note` what is done and what it waits for. Step 1 picks it up again.
-   - Ready: merge the branch into the base branch in the source directory, remove the worktree, delete the merged
+   - Ready: merge the branch into the base branch in the integration directory, remove the worktree, delete the merged
      branch, set `done` and `commits`.
-
-If the source directory has no git repository or no commits yet, the first sub-task is to initialize it. Do that one
-directly in the source directory, without a branch and worktree.
 
 The app names the task after its description until `title.txt` exists. Once the first sub-task commit exists and you have
 checked it, write a short name there yourself, before you decide between merge and review: one line of plain text, at

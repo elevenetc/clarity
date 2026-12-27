@@ -41,7 +41,8 @@ test('creates a task with readable id in the project of its path', () => {
 })
 
 test('draft becomes a normal task once and keeps its content', () => {
-  const taskDir = createTask({ draft: true, auto: false, attachments: [pasted('notes.txt', 'notes')] })
+  const taskDir = createTask({ draft: true, auto: false, autoMerge: false, attachments: [pasted('notes.txt', 'notes')] })
+  assert.equal(store.readState(taskDir).autoMerge, false)
   const draft = store.readState(taskDir)
   assert.equal(draft.status, 'draft')
   assert.equal(store.listProjects(projectsDir)[0].tasks[0].status, 'draft')
@@ -148,6 +149,7 @@ test('project without a new project file gets no task', () => {
 })
 
 test('new project file creates one manual task with the brief attached', () => {
+  store.updateSettings(path.dirname(projectsDir), { autoMerge: false })
   fs.writeFileSync(path.join(sourceDir, 'brief.pdf'), 'brief')
   const projectDir = writeNewProject({ description: 'Implement my-service\nAn echo API', files: ['brief.pdf'] })
 
@@ -155,6 +157,7 @@ test('new project file creates one manual task with the brief attached', () => {
   assert.equal(store.projectDirOf(taskDir), projectDir)
   const state = store.readState(taskDir)
   assert.equal(state.title, 'Implement my-service')
+  assert.equal(state.autoMerge, false)
   assert.equal(state.auto, false)
   assert.equal(state.status, 'idle')
   assert.deepEqual(state.attachments, ['brief.pdf'])
@@ -195,6 +198,7 @@ test('settings have defaults and survive partial updates', () => {
   const clarityHome = path.join(path.dirname(sourceDir), 'home')
   assert.deepEqual(store.readSettings(clarityHome), {
     auto: true,
+    autoMerge: true,
     hideCompleted: false,
     hideSubTaskDetails: false,
     hideEmptyColumns: true,
@@ -208,6 +212,7 @@ test('settings have defaults and survive partial updates', () => {
   store.updateSettings(clarityHome, { logOpen: false, logHeight: 300 })
   assert.deepEqual(store.readSettings(clarityHome), {
     auto: false,
+    autoMerge: true,
     hideCompleted: true,
     hideSubTaskDetails: true,
     hideEmptyColumns: false,

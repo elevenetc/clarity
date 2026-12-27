@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('clarity', {
   readCurrentBranch: (directory) => call('read-current-branch', directory),
   pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
+  taskDiff: (dir) => call('task-diff', dir),
+  approveTask: (dir, approval) => call('approve-task', dir, approval),
   describeDraft: (taskDir, description) => call('describe-draft', taskDir, description),
   attachToDraft: (taskDir, attachments) => call('attach-to-draft', taskDir, attachments),
   detachFromDraft: (taskDir, name) => call('detach-from-draft', taskDir, name),

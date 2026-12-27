@@ -14,6 +14,7 @@ const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve', 'resume']
 const DEFAULT_SETTINGS = {
   auto: true,
+  autoMerge: true,
   hideCompleted: false,
   hideSubTaskDetails: false,
   hideEmptyColumns: true,
@@ -201,7 +202,7 @@ function projectSpecAttachments(projectDir, initialImplementation) {
 
 function createTask(
   projectsDir,
-  { description, sourceDir, auto = true, draft = false, attachments = [], initialImplementation = false },
+  { description, sourceDir, auto = true, autoMerge = true, draft = false, attachments = [], initialImplementation = false },
   now = new Date(),
 ) {
   const text = parseDescription(description)
@@ -219,6 +220,7 @@ function createTask(
       description: text,
       attachments: saveAttachments(taskDir, [...projectSpecAttachments(projectDir, initialImplementation), ...attachments]),
       auto,
+      autoMerge: autoMerge === true,
       status: draft ? 'draft' : 'idle',
       sessionId: null,
       error: null,
@@ -246,7 +248,10 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
   const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
-  const taskDir = createTask(projectsDir, { description, sourceDir, auto: false, attachments, initialImplementation: true }, now)
+  const { autoMerge } = readSettings(path.dirname(projectsDir))
+  const taskDir = createTask(projectsDir, {
+    description, sourceDir, auto: false, autoMerge, attachments, initialImplementation: true,
+  }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
 }
@@ -421,8 +426,11 @@ function readTask(taskDir) {
   const state = readState(taskDir)
   const { subTasks, problems } = readSubTasks(taskDir)
   const times = creationTimes(state)
+  const integrationDir = path.join(taskDir, 'integration')
   return {
     ...state,
+    integrationDir: state.integration && fs.existsSync(integrationDir) ? integrationDir : null,
+    awaitingMerge: Boolean(state.integration && !state.integrated && state.status === 'idle' && allDone({ subTasks, problems })),
     title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,
@@ -448,13 +456,13 @@ function listStateDirs(parent) {
     .filter((directory) => fs.existsSync(stateFile(directory)))
 }
 
-const isFinished = ({ subTasks, problems }) =>
+const allDone = ({ subTasks, problems }) =>
   subTasks.length > 0 && !problems.length && subTasks.every(({ state }) => state === 'done')
 
 // Finished tasks whose specs are not folded into the project spec yet, oldest first.
 const tasksToFold = ({ tasks, specTasks = [] }) =>
   tasks
-    .filter((task) => isFinished(task) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
+    .filter((task) => allDone(task) && (!task.integration || task.integrated) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
     .map(({ id, dir }) => ({ id, spec: existingSpecOf(dir) }))
     .reverse()
 
@@ -659,9 +667,12 @@ function recoverInterrupted(projectsDir) {
 
 module.exports = {
   addReply,
+  allDone,
   attachToDraft,
   attachmentPath,
   attachmentPaths,
+  checkContainsNoSources,
+  checkedTaskDir,
   createNewProjectTask,
   createProject,
   createTask,

@@ -178,7 +178,7 @@ main > header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4p
 #header-branch { flex: 1 0 100%; font-size: 12px; overflow-wrap: anywhere; }
 #task-error { flex: 1 0 100%; margin-top: 2px; }
 #header-actions { margin: -4px 0; }
-main > header :is(.error, #header-actions, .menu) { -webkit-app-region: no-drag; }
+main > header :is(#review-task, .error, #header-actions, .menu) { -webkit-app-region: no-drag; }
 
 .menu-button:has(+ :popover-open) { background: var(--hover); color: var(--text); }
 .menu {
@@ -459,6 +459,9 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 [role="switch"]:checked { background: var(--accent); }
 [role="switch"]:checked::before { margin-left: 16px; background: var(--on-accent); }
 #settings-dialog section { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+#review-dialog { width: min(1000px, 94vw); }
+#review-dialog pre { margin: 0; padding: 12px; max-height: 60vh; overflow: auto; border: 1px solid var(--border); user-select: text; }
+#review-dialog p { overflow-wrap: anywhere; }
 #task-dialog { anchor-name: --task-dialog; }
 #current-branch { margin: -6px 0 0; padding: 0 10px; font-size: 12px; overflow-wrap: anywhere; }
 #dialog-drop-overlay { position-anchor: --task-dialog; }
@@ -526,7 +529,7 @@ dialog label.switch small { font-weight: 400; font-size: 12px; }
 #delete-dialog :is(h2, dd) { overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
-.actions .switch { margin-right: auto; }
+.task-options { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 
 @media (max-width: 1050px) {
   main > header, #tabs, #board, #tab-actions, #task-log { padding-inline: 12px; }
