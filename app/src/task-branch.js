@@ -3,7 +3,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { childEnvironment } = require('./environment')
 const {
-  allDone, checkContainsNoSources, checkedTaskDir, projectDirOf, readState, readTask, sourceDirOf, taskWorktreeOf, updateState,
+  allDone, checkContainsNoSources, checkedTaskDir, projectDirOf, readFeatureBranchName, readState, readTask, sourceDirOf, taskWorktreeOf, updateState,
 } = require('./store')
 
 function git(cwd, ...args) {
@@ -21,7 +21,7 @@ const head = (dir, branch) => git(dir, 'rev-parse', '--verify', 'refs/heads/' + 
 
 function prepareTaskBranch(dir) {
   const state = readState(dir)
-  if (state.autoMerge === undefined || state.taskBranch) return
+  if (state.requireReview === undefined || state.taskBranch) return
   const source = sourceDirOf(dir)
   let target
   try {
@@ -33,6 +33,7 @@ function prepareTaskBranch(dir) {
   }
   if (!target) throw new Error('Check out a branch before starting this task.')
   const branch = 'clarity-task/' + state.id
+  if (branch === target) throw new Error('The task branch must differ from the initial branch.')
   let base
   try {
     base = head(source, target)
@@ -51,7 +52,7 @@ function snapshot(task) {
   const tip = head(source, branch)
   const initial = head(source, target)
   if (branchAt(tree) !== branch || git(tree, 'rev-parse', 'HEAD') !== tip) {
-    throw new Error('Restore the task worktree on ' + branch + ' before merging.')
+    throw new Error('Restore the task worktree on ' + branch + ' before finishing the task.')
   }
   const commits = task.subTasks.flatMap(({ commits }) => commits ?? [])
   if (base) commits.push(base)
@@ -59,14 +60,14 @@ function snapshot(task) {
     throw new Error('Invalid sub-task commit')
   }
   if (commits.length && git(source, 'rev-list', '--max-count=1', ...commits, '^' + tip)) {
-    throw new Error('The task branch is missing the initial commit or a completed sub-task. Check its history before merging.')
+    throw new Error('The task branch is missing the initial commit or a completed sub-task. Check its history before finishing the task.')
   }
   return { source, tree, tip, initial }
 }
 
 function reviewTask(projectsDir, dir) {
   const task = readTask(checkedTaskDir(projectsDir, dir))
-  if (!task.awaitingMerge) throw new Error('Task is not ready to merge.')
+  if (!task.awaitingReview) throw new Error('Task is not ready for review.')
   return task
 }
 
@@ -77,16 +78,16 @@ function taskDiff(projectsDir, dir) {
   return { tip, initial, diff }
 }
 
-function mergeTask(task, { source, tree, tip, initial }, approval) {
+function finalizeTask(task, { source, tree, tip, initial }, approval) {
   const { dir, taskBranch: { target, name: branch } } = task
   if (approval && (approval.tip !== tip || approval.initial !== initial)) {
     throw new Error('Branches changed. Reopen the review before approving.')
   }
-  const pending = git(source, 'rev-list', '--count', initial + '..' + tip) !== '0'
+  const pending = !task.featureBranch && git(source, 'rev-list', '--count', initial + '..' + tip) !== '0'
   if (pending && branchAt(source) !== target) throw new Error('Check out ' + target + ' in the source directory to merge.')
   for (const directory of pending ? [source, tree] : [tree]) {
     if (git(directory, 'status', '--porcelain', '--untracked-files=normal')) {
-      throw new Error('Resolve uncommitted changes in ' + directory + ' before merging.')
+      throw new Error('Resolve uncommitted changes in ' + directory + ' before finishing the task.')
     }
   }
   if (pending) {
@@ -100,34 +101,56 @@ function mergeTask(task, { source, tree, tip, initial }, approval) {
     }
     git(source, 'merge', '--no-edit', '--no-autostash', '--no-overwrite-ignore', '-m', 'Merge ' + branch, tip)
   }
-  git(source, 'merge-base', '--is-ancestor', tip, 'refs/heads/' + target)
-  updateState(dir, { mergeComplete: true, mergedCommit: tip === task.taskBranch.base ? null : tip, mergeError: null })
+  if (task.featureBranch) {
+    if (head(source, branch) !== tip) throw new Error('Feature branch changed. Review the task again.')
+  } else {
+    git(source, 'merge-base', '--is-ancestor', tip, 'refs/heads/' + target)
+  }
+  updateState(dir, {
+    branchFinalized: true,
+    [task.featureBranch ? 'featureCommit' : 'mergedCommit']: tip === task.taskBranch.base ? null : tip,
+    mergeError: null,
+  })
   try {
     checkContainsNoSources(path.dirname(projectDirOf(dir)), tree, 'task worktree')
     git(source, 'worktree', 'remove', tree)
-    git(source, 'branch', '-d', branch)
+    if (!task.featureBranch) git(source, 'branch', '-d', branch)
   } catch (error) {
-    updateState(dir, { mergeError: 'Merged, but cleanup failed. ' + error.message })
+    updateState(dir, { mergeError: 'Task finished, but cleanup failed. ' + error.message })
   }
 }
 
 function approveTask(projectsDir, dir, approval) {
   const task = reviewTask(projectsDir, dir)
-  if (!approval) throw new Error('Review the task before merging.')
-  mergeTask(task, snapshot(task), approval)
+  if (!approval) throw new Error('Review the task before approving.')
+  finalizeTask(task, snapshot(task), approval)
+}
+
+function nameFeatureBranch(task, tree) {
+  const name = readFeatureBranchName(task.dir)
+  if (!name || name === task.taskBranch.name) return
+  try {
+    git(tree, 'branch', '-m', task.taskBranch.name, name)
+  } catch {
+    // A conflicting name leaves the original task branch available for pushing.
+    return
+  }
+  task.taskBranch = { ...task.taskBranch, name }
+  updateState(task.dir, { taskBranch: task.taskBranch })
 }
 
 function finishTaskBranch(dir) {
   const task = readTask(dir)
-  if (!task.taskBranch || task.mergeComplete || !allDone(task)) return
+  if (!task.taskBranch || task.branchFinalized || !allDone(task)) return
   if (!task.taskBranch.base && !fs.existsSync(taskWorktreeOf(dir, task.taskBranch)) && task.subTasks.every(({ commits }) => !commits?.length)) {
-    updateState(dir, { mergeComplete: true })
+    updateState(dir, { branchFinalized: true })
     return
   }
   try {
     const current = snapshot(task)
-    if (task.autoMerge || current.tip === task.taskBranch.base || current.initial === current.tip) {
-      mergeTask(task, current)
+    if (task.featureBranch) nameFeatureBranch(task, current.tree)
+    if (!task.requireReview || current.tip === task.taskBranch.base || current.initial === current.tip) {
+      finalizeTask(task, current)
     }
   } catch (error) {
     updateState(dir, { mergeError: error.message })

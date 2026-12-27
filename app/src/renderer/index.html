@@ -75,8 +75,12 @@
           <span>Auto start</span>
         </label>
         <label class="switch">
-          <input type="checkbox" role="switch" name="autoMerge">
-          <span>Auto-merge</span>
+          <input type="checkbox" role="switch" name="requireReview">
+          <span>Require review</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="featureBranch">
+          <span>Feature branch</span>
         </label>
       </div>
       <div class="actions">
@@ -141,8 +145,12 @@
         <span>Start implementation automatically<small class="muted">Default for new tasks.</small></span>
       </label>
       <label class="switch">
-        <input type="checkbox" role="switch" name="autoMerge" data-setting>
-        <span>Auto-merge<small class="muted">Merge new tasks into their initial branch without final approval.</small></span>
+        <input type="checkbox" role="switch" name="requireReview" data-setting>
+        <span>Require review<small class="muted">Wait for approval before finishing a task.</small></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" name="featureBranch" data-setting>
+        <span>Feature branch<small class="muted">Keep the finished branch for a pull request. Leave the initial branch unchanged.</small></span>
       </label>
       <section>
         <h3>Board view</h3>

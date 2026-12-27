@@ -917,8 +917,9 @@ test('the agent merges sub-tasks in the task worktree and leaves the final merge
   git('config', 'commit.gpgSign', 'false')
   git('commit', '-qm', 'Initial', '--allow-empty')
   const initial = git('rev-parse', 'HEAD')
-  taskDir = store.createTask(path.join(root, 'projects'), { description: 'Add echo', sourceDir: source, autoMerge: false })
+  taskDir = store.createTask(path.join(root, 'projects'), { description: 'Add echo', sourceDir: source, requireReview: true, featureBranch: true })
   fakeClaude(`
+    fs.writeFileSync(${JSON.stringify(store.branchNameFile(taskDir))}, 'feature/add-echo')
     const tree = ${JSON.stringify(path.join(taskDir, 'task-worktree'))}
     const git = (...args) => require('node:child_process').execFileSync('git', args, { cwd: tree, encoding: 'utf8' }).trim()
     git('commit', '-qm', 'Add echo', '--allow-empty')
@@ -929,12 +930,15 @@ test('the agent merges sub-tasks in the task worktree and leaves the final merge
   startAgent(taskDir)
   await finished()
   const task = store.readTask(taskDir)
-  assert.equal(task.awaitingMerge, true, task.error)
+  assert.equal(task.awaitingReview, true, task.error)
   assert.equal(task.taskBranch.target, 'trunk')
   assert.equal(git('rev-parse', 'HEAD'), initial)
   const [call] = calls()
   const prompt = call.args[call.args.indexOf('--append-system-prompt') + 1]
   assert.ok(prompt.includes(task.taskWorktreeDir))
-  assert.ok(prompt.includes(task.taskBranch.name))
+  assert.ok(prompt.includes('clarity-task/' + task.id))
+  assert.ok(prompt.includes(store.branchNameFile(taskDir)))
+  assert.equal(task.taskBranch.name, 'feature/add-echo')
+  assert.equal(git('-C', task.taskWorktreeDir, 'branch', '--show-current'), 'feature/add-echo')
   assert.match(prompt, /Never merge to trunk/)
 })

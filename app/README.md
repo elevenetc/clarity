@@ -18,7 +18,7 @@ npm test
 
 1. **New task** (`Cmd+N`) takes a description and an existing directory, and shows its current git branch. **Implement**
    or `Cmd+Enter` creates the task and starts working on it. **Save as Draft** only stores it with its files and the
-   **Auto start** and **Auto-merge** choices: no session runs until you press **Implement** in the bottom right corner of its **Spec** tab.
+   task options. No session runs until you press **Implement** in the bottom right corner of its **Spec** tab.
    Until then you can edit its description and its files there.
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
    files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field. Click a
@@ -30,20 +30,26 @@ npm test
    starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
-   branch and worktree. Each finished sub-task merges into a shared task branch, `clarity-task/<task-id>`, in its
+   branch and worktree. Each finished sub-task merges into a shared task branch in its
    own worktree. Dependent sub-tasks can start as soon as their prerequisites land there. Nothing is pushed.
 
-   **Auto-merge** defaults to on. The app remembers your choice for new tasks. After a successful run with all cards
-   done, Clarity merges the task into the branch that was checked out when you first pressed **Implement**.
-   With **Auto-merge** off, the task enters **Review** while its cards stay **Done**. Open **Review task** in
-   the header to inspect the combined diff, then **Approve and merge**. Closing the dialog leaves the task in review.
-   A **Review** card still asks for a decision about one sub-task. Approving that card merges only into the task branch.
+   **Require review** and **Feature branch** both default to off. Clarity remembers the switches for new tasks.
 
-   If the source branch has changed, either worktree has uncommitted changes, or the branches conflict, the task
-   stays in **Review**. Check out the initial branch, clear local changes or resolve conflicts in the task worktree,
-   then reopen the review. If either branch advances after you open the diff, review it again before approving.
-   After the merge Clarity removes the task worktree and branch. A task with nothing to merge can finish directly.
-   Tasks created before this feature continue with their original workflow.
+   - By default Clarity merges the finished task into the local branch checked out when you first pressed
+     **Implement**, then removes the task branch and worktree.
+   - Turn on **Feature branch** to keep a local branch for a pull request. The agent names the branch after the
+     completed change, for example `feature/add-echo-endpoint`. If the name is missing, invalid or already taken,
+     Clarity keeps `clarity-task/<task-id>`. Clarity removes the task worktree
+     and shows **Ready to push** with the branch name. The initial branch stays unchanged. Clarity never pushes
+     or opens a pull request.
+   - With **Require review** on, the task enters **Review** while its cards stay **Done**. Open **Review task**
+     in the header to inspect the combined diff, then **Approve and merge** or **Approve and keep branch**.
+     Closing the dialog leaves the task in review. A **Review** card still asks for a decision about one sub-task.
+     Approving a card merges only into the task branch.
+
+   Local merges require the initial branch to be checked out and clean. Resolve conflicts in the task worktree.
+   Both modes require a clean task worktree. If either branch advances after you open the diff, review it again
+   before approving. Tasks with nothing to merge can finish directly.
 
    Subagents get at most 3 attempts to verify their work. A subagent that gets stuck, or whose checks stay flaky, stops
    and the sub-task moves to `Clarify` with what was tried. Apps started for checks stay hidden and never take focus.
@@ -96,7 +102,9 @@ For an existing implementation, the project spec describes current behavior and 
 New tasks get a snapshot as `project-spec.json` (or legacy `project-spec.md`). The app leaves open questions and
 assumptions out of this copy. Each task raises its own questions.
 
-Once the task is complete, **Update spec (N)** shows how many finished tasks await inclusion.
+**Update spec (N)** counts finished tasks that await inclusion. Feature branch tasks appear in results but are
+excluded from this count because Clarity does not track external merges. After a pull request lands, refresh the
+project spec against the updated checkout.
 It runs `/clarify` to fold in what was built and verify it against the code. Each task is folded in once.
 Without new finished tasks, **Re-Spec** checks the current code. Both actions remove legacy open questions and
 assumptions from implemented project specs, preserve recorded decisions and convert older `spec.md` files to JSON.
@@ -208,7 +216,7 @@ changes of the spec, sub-tasks that were added, removed or changed their state, 
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
 
-**Settings** at the bottom of the sidebar holds the default of **Start implementation automatically** and, under **Board
+**Settings** at the bottom of the sidebar holds the defaults for all three task switches and, under **Board
 view**, the options that apply to all boards. **Hide completed** removes tasks with the status `Done` from the sidebar and
 their cards from the boards of a project and of all projects. Their projects stay listed, and running or failed tasks are
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
@@ -249,6 +257,7 @@ would need a prompt is denied. Use it on code you trust.
           state.json
           events.jsonl
           title.txt
+          branch-name.txt
           attachments/
           sub-task-<slug>.json
           ...
@@ -256,16 +265,17 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Auto-merge**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
+| Root `state.json`      | app        | Settings: **Auto**, **Require review**, **Feature branch**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
-| Task `state.json`      | app        | Description, attachment names, auto, autoMerge, task branch and merge result, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, task branch and outcome, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
+| `branch-name.txt`      | agent      | Suggested name for a completed feature branch                     |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
 | `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task, and removes a deleted sub-task here and from the dependencies of the others |
 | `spec.json`            | agent      | Output of `/clarify`, in a project or a task, see `skill/spec.schema.json`. Older tasks have `spec.md` |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
-| `task-worktree/`         | app        | Task worktree, removed after the final merge                       |
+| `task-worktree/`         | app        | Task worktree, removed when the task finishes                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge, or by the app with a deleted sub-task         |
 | `agent.log`            | app        | Raw output of `claude`                                             |
 

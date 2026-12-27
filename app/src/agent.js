@@ -8,6 +8,7 @@ const { prepareTaskBranch, finishTaskBranch } = require('./task-branch')
 const { parseEvent } = require('./log')
 const {
   attachmentPaths,
+  branchNameFile,
   createNewProjectTask,
   deletableProjectDir,
   deletableSubTask,
@@ -43,20 +44,21 @@ const runs = new Map()
 
 const isRunning = (taskDir) => runs.has(taskDir)
 
-function taskBranchInstructions(dir, taskBranch) {
+function taskBranchInstructions(dir, { taskBranch, featureBranch }) {
   const { target, name: branch, base } = taskBranch
   const tree = taskWorktreeOf(dir, taskBranch)
   return [
     `The base branch for every sub-task is \`${branch}\` in the task worktree \`${tree}\`.`,
+    featureBranch && `When all sub-tasks are done, write the final feature branch name to ${branchNameFile(dir)}. Use one line, feature/ followed by a short lowercase kebab-case summary of the entire change, for example feature/add-echo-endpoint. Do not rename the branch yourself.`,
     !base && `If missing, initialize Git on ${target} in the source directory and make only an empty initial commit (git commit --allow-empty --only -m "Initialize repository"). Before implementation create the task worktree at ${tree} on ${branch} from ${target}. Reuse it on resume.`,
-    `Never merge to ${target} or implement in the source directory. Only the app merges the task. Leave the task branch and its worktree intact.`,
+    `Never merge to ${target} or implement in the source directory. The app handles final review and branch cleanup. Leave the task branch and its worktree intact.`,
   ].filter(Boolean).join('\n')
 }
 
 function systemPrompt(taskDir, state) {
   const values = {
     TASK_BRANCH: state.taskBranch
-      ? taskBranchInstructions(taskDir, state.taskBranch)
+      ? taskBranchInstructions(taskDir, state)
       : 'Legacy task: the base branch and task worktree are the current source branch and source directory. Initialize Git there if needed.',
     SOURCE_DIR: sourceDirOf(taskDir),
     TASK_DIR: taskDir,
@@ -199,7 +201,7 @@ function startAgent(taskDir) {
     return
   }
 
-  if (readState(taskDir).mergeComplete) return
+  if (readState(taskDir).branchFinalized) return
   try {
     prepareTaskBranch(taskDir)
   } catch (error) {

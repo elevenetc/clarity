@@ -126,8 +126,8 @@ const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyP
 const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
 function taskState(task) {
-  if (task.awaitingMerge) return 'review'
-  if (task.taskBranch && !task.mergeComplete && isDone(task)) return 'in_progress'
+  if (task.awaitingReview) return 'review'
+  if (task.taskBranch && !task.branchFinalized && isDone(task)) return 'in_progress'
   return TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 }
 
@@ -137,8 +137,8 @@ function statusText(task) {
   if (isDraft(task)) return 'Draft'
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
-  if (task.awaitingMerge) return 'Needs you'
-  if (isDone(task) && (!task.taskBranch || task.mergeComplete)) return 'Done'
+  if (task.awaitingReview) return 'Needs you'
+  if (isDone(task) && (!task.taskBranch || task.branchFinalized)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
   if (task.status === 'idle' && task.subTasks.some(needsUser)) return 'Needs you'
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
@@ -351,8 +351,12 @@ function boardProgress(tasks) {
 
 function taskBranchLabel(task) {
   const { name: branch, target } = task.taskBranch
-  if (task.mergeComplete) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
-  const mode = task.awaitingMerge ? 'Review' : task.autoMerge ? 'Auto-merge' : 'Manual merge'
+  if (task.featureBranch) {
+    if (task.branchFinalized) return task.featureCommit ? `Ready to push · ${branch}` : 'No changes to push'
+    return `${task.awaitingReview ? 'Review feature branch' : 'Feature branch'} · ${branch}`
+  }
+  if (task.branchFinalized) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
+  const mode = task.awaitingReview ? 'Review' : task.requireReview ? 'Review before merge' : 'Automatic merge'
   return `${mode} · ${branch} → ${target}`
 }
 
@@ -362,7 +366,7 @@ function taskView(project, task) {
     ...EMPTY_VIEW,
     dir: task.dir,
     title: titleWithProject(project, task),
-    awaitingMerge: task.awaitingMerge,
+    awaitingReview: task.awaitingReview,
     branches: [
       ...(task.taskBranch ? [taskBranchLabel(task)] : []),
       ...task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
@@ -431,7 +435,7 @@ function renderHeader(view) {
   const branches = sourceBranch ? [sourceBranch.name] : view.branches
   Object.assign(byId('header-branch'), { textContent: branches.join(', '), hidden: !branches.length })
   byId('header-actions').hidden = !view.directories.length
-  byId('review-task').hidden = !view.awaitingMerge
+  byId('review-task').hidden = !view.awaitingReview
   renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
@@ -1334,7 +1338,8 @@ submitWith(taskDialog, async (data, submitter) => {
   const taskDir = await window.clarity.createTask({
     ...Object.fromEntries(data),
     auto: data.has('auto'),
-    autoMerge: data.has('autoMerge'),
+    requireReview: data.has('requireReview'),
+    featureBranch: data.has('featureBranch'),
     draft: submitter?.value === 'draft',
     attachments: await Promise.all(attachments.map(attachmentInput)),
   })
@@ -1500,12 +1505,11 @@ sourceDirSelect.addEventListener('change', renderCurrentBranch)
 const recentPaths = () => [...new Set([projectInView()?.path, ...projects.map(({ path }) => path)].filter(Boolean))]
 
 byId('new-task').addEventListener('click', () => runAction(async () => {
-  const { auto, autoMerge } = await window.clarity.settings()
+  const defaults = await window.clarity.settings()
   const form = taskDialog.querySelector('form')
   form.reset()
   updateTextButtons(form)
-  form.elements.auto.checked = auto
-  form.elements.autoMerge.checked = autoMerge
+  form.querySelectorAll('input[role=switch]').forEach((input) => { input.checked = defaults[input.name] })
   renderPaths(recentPaths())
   setAttachments([])
   form.querySelector('.error').textContent = ''
@@ -1541,6 +1545,7 @@ byId('review-task').addEventListener('click', () => runAction(async () => {
   if (task.dir !== selectedTaskDir) return
   approval = { dir: task.dir, tip, initial }
   reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
+  reviewDialog.querySelector('.primary').textContent = task.featureBranch ? 'Approve and keep branch' : 'Approve and merge'
   reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
   reviewDialog.querySelector('.error').textContent = ''
   reviewDialog.showModal()

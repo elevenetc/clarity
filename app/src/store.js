@@ -14,7 +14,8 @@ const RECHECKED_STATES = ['todo', 'clarify']
 const KINDS_WITHOUT_TEXT = ['start', 'approve', 'resume']
 const DEFAULT_SETTINGS = {
   auto: true,
-  autoMerge: true,
+  requireReview: false,
+  featureBranch: false,
   hideCompleted: false,
   hideSubTaskDetails: false,
   hideEmptyColumns: true,
@@ -29,6 +30,16 @@ const specOf = (directory) => path.join(directory, 'spec.json')
 const legacySpecOf = (directory) => path.join(directory, 'spec.md')
 // Tasks from before `spec.json` keep their `spec.md`.
 const existingSpecOf = (directory) => [specOf(directory), legacySpecOf(directory)].find((file) => fs.existsSync(file)) ?? null
+const branchNameFile = (taskDir) => path.join(taskDir, 'branch-name.txt')
+
+function readFeatureBranchName(taskDir) {
+  const file = branchNameFile(taskDir)
+  const info = fs.lstatSync(file, { throwIfNoEntry: false })
+  if (!info?.isFile() || info.size > 128) return null
+  const name = fs.readFileSync(file, 'utf8').trim()
+  return /^feature\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) ? name : null
+}
+
 const titleFile = (taskDir) => path.join(taskDir, 'title.txt')
 const attachmentsDirOf = (taskDir) => path.join(taskDir, 'attachments')
 const worktreeOf = (taskDir, subTaskId) => path.join(taskDir, 'worktrees', subTaskId)
@@ -65,9 +76,17 @@ function readSpec(directory) {
 
 function readState(directory) {
   const state = JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
+  if ('autoMerge' in state) {
+    state.requireReview ??= !state.autoMerge
+    delete state.autoMerge
+  }
+  if ('mergeComplete' in state) {
+    state.branchFinalized = state.mergeComplete
+    delete state.mergeComplete
+  }
   if (!state.integration) return state
   const { integration: { branch, target, base }, integrated, ...rest } = state
-  return { ...rest, taskBranch: { name: branch, target, base, legacyWorktree: true }, mergeComplete: integrated }
+  return { ...rest, taskBranch: { name: branch, target, base, legacyWorktree: true }, branchFinalized: integrated }
 }
 
 // Git records the original path of an existing worktree.
@@ -210,7 +229,10 @@ function projectSpecAttachments(projectDir, initialImplementation) {
 
 function createTask(
   projectsDir,
-  { description, sourceDir, auto = true, autoMerge = true, draft = false, attachments = [], initialImplementation = false },
+  {
+    description, sourceDir, auto = true, requireReview = false, featureBranch = false,
+    draft = false, attachments = [], initialImplementation = false,
+  },
   now = new Date(),
 ) {
   const text = parseDescription(description)
@@ -228,7 +250,8 @@ function createTask(
       description: text,
       attachments: saveAttachments(taskDir, [...projectSpecAttachments(projectDir, initialImplementation), ...attachments]),
       auto,
-      autoMerge: autoMerge === true,
+      requireReview: requireReview === true,
+      featureBranch: featureBranch === true,
       status: draft ? 'draft' : 'idle',
       sessionId: null,
       error: null,
@@ -256,9 +279,9 @@ function createNewProjectTask(projectsDir, projectDir, now = new Date()) {
   if (newProjectTask || !fs.existsSync(file)) return null
   const { description, files = [] } = JSON.parse(fs.readFileSync(file, 'utf8'))
   const attachments = files.map((brief) => briefAttachment(sourceDir, brief))
-  const { autoMerge } = readSettings(path.dirname(projectsDir))
+  const { requireReview, featureBranch } = readSettings(path.dirname(projectsDir))
   const taskDir = createTask(projectsDir, {
-    description, sourceDir, auto: false, autoMerge, attachments, initialImplementation: true,
+    description, sourceDir, auto: false, requireReview, featureBranch, attachments, initialImplementation: true,
   }, now)
   updateState(projectDir, { newProjectTask: path.basename(taskDir) })
   return taskDir
@@ -438,7 +461,7 @@ function readTask(taskDir) {
   return {
     ...state,
     taskWorktreeDir: state.taskBranch && fs.existsSync(taskWorktreeDir) ? taskWorktreeDir : null,
-    awaitingMerge: Boolean(state.taskBranch && !state.mergeComplete && state.status === 'idle' && allDone({ subTasks, problems })),
+    awaitingReview: Boolean(state.taskBranch && !state.branchFinalized && state.status === 'idle' && allDone({ subTasks, problems })),
     title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,
@@ -470,7 +493,7 @@ const allDone = ({ subTasks, problems }) =>
 // Finished tasks whose specs are not folded into the project spec yet, oldest first.
 const tasksToFold = ({ tasks, specTasks = [] }) =>
   tasks
-    .filter((task) => allDone(task) && (!task.taskBranch || task.mergeComplete) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
+    .filter((task) => !task.featureBranch && allDone(task) && (!task.taskBranch || task.branchFinalized) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
     .map(({ id, dir }) => ({ id, spec: existingSpecOf(dir) }))
     .reverse()
 
@@ -679,6 +702,7 @@ module.exports = {
   attachToDraft,
   attachmentPath,
   attachmentPaths,
+  branchNameFile,
   checkContainsNoSources,
   checkedTaskDir,
   createNewProjectTask,
@@ -700,6 +724,7 @@ module.exports = {
   moveReplies,
   newProjectFileOf,
   projectDirOf,
+  readFeatureBranchName,
   readSettings,
   readSpec,
   readState,

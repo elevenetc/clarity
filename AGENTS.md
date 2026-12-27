@@ -72,8 +72,11 @@ things out.
   them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
 - Task branch: `task-branch.js` pins the initial branch at first start. The agent merges sub-tasks into the
-  task branch. Only the app merges the task. `awaitingMerge` in `store.js` puts a task with done cards in Review.
-  Keep `tasksToFold` and `statusText` gated on `mergeComplete` for tasks with `taskBranch`. Older tasks lack `autoMerge`.
+  task branch. The app merges the task locally or keeps its feature branch for a PR. `awaitingReview` in `store.js` puts a task with done cards in Review.
+  Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
+  branches from `tasksToFold`. `readState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
+  either field predate task branches. For feature branches, the agent writes `branch-name.txt`. The app applies the
+  name before final review and keeps the generated name if the suggestion is invalid or unavailable.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
   projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the
   tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its
@@ -83,7 +86,7 @@ things out.
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
-- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt` and
+- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt`, `branch-name.txt` and
   `new-project.json` only by the agent. There are two exceptions: the app changes the `description` of a `todo` sub-task,
   and it removes the file of a sub-task the user deletes and its id from `dependsOn` of the others.
 - New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
