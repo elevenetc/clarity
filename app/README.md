@@ -212,7 +212,7 @@ before this feature show only their creation and your replies until their next r
 view**, the options that apply to all boards. **Hide completed** removes tasks with the status `Done` from the sidebar and
 their cards from the boards of a project and of all projects. Their projects stay listed, and running or failed tasks are
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
-it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all five columns.
+it. Turn off **Hide empty columns** to show all five columns.
 
 **Stop** in the bottom right corner of the **Spec** tab stops the agent while it writes the spec, the first one or a
 **Re-Spec**. Once the implementation has started, only **Stop All** in the same corner of the **Board** tab stops it. On
