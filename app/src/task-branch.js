@@ -3,7 +3,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { childEnvironment } = require('./environment')
 const {
-  allDone, checkContainsNoSources, checkedTaskDir, projectDirOf, readState, readTask, sourceDirOf, updateState,
+  allDone, checkContainsNoSources, checkedTaskDir, projectDirOf, readState, readTask, sourceDirOf, taskWorktreeOf, updateState,
 } = require('./store')
 
 function git(cwd, ...args) {
@@ -18,11 +18,10 @@ function git(cwd, ...args) {
 
 const branchAt = (dir) => git(dir, 'branch', '--show-current')
 const head = (dir, branch) => git(dir, 'rev-parse', '--verify', 'refs/heads/' + branch)
-const worktreeOf = (dir) => path.join(dir, 'integration')
 
-function prepareTask(dir) {
+function prepareTaskBranch(dir) {
   const state = readState(dir)
-  if (state.autoMerge === undefined || state.integration) return
+  if (state.autoMerge === undefined || state.taskBranch) return
   const source = sourceDirOf(dir)
   let target
   try {
@@ -41,14 +40,14 @@ function prepareTask(dir) {
     // The orchestrator bootstraps a repository without a first commit.
     if (fs.existsSync(path.join(source, '.git')) && git(source, 'rev-list', '--all', '--max-count=1')) throw error
   }
-  if (base) git(source, 'worktree', 'add', '-b', branch, worktreeOf(dir), base)
-  updateState(dir, { integration: { target, branch, base } })
+  if (base) git(source, 'worktree', 'add', '-b', branch, taskWorktreeOf(dir), base)
+  updateState(dir, { taskBranch: { target, name: branch, base } })
 }
 
 function snapshot(task) {
-  const { dir, integration: { branch, target, base } } = task
+  const { dir, taskBranch: { name: branch, target, base } } = task
   const source = sourceDirOf(dir)
-  const tree = worktreeOf(dir)
+  const tree = taskWorktreeOf(dir, task.taskBranch)
   const tip = head(source, branch)
   const initial = head(source, target)
   if (branchAt(tree) !== branch || git(tree, 'rev-parse', 'HEAD') !== tip) {
@@ -79,7 +78,7 @@ function taskDiff(projectsDir, dir) {
 }
 
 function mergeTask(task, { source, tree, tip, initial }, approval) {
-  const { dir, integration: { target, branch } } = task
+  const { dir, taskBranch: { target, name: branch } } = task
   if (approval && (approval.tip !== tip || approval.initial !== initial)) {
     throw new Error('Branches changed. Reopen the review before approving.')
   }
@@ -102,7 +101,7 @@ function mergeTask(task, { source, tree, tip, initial }, approval) {
     git(source, 'merge', '--no-edit', '--no-autostash', '--no-overwrite-ignore', '-m', 'Merge ' + branch, tip)
   }
   git(source, 'merge-base', '--is-ancestor', tip, 'refs/heads/' + target)
-  updateState(dir, { integrated: true, mergedCommit: tip === task.integration.base ? null : tip, mergeError: null })
+  updateState(dir, { mergeComplete: true, mergedCommit: tip === task.taskBranch.base ? null : tip, mergeError: null })
   try {
     checkContainsNoSources(path.dirname(projectDirOf(dir)), tree, 'task worktree')
     git(source, 'worktree', 'remove', tree)
@@ -118,16 +117,16 @@ function approveTask(projectsDir, dir, approval) {
   mergeTask(task, snapshot(task), approval)
 }
 
-function finishTask(dir) {
+function finishTaskBranch(dir) {
   const task = readTask(dir)
-  if (!task.integration || task.integrated || !allDone(task)) return
-  if (!task.integration.base && !fs.existsSync(worktreeOf(dir)) && task.subTasks.every(({ commits }) => !commits?.length)) {
-    updateState(dir, { integrated: true })
+  if (!task.taskBranch || task.mergeComplete || !allDone(task)) return
+  if (!task.taskBranch.base && !fs.existsSync(taskWorktreeOf(dir, task.taskBranch)) && task.subTasks.every(({ commits }) => !commits?.length)) {
+    updateState(dir, { mergeComplete: true })
     return
   }
   try {
     const current = snapshot(task)
-    if (task.autoMerge || current.tip === task.integration.base || current.initial === current.tip) {
+    if (task.autoMerge || current.tip === task.taskBranch.base || current.initial === current.tip) {
       mergeTask(task, current)
     }
   } catch (error) {
@@ -135,4 +134,4 @@ function finishTask(dir) {
   }
 }
 
-module.exports = { prepareTask, finishTask, taskDiff, approveTask }
+module.exports = { prepareTaskBranch, finishTaskBranch, taskDiff, approveTask }

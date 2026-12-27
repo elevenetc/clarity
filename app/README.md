@@ -118,7 +118,7 @@ Click **Projects** above the list to open the view of all projects. It has only 
 a completed task, the **Result** tab: no spec, branch, menu or task log. To leave it, select a project or a task.
 
 The menu at the right of the header has the action **Delete** and, under **Paths**, the source directory of the project
-and the directory of the project or task in `~/.clarity/projects`. Tasks also list their integration worktree while it exists. Hover over one of these directories to copy its path or
+and the directory of the project or task in `~/.clarity/projects`. Tasks also list their task worktree while it exists. Hover over one of these directories to copy its path or
 open it.
 
 After you confirm **Delete** for a project, the app stops its running agents and deletes its directory in
@@ -258,14 +258,14 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Auto-merge**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
-| Task `state.json`      | app        | Description, attachment names, auto, autoMerge, integration branch and merge result, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, autoMerge, task branch and merge result, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |
 | `sub-task-<slug>.json` | agent, app | Brief, state, priority, complexity, dependencies, branch, worktree, commits, note, questions of a `clarify` sub-task. The app changes only the brief of a `todo` sub-task, and removes a deleted sub-task here and from the dependencies of the others |
 | `spec.json`            | agent      | Output of `/clarify`, in a project or a task, see `skill/spec.schema.json`. Older tasks have `spec.md` |
 | `new-project.json`     | agent      | Description and brief files of a project without code, see **New project** |
-| `integration/`         | app        | Task worktree, removed after the final merge                       |
+| `task-worktree/`         | app        | Task worktree, removed after the final merge                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge, or by the app with a deleted sub-task         |
 | `agent.log`            | app        | Raw output of `claude`                                             |
 

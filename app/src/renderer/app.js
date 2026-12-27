@@ -127,7 +127,7 @@ const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
 function taskState(task) {
   if (task.awaitingMerge) return 'review'
-  if (task.integration && !task.integrated && isDone(task)) return 'in_progress'
+  if (task.taskBranch && !task.mergeComplete && isDone(task)) return 'in_progress'
   return TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
 }
 
@@ -138,7 +138,7 @@ function statusText(task) {
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
   if (task.awaitingMerge) return 'Needs you'
-  if (isDone(task) && (!task.integration || task.integrated)) return 'Done'
+  if (isDone(task) && (!task.taskBranch || task.mergeComplete)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
   if (task.status === 'idle' && task.subTasks.some(needsUser)) return 'Needs you'
   return STOP_REASONS[task.stopReason] ?? 'Stopped'
@@ -349,9 +349,9 @@ function boardProgress(tasks) {
   }
 }
 
-function integrationLabel(task) {
-  const { branch, target } = task.integration
-  if (task.integrated) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
+function taskBranchLabel(task) {
+  const { name: branch, target } = task.taskBranch
+  if (task.mergeComplete) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
   const mode = task.awaitingMerge ? 'Review' : task.autoMerge ? 'Auto-merge' : 'Manual merge'
   return `${mode} · ${branch} → ${target}`
 }
@@ -364,12 +364,12 @@ function taskView(project, task) {
     title: titleWithProject(project, task),
     awaitingMerge: task.awaitingMerge,
     branches: [
-      ...(task.integration ? [integrationLabel(task)] : []),
+      ...(task.taskBranch ? [taskBranchLabel(task)] : []),
       ...task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
     ],
     directories: [
       ...directoriesOf(project.path, task.dir),
-      ...(task.integrationDir ? [['Task worktree', task.integrationDir]] : []),
+      ...(task.taskWorktreeDir ? [['Task worktree', task.taskWorktreeDir]] : []),
     ],
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
@@ -1203,7 +1203,7 @@ function renderSubTask(task, subTask) {
   const { state, createdAt, updatedAt, ...content } = subTask
   renderIfChanged('sub-task-status', [state, createdAt, updatedAt], () => renderSubTaskStatus(subTask))
   if (hasUnsavedInput(form)) return
-  form.querySelector('[value=approve]').textContent = task.integration ? 'Approve into task branch' : 'Approve and merge'
+  form.querySelector('[value=approve]').textContent = task.taskBranch ? 'Approve into task branch' : 'Approve and merge'
   const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   renderIfChanged('sub-task-content', [state, content, note, blockers.length], () =>
@@ -1540,7 +1540,7 @@ byId('review-task').addEventListener('click', () => runAction(async () => {
   const { tip, initial, diff } = await window.clarity.taskDiff(task.dir)
   if (task.dir !== selectedTaskDir) return
   approval = { dir: task.dir, tip, initial }
-  reviewDialog.querySelector('.muted').textContent = integrationLabel(task)
+  reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
   reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
   reviewDialog.querySelector('.error').textContent = ''
   reviewDialog.showModal()

@@ -15,7 +15,7 @@ const {
   stopTask,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
-const { taskDiff, approveTask } = require('./integration')
+const { taskDiff, approveTask } = require('./task-branch')
 const { readCurrentBranch } = require('./git')
 const { readSubTaskLog, readTaskCost } = require('./log')
 const { readResults, readSubTaskDuration, readTaskResults } = require('./result')

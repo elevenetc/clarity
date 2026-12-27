@@ -63,7 +63,15 @@ function readSpec(directory) {
   }
 }
 
-const readState = (directory) => JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
+function readState(directory) {
+  const state = JSON.parse(fs.readFileSync(stateFile(directory), 'utf8'))
+  if (!state.integration) return state
+  const { integration: { branch, target, base }, integrated, ...rest } = state
+  return { ...rest, taskBranch: { name: branch, target, base, legacyWorktree: true }, mergeComplete: integrated }
+}
+
+// Git records the original path of an existing worktree.
+const taskWorktreeOf = (dir, taskBranch) => path.join(dir, taskBranch?.legacyWorktree ? 'integration' : 'task-worktree')
 
 function updateState(directory, change) {
   const current = readState(directory)
@@ -426,11 +434,11 @@ function readTask(taskDir) {
   const state = readState(taskDir)
   const { subTasks, problems } = readSubTasks(taskDir)
   const times = creationTimes(state)
-  const integrationDir = path.join(taskDir, 'integration')
+  const taskWorktreeDir = taskWorktreeOf(taskDir, state.taskBranch)
   return {
     ...state,
-    integrationDir: state.integration && fs.existsSync(integrationDir) ? integrationDir : null,
-    awaitingMerge: Boolean(state.integration && !state.integrated && state.status === 'idle' && allDone({ subTasks, problems })),
+    taskWorktreeDir: state.taskBranch && fs.existsSync(taskWorktreeDir) ? taskWorktreeDir : null,
+    awaitingMerge: Boolean(state.taskBranch && !state.mergeComplete && state.status === 'idle' && allDone({ subTasks, problems })),
     title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,
@@ -462,7 +470,7 @@ const allDone = ({ subTasks, problems }) =>
 // Finished tasks whose specs are not folded into the project spec yet, oldest first.
 const tasksToFold = ({ tasks, specTasks = [] }) =>
   tasks
-    .filter((task) => allDone(task) && (!task.integration || task.integrated) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
+    .filter((task) => allDone(task) && (!task.taskBranch || task.mergeComplete) && !specTasks.includes(task.id) && existingSpecOf(task.dir))
     .map(({ id, dir }) => ({ id, spec: existingSpecOf(dir) }))
     .reverse()
 
@@ -710,6 +718,7 @@ module.exports = {
   startDecisions,
   startAll,
   stillStopped,
+  taskWorktreeOf,
   unsavedAttachmentPath,
   updateSettings,
   updateState,

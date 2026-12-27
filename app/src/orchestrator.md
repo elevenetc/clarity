@@ -115,7 +115,7 @@ subagents of the others are gone too: start new ones in the existing worktrees.
 
 ## Phase 2: implement
 
-{{INTEGRATION}}
+{{TASK_BRANCH}}
 
 Repeat until no sub-task can move:
 
@@ -134,12 +134,12 @@ Repeat until no sub-task can move:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried and what was
      observed, add what you need from the user to the spec and its IDs to `questions`. Leave its uncommitted changes
      in the worktree.
-   - Needs a human decision before integration: set `review`. Use it if the user requested per-card review or the change is
+   - Needs a human decision before merging into the task branch: set `review`. Use it if the user requested per-card review or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: add its slug to `dependsOn` and set `todo`. Keep the branch, the worktree and
      the uncommitted changes, say in `note` what is done and what it waits for. Step 1 picks it up again.
-   - Ready: merge the branch into the base branch in the integration directory, remove the worktree, delete the merged
-     branch, set `done` and `commits`.
+   - Ready: merge the sub-task branch into the base branch in the task worktree. Remove only the sub-task worktree,
+     delete the merged sub-task branch and set `done` and `commits`.
 
 The app names the task after its description until `title.txt` exists. Once the first sub-task commit exists and you have
 checked it, write a short name there yourself, before you decide between merge and review: one line of plain text, at

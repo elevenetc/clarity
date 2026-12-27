@@ -30,7 +30,7 @@ things out.
 | `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events. Also the same for several tasks with their costs, and the live duration of one sub-task |
-| `src/integration.js`  | Prepares the task branch and worktree, reviews and merges the task into its initial branch |
+| `src/task-branch.js`  | Prepares the task branch and worktree, reviews and merges the task into its initial branch |
 | `src/git.js`          | Reads the current branch of a directory                                   |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
@@ -71,9 +71,9 @@ things out.
 - Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
-- Task integration: `integration.js` pins the initial branch at first start. The agent merges sub-tasks into the
+- Task branch: `task-branch.js` pins the initial branch at first start. The agent merges sub-tasks into the
   task branch. Only the app merges the task. `awaitingMerge` in `store.js` puts a task with done cards in Review.
-  Keep `tasksToFold` and `statusText` gated on `integrated` for tasks with `integration`. Older tasks lack `autoMerge`.
+  Keep `tasksToFold` and `statusText` gated on `mergeComplete` for tasks with `taskBranch`. Older tasks lack `autoMerge`.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
   projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the
   tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its
