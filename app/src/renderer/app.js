@@ -71,6 +71,9 @@ const taskLog = byId('task-log')
 const logList = taskLog.querySelector('ol')
 const markdown = new marked.Marked({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
+// Selected like a project directory, but nothing can be read from it.
+const ALL_PROJECTS = 'all-projects'
+
 let projects = []
 let settings = { hideCompleted: false, hideSubTaskDetails: false, hideEmptyColumns: true, logOpen: true, logHeight: 220 }
 let logHeight = null
@@ -116,6 +119,7 @@ function symbolIcon(name) {
 const escapeHtml = (text) =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 const projectName = (project) => project.path.split('/').at(-1)
+const titleWithProject = (project, task) => `${projectName(project)}: ${task.title}`
 
 const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && !subTask.replyPending
 const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyPending
@@ -175,6 +179,8 @@ function canResume(task) {
 }
 
 const selectedDir = () => selectedTaskDir ?? selectedProjectDir
+
+const isAllProjectsSelected = () => selectedProjectDir === ALL_PROJECTS
 
 const projectInView = () =>
   projects.find(({ dir, tasks }) => dir === selectedProjectDir || tasks.some((task) => task.dir === selectedTaskDir))
@@ -250,7 +256,10 @@ function renderProject(project) {
   return details
 }
 
-const renderSidebar = () => byId('tasks').replaceChildren(...projects.map(renderProject))
+function renderSidebar() {
+  byId('all-projects').setAttribute('aria-current', isAllProjectsSelected())
+  byId('tasks').replaceChildren(...projects.map(renderProject))
+}
 
 const EMPTY_VIEW = {
   dir: null,
@@ -272,6 +281,7 @@ const EMPTY_VIEW = {
   stoppableTaskDirs: [],
   isWritingSpec: false,
   isDraft: false,
+  hasSpec: true,
   hasResults: false,
 }
 
@@ -307,6 +317,22 @@ function projectView(project) {
   }
 }
 
+function allProjectsView() {
+  const allTasks = projects.flatMap((project) => project.tasks.map((task) => ({ ...task, projectName: projectName(project) })))
+  const tasks = allTasks.filter(isListed)
+  return {
+    ...EMPTY_VIEW,
+    dir: ALL_PROJECTS,
+    title: 'All projects',
+    tasks,
+    hiddenTasks: allTasks.length - tasks.length,
+    progress: boardProgress(allTasks),
+    showTaskNames: true,
+    hasSpec: false,
+    hasResults: allTasks.some(isCompleted),
+  }
+}
+
 const isWorkedOn = (task, { state, stopped }) => task.status === 'running' && state === 'in_progress' && !stopped
 
 function boardProgress(tasks) {
@@ -324,7 +350,7 @@ function taskView(project, task) {
   return {
     ...EMPTY_VIEW,
     dir: task.dir,
-    title: `${projectName(project)}: ${task.title}`,
+    title: titleWithProject(project, task),
     branches: task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
     directories: directoriesOf(project.path, task.dir),
     brief: task.description ?? null,
@@ -345,6 +371,7 @@ function taskView(project, task) {
 }
 
 function selectedView(project) {
+  if (isAllProjectsSelected()) return allProjectsView()
   if (!project) return EMPTY_VIEW
   if (selectedProjectDir) return projectView(project)
   return taskView(project, selectedTask(project))
@@ -390,10 +417,10 @@ function renderHeader(view) {
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
 
-const hasCards = (view) => view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
+const hasBoard = (view) => !view.hasSpec || view.hiddenTasks > 0 || view.tasks.some(({ subTasks }) => subTasks.length)
 
 function currentTab(view) {
-  if (!hasCards(view)) return 'spec'
+  if (!hasBoard(view)) return 'spec'
   const tab = manualTab?.dir === view.dir ? manualTab.tab : 'board'
   return tab === 'result' && !view.hasResults ? 'board' : tab
 }
@@ -413,7 +440,8 @@ function renderTabs(view) {
   byId('tabs').querySelectorAll('[role=tab]').forEach((button) => {
     button.ariaSelected = String(button.dataset.tab === tab)
   })
-  byId('board-tab').hidden = !hasCards(view)
+  byId('spec-tab').hidden = !view.hasSpec
+  byId('board-tab').hidden = !hasBoard(view)
   byId('result-tab').hidden = !view.hasResults
   byId('board').hidden = !view.dir || tab !== 'board'
   byId('spec').hidden = !view.dir || tab !== 'spec'
@@ -730,6 +758,9 @@ function runControls(task, subTask, title) {
   return []
 }
 
+const parentText = (task, cardTitle) =>
+  [task.projectName, task.title === cardTitle ? null : task.title].filter(Boolean).join(': ')
+
 function renderCard(task, subTask, showTask) {
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
   const status = cardStatus(subTask, blockers)
@@ -737,7 +768,8 @@ function renderCard(task, subTask, showTask) {
   const top = element('div', { className: 'top' }, element('h4', { textContent: title }))
   if (subTask.complexity) top.append(complexityBadge(subTask.complexity))
   const open = element('button', { className: 'open', onclick: () => openSubTask(task, subTask) }, top)
-  if (showTask && task.title !== title) open.append(element('div', { className: 'parent', textContent: task.title }))
+  const parent = showTask && parentText(task, title)
+  if (parent) open.append(element('div', { className: 'parent', textContent: parent }))
   const questions = subTask.state === 'clarify' ? subTask.questions : []
   const note = subTask.note || questions.map(({ text }) => text).join('\n')
   if (!settings.hideSubTaskDetails && note) open.append(element('p', { className: 'note', textContent: note }))
@@ -769,16 +801,17 @@ const boardColumns = (view) =>
     .filter(([, cards]) => cards.length || !settings.hideEmptyColumns)
     .map(([state, cards]) => renderColumn(state, cards))
 
-function emptyBoard() {
+function emptyBoard(view) {
+  if (!view.hiddenTasks) return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'No sub-tasks yet.' }))
   const showAll = () => runAction(() => window.clarity.updateSettings({ hideCompleted: false }))
   return element('div', { className: 'empty' }, element('p', { className: 'muted', textContent: 'Completed tasks are hidden.' }), element('button', { textContent: 'Show all', onclick: showAll }))
 }
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
-  const cards = tasks.map((task) => [task.dir, task.title, task.subTasks, canStop(task)])
-  const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, cards]
-  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard()])))
+  const cards = tasks.map((task) => [task.dir, task.projectName, task.title, task.subTasks, canStop(task)])
+  const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, view.hiddenTasks > 0, cards]
+  renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
 }
 
 function formatDuration(ms) {
@@ -883,13 +916,14 @@ function taskResults(project, task) {
   return { summary: taskTotals({ entries, cost: results.cost }), entries }
 }
 
-function projectResults(project) {
-  const entries = project.tasks.filter(isCompleted).flatMap((task) => {
+function completedResults(projects, titleOf) {
+  const completed = projects.flatMap((project) => project.tasks.filter(isCompleted).map((task) => ({ project, task })))
+  const entries = completed.flatMap(({ project, task }) => {
     const result = results.tasks.find(({ dir }) => dir === task.dir)
     if (!result) return []
     return [{
       ...taskTotals(result),
-      title: task.title,
+      title: titleOf(project, task),
       commits: result.entries.toSorted((a, b) => a.endedAt - b.endedAt).flatMap(({ commits }) => commits),
       directories: directoriesOf(project.path, task.dir),
       onDelete: () => openDeleteDialog(taskDeletion(project, task)),
@@ -904,17 +938,22 @@ function projectResults(project) {
   return { summary, entries }
 }
 
-function renderResults(view, project) {
+function shownResults(project) {
+  if (isAllProjectsSelected()) return completedResults(projects, titleWithProject)
   const task = selectedTask(project)
-  const shown = results && (task ? taskResults(project, task) : projectResults(project))
+  return task ? taskResults(project, task) : completedResults([project], (_, { title }) => title)
+}
+
+function renderResults(view, project) {
+  const shown = results && shownResults(project)
   renderIfChanged('results', [view.dir, shown], () =>
     byId('result').replaceChildren(...(shown ? [...renderSummary(shown.summary), element('ol', {}, ...shown.entries.map(renderResult))] : [])),
   )
 }
 
 // The agent logs of all completed tasks are too large to read them on every refresh.
-function readProjectResults({ tasks }) {
-  const completed = tasks.filter(isCompleted)
+function readProjectResults(projects) {
+  const completed = projects.flatMap(({ tasks }) => tasks).filter(isCompleted)
   const snapshot = JSON.stringify(completed)
   if (projectRead?.snapshot !== snapshot) {
     projectRead = { snapshot, tasks: window.clarity.readTaskResults(completed.map(({ dir }) => dir)) }
@@ -975,14 +1014,15 @@ async function refresh() {
     selectedProjectDir = selectedTaskDir ? null : projects[0]?.dir ?? null
   }
   const dir = selectedDir()
+  const isAllProjects = isAllProjectsSelected()
   const project = projectInView()
   const showsResults = currentTab(selectedView(project)) === 'result'
   if (!showsResults) projectRead = null
   const [specFile, events, summary, branch] = await Promise.all([
-    dir && window.clarity.readSpec(dir),
+    dir && !isAllProjects && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
-    showsResults && (selectedTaskDir ? window.clarity.readResults(dir) : readProjectResults(project)),
-    selectedProjectDir && window.clarity.readCurrentBranch(project?.path),
+    showsResults && (selectedTaskDir ? window.clarity.readResults(dir) : readProjectResults(isAllProjects ? projects : [project])),
+    selectedProjectDir && !isAllProjects && window.clarity.readCurrentBranch(project?.path),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, file: specFile }
@@ -1459,6 +1499,8 @@ byId('choose-directory').addEventListener('click', async () => {
   const directory = await window.clarity.chooseDirectory()
   if (directory) renderPaths([...new Set([directory, ...recentPaths()])])
 })
+
+byId('all-projects').addEventListener('click', () => selectProject(ALL_PROJECTS))
 
 byId('new-project').addEventListener('click', () => runAction(async () => {
   const directory = await window.clarity.chooseDirectory()

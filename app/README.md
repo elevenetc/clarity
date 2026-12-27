@@ -101,6 +101,9 @@ task `project-name: task-name`. Under it is the git branch: for a project the on
 a task those of the worktrees of its sub-tasks. Without a branch the line is left out. Both have the same menu and show the
 error of a failed run.
 
+Click **Projects** above the list to open the view of all projects. It has only the **Board** tab and, once any project has
+a completed task, the **Result** tab: no spec, branch, menu or task log. To leave it, select a project or a task.
+
 The menu at the right of the header has the action **Delete** and, under **Paths**, the source directory of the project
 and the directory of the project or task in `~/.clarity/projects`. Hover over one of these directories to copy its path or
 open it.
@@ -128,13 +131,14 @@ project cannot be deleted either.
 
 The **Spec**, **Board** and **Result** tabs switch between the spec, the cards and what is done. **Board** is shown only if
 the task or project has cards, including hidden ones. A draft or a task whose first spec is not finished has only
-**Spec**. With cards **Board** opens first, a tab you pick stays selected while the task updates.
+**Spec**. The view of all projects always shows **Board**. With cards **Board** opens first, a tab you pick stays selected
+while the task updates.
 
 The tab titles show the progress. The icon of **Spec** turns into a spinner while the agent writes the spec, the first one
 or a **Re-Spec**. The icon of **Board** turns into a spinner while the agent works on at least one sub-task. The numbers
 after **Board** show completed sub-tasks over the total. `Board (4/8)` means 4 of 8 sub-tasks are done. For a
-project they cover all its tasks, including those hidden by **Hide completed**. The tabs do not say why an unfinished task
-is not running, the icons in the sidebar do.
+project they cover all its tasks, for all projects the tasks of all of them, including those hidden by **Hide completed**.
+The tabs do not say why an unfinished task is not running, the icons in the sidebar do.
 
 The **Spec** tab of a task starts with the brief: its description as you wrote it and the attached files, click a file to
 open it in its default app. The spec, or the progress of writing it, follows. The agent writes the spec as `spec.json`
@@ -173,11 +177,15 @@ commit. The summary covers the listed tasks only: time and cost are the sums ove
 count, and a commit of several tasks counts once. The list is read again when a completed task changes and when you open
 the tab, not every second.
 
+The **Result** tab of all projects works the same for the completed tasks of all projects, in the order of the sidebar.
+The entry of a task starts with the name of its project, and the summary is the total over all projects.
+
 The board columns follow the life of a sub-task: `Clarify`, `To do`, `In progress`, `Review`, `Done`. `Clarify` comes
 first because its questions hold back the work, for a new project from a brief as for a task on existing code.
 The board leaves out empty columns by default.
 The board of a task shows its own sub-tasks, the board of a project shows the sub-tasks of all its tasks, each with the
-name of its task. The arrow next to the project name collapses the project.
+name of its task. The board of all projects shows the sub-tasks of every project, each with `project-name: task-name`, and
+says so if there are none yet. It has no **Stop All**. The arrow next to the project name collapses the project.
 
 The task log is docked below the tabs. Click its title to fold it, drag its top edge to change its height. Both are
 kept after a restart. It follows new entries while it is scrolled to the bottom.
@@ -188,8 +196,8 @@ finished, failed or stopped. Hover over a time for the full date, or over a shor
 before this feature show only their creation and your replies until their next run.
 
 **Settings** at the bottom of the sidebar holds the default of **Start implementation automatically** and, under **Board
-view**, the options that apply to all task and project boards. **Hide completed** removes tasks with the status `Done`
-from the sidebar and their cards from the project board. Their projects stay listed, and running or failed tasks are
+view**, the options that apply to all boards. **Hide completed** removes tasks with the status `Done` from the sidebar and
+their cards from the boards of a project and of all projects. Their projects stay listed, and running or failed tasks are
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
 it. If filters hide every card, the board offers **Show all**. Turn off **Hide empty columns** to show all five columns.
 
