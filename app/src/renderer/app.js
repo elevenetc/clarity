@@ -1091,11 +1091,14 @@ function renderDuration(ms) {
   value.textContent = ms === null ? '' : formatDuration(ms)
 }
 
-const isBriefChanged = ({ value, defaultValue }) => value.trim() !== defaultValue.trim()
+const isFieldChanged = ({ type, checked, defaultChecked, value, defaultValue }) =>
+  type === 'radio' ? checked !== defaultChecked : value.trim() !== defaultValue.trim()
+
+const hasUnsavedInput = (form) => [...form.querySelectorAll('input, textarea')].some(isFieldChanged)
 
 function updateBriefButtons(form, isBlocked) {
   const brief = form.elements.description
-  const isChanged = isBriefChanged(brief)
+  const isChanged = isFieldChanged(brief)
   const isBlanked = isChanged && !brief.value.trim()
   form.querySelector('[value=save]').disabled = !isChanged || isBlanked
   form.querySelector('[value=start]').disabled = isBlocked || isBlanked
@@ -1112,7 +1115,7 @@ function textPlaceholder(awaited) {
 function questionField({ id, text, options, default: preset }, index) {
   const name = questionName(index)
   const label = id ? `${id}. ${text}` : text
-  const radio = (value, checked) => element('input', { type: 'radio', name, value, checked })
+  const radio = (value, checked) => element('input', { type: 'radio', name, value, defaultChecked: checked })
   const own = element('input', {
     type: 'text',
     className: 'text-input',
@@ -1164,46 +1167,74 @@ const subTaskMenu = (task, subTask, error) => actionsMenu({
 function openSubTask(task, subTask) {
   openTaskDir = task.dir
   openSubTaskId = subTask.id
-  const awaited = needsUser(subTask) ? subTask.state : null
-  const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
-  const isEditable = isBriefEditable(subTask)
   const form = subTaskDialog.querySelector('form')
-  const brief = form.elements.description
-  brief.defaultValue = isEditable ? subTask.description ?? '' : ''
-  brief.hidden = !isEditable
-  brief.oninput = () => updateBriefButtons(form, blockers.length > 0)
   form.reset()
-  brief.setSelectionRange(0, 0)
-  updateTextButtons(form)
-  brief.oninput()
-  form.querySelector('h2').textContent = subTask.title ?? subTask.id
   form.querySelector('.error').textContent = ''
+  Object.keys(rendered).filter((part) => part.startsWith('sub-task-')).forEach((part) => { delete rendered[part] })
+  byId('sub-task-actions').replaceChildren()
+  renderSubTask(task, subTask)
+  subTaskDialog.showModal()
+  if (showsLog(subTask)) form.querySelector('.actions [data-close]').focus()
+  subTaskDialog.scrollTop = 0
+  refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
+}
+
+function renderSubTask(task, subTask) {
+  const form = subTaskDialog.querySelector('form')
+  const { state, createdAt, updatedAt, ...content } = subTask
+  renderIfChanged('sub-task-status', [state, createdAt, updatedAt], () => renderSubTaskStatus(subTask))
+  if (hasUnsavedInput(form)) return
+  const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
+  const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
+  renderIfChanged('sub-task-content', [state, content, note, blockers.length], () =>
+    renderSubTaskContent(form, subTask, note, blockers.length > 0))
+  // Added after the dialog is open, otherwise it would take the initial focus.
+  if (subTaskDialog.open) {
+    renderIfChanged('sub-task-menu', [subTask.worktreeDir], () =>
+      byId('sub-task-actions').replaceChildren(...subTaskMenu(task, subTask, form.querySelector('.error'))))
+  }
+}
+
+function renderSubTaskStatus(subTask) {
   byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
   byId('sub-task-details').replaceChildren(...subTaskDetails(subTask))
+  renderDuration(JSON.parse(rendered['sub-task-duration'] ?? 'null'))
+}
+
+function renderSubTaskContent(form, subTask, note, isBlocked) {
+  const awaited = needsUser(subTask) ? subTask.state : null
+  const isEditable = isBriefEditable(subTask)
   const withLog = showsLog(subTask)
-  byId('sub-task-description').textContent = withLog || isEditable ? '' : subTask.description ?? ''
-  byId('sub-task-log').hidden = !withLog
-  byId('sub-task-log').querySelector('ol').replaceChildren()
-  delete rendered.log
-  delete rendered.duration
-  byId('sub-task-note').textContent = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
+  const description = subTask.description ?? ''
+  form.querySelector('h2').textContent = subTask.title ?? subTask.id
+  byId('sub-task-description').textContent = withLog || isEditable ? '' : description
+  byId('sub-task-note').textContent = note
+  renderIfChanged('sub-task-brief', [isEditable, description], () => renderBrief(form.elements.description, isEditable, description))
+  renderIfChanged('sub-task-log', withLog, () => {
+    byId('sub-task-log').hidden = !withLog
+    byId('sub-task-log').querySelector('ol').replaceChildren()
+    delete rendered['sub-task-log-entries']
+  })
   openQuestions = awaited === 'clarify' ? subTask.questions : []
-  byId('sub-task-questions').replaceChildren(...openQuestions.map(questionField))
+  renderIfChanged('sub-task-questions', openQuestions, () =>
+    byId('sub-task-questions').replaceChildren(...openQuestions.map(questionField)))
   form.elements.text.hidden = !awaited
   form.elements.text.placeholder = textPlaceholder(awaited)
   form.querySelector('[value=answer]').hidden = awaited !== 'clarify'
-  updateAnswerButton(form)
   form.querySelector('[value=save]').hidden = !isEditable
   form.querySelector('[value=start]').hidden = !isStartable(subTask)
   form.querySelector('[value=approve]').hidden = awaited !== 'review'
   form.querySelector('[value=changes]').hidden = awaited !== 'review'
-  byId('sub-task-actions').replaceChildren()
-  subTaskDialog.showModal()
-  // Added after the dialog is open, otherwise it would take the initial focus.
-  byId('sub-task-actions').replaceChildren(...subTaskMenu(task, subTask, form.querySelector('.error')))
-  if (withLog) form.querySelector('.actions [data-close]').focus()
-  subTaskDialog.scrollTop = 0
-  refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
+  form.elements.description.oninput = () => updateBriefButtons(form, isBlocked)
+  updateBriefButtons(form, isBlocked)
+  updateTextButtons(form)
+  updateAnswerButton(form)
+}
+
+function renderBrief(brief, isEditable, description) {
+  brief.hidden = !isEditable
+  brief.value = brief.defaultValue = isEditable ? description : ''
+  brief.setSelectionRange(0, 0)
 }
 
 const showsLog = (subTask) => subTask.state === 'in_progress'
@@ -1221,13 +1252,15 @@ function renderLog({ source, entries }) {
 async function refreshSubTask() {
   if (!subTaskDialog.open) return
   const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]
+  const { task, subTask } = findSubTask(taskDir, subTaskId)
+  if (subTask) renderSubTask(task, subTask)
   const [duration, log] = await Promise.all([
     window.clarity.readSubTaskDuration(taskDir, subTaskId),
     !byId('sub-task-log').hidden && window.clarity.readSubTaskLog(taskDir, subTaskId),
   ])
   if (!subTaskDialog.open || taskDir !== openTaskDir || subTaskId !== openSubTaskId) return
-  renderIfChanged('duration', duration, () => renderDuration(duration))
-  if (log) renderIfChanged('log', log, () => renderLog(log))
+  renderIfChanged('sub-task-duration', duration, () => renderDuration(duration))
+  if (log) renderIfChanged('sub-task-log-entries', log, () => renderLog(log))
 }
 
 function updateTextButtons(form) {
@@ -1336,7 +1369,7 @@ document.addEventListener('paste', (event) => {
 submitWith(subTaskDialog, async (data, submitter) => {
   const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]
   const brief = byId('sub-task-brief')
-  if (isBriefChanged(brief)) {
+  if (isFieldChanged(brief)) {
     const description = data.get('description')
     await window.clarity.describeSubTask(taskDir, subTaskId, description)
     brief.defaultValue = description
