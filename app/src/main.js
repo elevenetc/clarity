@@ -15,6 +15,7 @@ const {
   stopTask,
 } = require('./agent')
 const { readTaskEvents } = require('./events')
+const { createMergeQueue } = require('./merge-queue')
 const { taskDiff, approveTask } = require('./task-branch')
 const { readCurrentBranch } = require('./git')
 const { readSubTaskLog, readTaskCost } = require('./log')
@@ -80,7 +81,14 @@ function createWindow() {
 }
 
 function registerHandlers() {
-  handle('board', () => listProjects(projectsDir))
+  const merges = createMergeQueue(projectsDir)
+  app.on('will-quit', () => merges.sync([]))
+  handle('board', () => {
+    const projects = listProjects(projectsDir)
+    merges.sync(projects)
+    return projects
+  })
+  handle('retry-merge', merges.retry)
   handle('settings', () => readSettings(clarityHome))
   handle('update-settings', (change) => updateSettings(clarityHome, change))
   handle('choose-directory', async () => {

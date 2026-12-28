@@ -458,10 +458,17 @@ function readTask(taskDir) {
   const { subTasks, problems } = readSubTasks(taskDir)
   const times = creationTimes(state)
   const taskWorktreeDir = taskWorktreeOf(taskDir, state.taskBranch)
+  const ready = Boolean(state.taskBranch && !state.branchFinalized && state.status === 'idle' && allDone({ subTasks, problems }))
+  // Older versions recorded a dirty target only as a merge error.
+  const waitingForTarget = ready && !state.featureBranch && state.requireReview === false && Boolean(
+    state.queuedMergeTip || (state.mergeError && state.mergeError === 'Resolve uncommitted changes in ' + sourceDirOf(taskDir) + ' before finishing the task.'),
+  )
   return {
     ...state,
     taskWorktreeDir: state.taskBranch && fs.existsSync(taskWorktreeDir) ? taskWorktreeDir : null,
-    awaitingReview: Boolean(state.taskBranch && !state.branchFinalized && state.status === 'idle' && allDone({ subTasks, problems })),
+    waitingForTarget,
+    awaitingReview: ready && !waitingForTarget,
+    mergeError: waitingForTarget ? null : state.mergeError,
     title: readSavedTitle(taskDir) || state.title,
     dir: taskDir,
     problems,

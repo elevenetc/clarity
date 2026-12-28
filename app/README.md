@@ -42,10 +42,17 @@ npm test
      Clarity keeps `clarity-task/<task-id>`. Clarity removes the task worktree
      and shows **Ready to push** with the branch name. The initial branch stays unchanged. Clarity never pushes
      or opens a pull request.
-   - With **Require review** on, the task enters **Review** while its cards stay **Done**. Open **Review task**
+   - With **Require review** on, the task and its cards enter **Review** together. Open **Review task**
      in the header to inspect the combined diff, then **Approve and merge** or **Approve and keep branch**.
-     Closing the dialog leaves the task in review. A **Review** card still asks for a decision about one sub-task.
-     Approving a card merges only into the task branch.
+     Closing the dialog leaves the task in review. Cards marked **Awaiting task review** need no individual approval.
+     Cards marked **Review changes** still need an individual decision. Approving one merges only into the task branch.
+
+   Once all sub-tasks finish, the board shows them as **In progress** while Clarity finishes the task branch.
+   If the target checkout has uncommitted changes, each card in **Review** says **Awaiting clean target branch**.
+   Clarity queues one merge for the whole task. Commit or stash your changes and leave the target branch checked out.
+   Clarity watches the checkout while open, checks every 5 seconds in case it missed a change, and resumes the queue
+   after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
+   A conflict or a change to the queued task branch requires review. Cards count as **Done** once the branch is finalized.
 
    Local merges require the initial branch to be checked out and clean. Resolve conflicts in the task worktree.
    Both modes require a clean task worktree. If either branch advances after you open the diff, review it again

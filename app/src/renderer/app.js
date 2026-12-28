@@ -21,6 +21,7 @@ const STATUS_ICONS = {
 }
 const PENDING_TEXTS = { todo: 'Start requested', in_progress: 'Resume requested' }
 const COMPLEXITY_NAMES = { easy: 'Easy', mid: 'Medium', hard: 'Hard' }
+const WAITING_FOR_TARGET = 'Awaiting clean target branch'
 const REFRESH_INTERVAL_MS = 1000
 const MIN_LOG_HEIGHT_PX = 80
 const MIN_CONTENT_HEIGHT_PX = 160
@@ -125,10 +126,17 @@ const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && 
 const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyPending
 const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
-function taskState(task) {
-  if (task.awaitingReview) return 'review'
+
+function pendingBranchState(task) {
+  if (task.waitingForTarget || task.awaitingReview) return 'review'
   if (task.taskBranch && !task.branchFinalized && isDone(task)) return 'in_progress'
-  return TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state)) ?? 'clarify'
+  return null
+}
+
+function taskState(task) {
+  return pendingBranchState(task)
+    ?? TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state))
+    ?? 'clarify'
 }
 
 const isDraft = (task) => task.status === 'draft'
@@ -137,6 +145,7 @@ function statusText(task) {
   if (isDraft(task)) return 'Draft'
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
+  if (task.waitingForTarget) return WAITING_FOR_TARGET
   if (task.awaitingReview) return 'Needs you'
   if (isDone(task) && (!task.taskBranch || task.branchFinalized)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
@@ -162,7 +171,7 @@ function complexityBadge(complexity) {
 }
 
 const statusIcon = (text) =>
-  ['Draft', 'Done', 'Running', 'Writing spec', 'Needs you'].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
+  ['Draft', 'Done', 'Running', 'Writing spec', 'Needs you', WAITING_FOR_TARGET].includes(text) ? '' : iconBadge(STATUS_ICONS[text] ?? 'stopped', text)
 
 const formatTime = (time) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -340,17 +349,22 @@ function allProjectsView() {
 const isWorkedOn = (task, { state, stopped }) => task.status === 'running' && state === 'in_progress' && !stopped
 
 function boardProgress(tasks) {
-  const subTasks = tasks.flatMap((task) => task.subTasks)
-  const done = subTasks.filter(({ state }) => state === 'done').length
+  let done = 0
+  let total = 0
+  for (const task of tasks) {
+    total += task.subTasks.length
+    if (!pendingBranchState(task)) done += task.subTasks.filter(({ state }) => state === 'done').length
+  }
   return {
     running: tasks.some((task) => task.subTasks.some((subTask) => isWorkedOn(task, subTask))),
     done,
-    total: subTasks.length,
+    total,
   }
 }
 
 function taskBranchLabel(task) {
   const { name: branch, target } = task.taskBranch
+  if (task.waitingForTarget) return 'Merge queued · ' + branch + ' → ' + target
   if (task.featureBranch) {
     if (task.branchFinalized) return task.featureCommit ? `Ready to push · ${branch}` : 'No changes to push'
     return `${task.awaitingReview ? 'Review feature branch' : 'Feature branch'} · ${branch}`
@@ -388,7 +402,7 @@ function taskView(project, task) {
     stoppableTaskDirs: stoppableTaskDirs([task]),
     isWritingSpec: task.status === 'running' && isSpecPhase(task),
     isDraft: isDraft(task),
-    hasResults: progress.done > 0,
+    hasResults: task.subTasks.some(({ state }) => state === 'done'),
   }
 }
 
@@ -757,7 +771,9 @@ function dragLogDivider(divider, { button, pointerId, clientY: startY }) {
 
 const blockersNote = (blockers) => `After ${blockers.map(({ id, title }) => title ?? id).join(', ')}`
 
-function cardStatus(subTask, blockers) {
+function cardStatus(subTask, blockers, branchState) {
+  if (branchState === 'review') return { text: 'Awaiting task review' }
+  if (branchState === 'in_progress') return { text: 'Awaiting task completion' }
   if (subTask.replyPending) return { icon: spinner('Agent is processing your reply'), text: PENDING_TEXTS[subTask.state] ?? 'Reply sent, waiting for agent' }
   if (subTask.stopped) return { icon: decorativeIcon('stopped'), text: 'Stopped', className: 'muted' }
   if (blockers.length) return { icon: decorativeIcon('clock'), text: blockersNote(blockers) }
@@ -784,9 +800,14 @@ function runControls(task, subTask, title) {
 const parentText = (task, cardTitle) =>
   [task.projectName, task.title === cardTitle ? null : task.title].filter(Boolean).join(': ')
 
-function renderCard(task, subTask, showTask) {
+function mergeTitle(task) {
+  const scope = task.subTasks.length === 1 ? 'this task' : 'all ' + task.subTasks.length + ' sub-tasks together'
+  return 'Retry merging ' + scope + ' into ' + task.taskBranch.target
+}
+
+function renderCard(task, subTask, showTask, branchState) {
   const blockers = subTask.state === 'todo' ? unmetDependencies(task, subTask) : []
-  const status = cardStatus(subTask, blockers)
+  const status = task.waitingForTarget ? { text: WAITING_FOR_TARGET } : cardStatus(subTask, blockers, branchState)
   const title = subTask.title ?? subTask.id
   const top = element('div', { className: 'top' }, element('h4', { textContent: title }))
   if (subTask.complexity) top.append(complexityBadge(subTask.complexity))
@@ -802,6 +823,10 @@ function renderCard(task, subTask, showTask) {
     open.append(footer)
   }
   const card = element('div', { className: 'card' }, open, ...runControls(task, subTask, title))
+  if (task.waitingForTarget) {
+    const onclick = () => runAction(() => window.clarity.retryMerge(task.dir))
+    card.append(element('button', { className: 'start', title: mergeTitle(task), onclick }, 'Merge'))
+  }
   if (isStartable(subTask)) {
     const onclick = () => runAction(() => window.clarity.reply(task.dir, { subTaskId: subTask.id, kind: 'start' }))
     card.append(element('button', { className: 'start', disabled: blockers.length > 0, onclick }, iconImage('play'), 'Start'))
@@ -815,9 +840,12 @@ function renderColumn(state, cards) {
 }
 
 const cardsIn = (state, { tasks, showTaskNames }) =>
-  tasks.flatMap((task) =>
-    task.subTasks.filter((subTask) => subTask.state === state).map((subTask) => renderCard(task, subTask, showTaskNames)),
-  )
+  tasks.flatMap((task) => {
+    const branchState = pendingBranchState(task)
+    return task.subTasks
+      .filter((subTask) => (branchState ?? subTask.state) === state)
+      .map((subTask) => renderCard(task, subTask, showTaskNames, branchState))
+  })
 
 const boardColumns = (view) =>
   COLUMNS.map(([state]) => [state, cardsIn(state, view)])
@@ -832,7 +860,7 @@ function emptyBoard(view) {
 
 function renderBoard(view) {
   const tasks = view.tasks.filter(({ subTasks }) => subTasks.length)
-  const cards = tasks.map((task) => [task.dir, task.projectName, task.title, task.subTasks, canStop(task)])
+  const cards = tasks.map((task) => [task.dir, task.projectName, task.title, task.subTasks, pendingBranchState(task), task.waitingForTarget, task.taskBranch?.target, canStop(task)])
   const snapshot = [view.dir, settings.hideSubTaskDetails, settings.hideEmptyColumns, view.hiddenTasks > 0, cards]
   renderIfChanged('board', snapshot, () => byId('board').replaceChildren(...(tasks.length ? boardColumns(view) : [emptyBoard(view)])))
 }
@@ -1205,8 +1233,13 @@ function openSubTask(task, subTask) {
 function renderSubTask(task, subTask) {
   const form = subTaskDialog.querySelector('form')
   const { state, createdAt, updatedAt, ...content } = subTask
-  renderIfChanged('sub-task-status', [state, createdAt, updatedAt], () => renderSubTaskStatus(subTask))
+  const displayState = pendingBranchState(task) ?? state
+  const label = task.waitingForTarget ? WAITING_FOR_TARGET : COLUMN_NAMES[displayState]
+  renderIfChanged('sub-task-status', [displayState, label, createdAt, updatedAt], () => renderSubTaskStatus(subTask, displayState, label))
   if (hasUnsavedInput(form)) return
+  const merge = byId('sub-task-merge')
+  merge.hidden = !task.waitingForTarget
+  if (task.waitingForTarget) merge.title = mergeTitle(task)
   form.querySelector('[value=approve]').textContent = task.taskBranch ? 'Approve into task branch' : 'Approve and merge'
   const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
@@ -1219,8 +1252,8 @@ function renderSubTask(task, subTask) {
   }
 }
 
-function renderSubTaskStatus(subTask) {
-  byId('sub-task-state').replaceChildren(decorativeStateIcon(subTask.state), COLUMN_NAMES[subTask.state])
+function renderSubTaskStatus(subTask, displayState, label) {
+  byId('sub-task-state').replaceChildren(decorativeStateIcon(displayState), label)
   byId('sub-task-details').replaceChildren(...subTaskDetails(subTask))
   renderDuration(JSON.parse(rendered['sub-task-duration'] ?? 'null'))
 }
@@ -1391,6 +1424,9 @@ document.addEventListener('paste', (event) => {
   event.preventDefault()
   receive(pasted)
 })
+
+byId('sub-task-merge').addEventListener('click', () =>
+  runShowingError(() => window.clarity.retryMerge(openTaskDir), subTaskDialog.querySelector('.error')))
 
 submitWith(subTaskDialog, async (data, submitter) => {
   const [taskDir, subTaskId] = [openTaskDir, openSubTaskId]

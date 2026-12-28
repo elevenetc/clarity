@@ -31,6 +31,7 @@ things out.
 | `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
 | `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events. Also the same for several tasks with their costs, and the live duration of one sub-task |
 | `src/task-branch.js`  | Prepares the task branch and worktree, reviews and merges the task into its initial branch |
+| `src/merge-queue.js`  | Watches dirty target checkouts and retries queued task merges |
 | `src/git.js`          | Reads the current branch of a directory                                   |
 | `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
 | `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
@@ -73,6 +74,8 @@ things out.
   sub-task events, including `stoppedSubTasks` of `run-started`.
 - Task branch: `task-branch.js` pins the initial branch at first start. The agent merges sub-tasks into the
   task branch. The app merges the task locally or keeps its feature branch for a PR. `awaitingReview` in `store.js` puts a task with done cards in Review.
+  `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done cards in
+  Review with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
   branches from `tasksToFold`. `readState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
   either field predate task branches. For feature branches, the agent writes `branch-name.txt`. The app applies the

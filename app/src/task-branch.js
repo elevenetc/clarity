@@ -84,13 +84,25 @@ function finalizeTask(task, { source, tree, tip, initial }, approval) {
     throw new Error('Branches changed. Reopen the review before approving.')
   }
   const pending = !task.featureBranch && git(source, 'rev-list', '--count', initial + '..' + tip) !== '0'
-  if (pending && branchAt(source) !== target) throw new Error('Check out ' + target + ' in the source directory to merge.')
+  if (pending && branchAt(source) !== target) {
+    if (task.waitingForTarget) return
+    throw new Error('Check out ' + target + ' in the source directory to merge.')
+  }
   for (const directory of pending ? [source, tree] : [tree]) {
-    if (git(directory, 'status', '--porcelain', '--untracked-files=normal')) {
+    if (git(directory, '--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal')) {
+      if (directory === source && !approval && task.requireReview === false) {
+        if (task.queuedMergeTip !== tip) updateState(dir, { queuedMergeTip: tip, mergeError: null })
+        return
+      }
       throw new Error('Resolve uncommitted changes in ' + directory + ' before finishing the task.')
     }
   }
   if (pending) {
+    if (task.waitingForTarget) {
+      const gitDir = git(source, 'rev-parse', '--absolute-git-dir')
+      const busy = ['index.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply', 'sequencer']
+      if (busy.some((file) => fs.existsSync(path.join(gitDir, file)))) return
+    }
     try {
       git(source, 'merge-tree', '--write-tree', initial, tip)
     } catch {
@@ -108,6 +120,7 @@ function finalizeTask(task, { source, tree, tip, initial }, approval) {
   }
   updateState(dir, {
     branchFinalized: true,
+    queuedMergeTip: null,
     [task.featureBranch ? 'featureCommit' : 'mergedCommit']: tip === task.taskBranch.base ? null : tip,
     mergeError: null,
   })
@@ -148,12 +161,15 @@ function finishTaskBranch(dir) {
   }
   try {
     const current = snapshot(task)
+    if (task.queuedMergeTip && current.tip !== task.queuedMergeTip) {
+      throw new Error('Task branch changed while waiting to merge. Review the task again.')
+    }
     if (task.featureBranch) nameFeatureBranch(task, current.tree)
     if (!task.requireReview || current.tip === task.taskBranch.base || current.initial === current.tip) {
       finalizeTask(task, current)
     }
   } catch (error) {
-    updateState(dir, { mergeError: error.message })
+    updateState(dir, { queuedMergeTip: null, mergeError: error.message })
   }
 }
 

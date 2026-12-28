@@ -205,3 +205,88 @@ test('a conflicting agent suggestion preserves both the existing branch and the 
   assert.equal(git(source, 'rev-parse', 'feature/echo'), before)
   assert.equal(git(source, 'show', generated + ':one'), 'updated')
 })
+
+function mergeQueue(t) {
+  const { createMergeQueue } = require('../src/merge-queue')
+  const queue = createMergeQueue(projects)
+  t.after(() => queue.sync([]))
+  queue.sync(store.listProjects(projects))
+  return queue
+}
+
+async function waitForMerge() {
+  const deadline = Date.now() + 10000
+  while (task().waitingForTarget && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  assert.equal(task().waitingForTarget, false, task().mergeError)
+}
+
+test('dirty target queues one automatic merge for all done cards and resumes after restart', async (t) => {
+  implement('one')
+  implement('two')
+  const other = path.join(source, 'other')
+  fs.writeFileSync(other, 'local')
+  finishTaskBranch(dir)
+  assert.equal(task().waitingForTarget, true)
+  assert.equal(task().awaitingReview, false)
+  assert.equal(task().mergeError, null)
+  assert.deepEqual(task().subTasks.map(card => card.state), ['done', 'done'])
+  const queue = mergeQueue(t)
+  queue.retry(dir)
+  queue.retry(dir)
+  await new Promise((resolve) => setTimeout(resolve, 800))
+  assert.equal(task().waitingForTarget, true)
+  assert.equal(fs.readFileSync(other, 'utf8'), 'local')
+  commit(source, 'other', 'independent')
+  await waitForMerge()
+  assert.equal(task().branchFinalized, true, task().mergeError)
+  assert.equal(git(source, 'show', 'HEAD:two'), 'updated')
+  assert.equal(git(source, 'show', 'HEAD:other'), 'independent')
+  assert.equal(git(source, 'rev-list', '--count', '--merges', 'HEAD'), '1')
+  queue.retry(dir)
+})
+
+test('Merge retries a legacy dirty target without bypassing merge conflicts', async (t) => {
+  implement('one')
+  store.updateState(dir, { mergeError: 'Resolve uncommitted changes in ' + store.sourceDirOf(dir) + ' before finishing the task.' })
+  assert.equal(task().waitingForTarget, true)
+  commit(source, 'one', 'conflicting')
+  const queue = mergeQueue(t)
+  queue.retry(dir)
+  await waitForMerge()
+  assert.equal(task().awaitingReview, true)
+  assert.match(task().mergeError, /Cannot merge cleanly/)
+  assert.equal(git(source, 'show', 'HEAD:one'), 'conflicting')
+})
+
+test('a queued task with a changed tip requires review', async (t) => {
+  implement('one')
+  fs.writeFileSync(path.join(source, 'local'), 'local')
+  finishTaskBranch(dir)
+  commit(tree, 'two', 'not in the queued task')
+  fs.unlinkSync(path.join(source, 'local'))
+  mergeQueue(t)
+  await waitForMerge()
+  assert.equal(task().awaitingReview, true)
+  assert.match(task().mergeError, /Task branch changed/)
+  assert.equal(git(source, 'show', 'HEAD:one'), 'original')
+})
+
+test('manual review and dirty task worktrees never enter the automatic merge queue', (t) => {
+  implement('one')
+  store.updateState(dir, { requireReview: true })
+  fs.writeFileSync(path.join(source, 'local'), 'local')
+  finishTaskBranch(dir)
+  assert.equal(task().waitingForTarget, false)
+  assert.equal(task().awaitingReview, true)
+  const queue = mergeQueue(t)
+  queue.retry(dir)
+  assert.throws(() => approve(review()), /uncommitted/)
+  fs.unlinkSync(path.join(source, 'local'))
+  store.updateState(dir, { requireReview: false })
+  fs.writeFileSync(path.join(tree, 'local'), 'local')
+  finishTaskBranch(dir)
+  assert.equal(task().waitingForTarget, false)
+  assert.match(task().mergeError, /uncommitted/)
+})
