@@ -229,7 +229,7 @@ main > header :is(#review-task, .error, #header-actions, .menu) { -webkit-app-re
   overflow: auto;
   scroll-padding-top: 40px;
 }
-#board .empty { display: grid; justify-items: start; gap: 12px; padding-top: 12px; }
+#board .empty { padding-top: 12px; }
 .column h3 {
   position: sticky;
   top: 0;
