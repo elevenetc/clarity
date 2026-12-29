@@ -406,9 +406,9 @@ main > header :is(#review-task, .error, #header-actions, .menu) { -webkit-app-re
 #task-log[open] #log-last { visibility: hidden; }
 #task-log .chevron { color: var(--muted); transform: rotate(180deg); }
 #task-log[open] .chevron { transform: none; }
-#task-log ol { margin: 0; padding: 0 0 8px; overflow-y: auto; list-style: none; }
-#task-log li { display: grid; grid-template-columns: 72px 72px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
-#task-log time { color: var(--muted); line-height: 1.6; }
+#task-log ol { display: grid; grid-template-columns: max-content 72px minmax(0, 1fr); align-content: start; column-gap: 8px; margin: 0; padding: 0 0 8px; overflow-y: auto; list-style: none; }
+#task-log li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 2px 0; color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
+#task-log time { color: var(--muted); line-height: 1.6; white-space: nowrap; }
 #task-log b { font-weight: 500; color: var(--text); }
 #task-log b.agent, #task-log b.in_progress { color: var(--accent); }
 #task-log b:is(.you, .clarify, .review) { color: var(--attention); }
