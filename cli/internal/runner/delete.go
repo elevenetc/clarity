@@ -1,17 +1,16 @@
 package runner
 
-import (
-	"github.com/elevenetc/clarity/cli/internal/store"
-	"github.com/elevenetc/clarity/cli/internal/taskbranch"
-)
+import "github.com/elevenetc/clarity/cli/internal/store"
 
-// DeleteProject stops the agents of the project spec and of its tasks first.
+// DeleteProject stops the agents of the project spec and of its tasks and the creation of their pull requests first.
 func (r *Runner) DeleteProject(projectDir string) error {
 	directory, err := r.locked(func() (string, error) { return store.DeletableProjectDir(r.projectsDir, projectDir) })
 	if err != nil {
 		return err
 	}
-	r.stopAgentsAndWait(func(dir string) bool { return dir == directory || store.ProjectDirOf(dir) == directory }, "user")
+	isAffected := func(dir string) bool { return dir == directory || store.ProjectDirOf(dir) == directory }
+	r.stopAgentsAndWait(isAffected, "user")
+	r.cancelPullRequestsAndWait(isAffected)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return store.RemoveProject(r.projectsDir, directory)
@@ -22,7 +21,9 @@ func (r *Runner) DeleteTask(taskDir string) error {
 	if err != nil {
 		return err
 	}
-	r.stopAgentsAndWait(func(dir string) bool { return dir == directory }, "user")
+	isAffected := func(dir string) bool { return dir == directory }
+	r.stopAgentsAndWait(isAffected, "user")
+	r.cancelPullRequestsAndWait(isAffected)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return store.RemoveTask(r.projectsDir, directory)
@@ -65,7 +66,7 @@ func (r *Runner) removeSubTask(taskDir, subTaskID string) error {
 		return err
 	}
 	if state["status"] == "idle" {
-		return taskbranch.Finish(taskDir)
+		return r.finishTask(taskDir)
 	}
 	return nil
 }

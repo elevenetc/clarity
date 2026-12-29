@@ -17,6 +17,7 @@ type TaskInput struct {
 	Auto                  *bool        `json:"auto"`
 	RequireReview         bool         `json:"requireReview"`
 	FeatureBranch         bool         `json:"featureBranch"`
+	CreatePullRequest     bool         `json:"createPullRequest"`
 	Draft                 bool         `json:"draft"`
 	Attachments           []Attachment `json:"attachments"`
 	InitialImplementation bool         `json:"initialImplementation"`
@@ -62,18 +63,19 @@ func writeNewTask(taskDir, projectDir, id, title, text string, input TaskInput, 
 		status = "draft"
 	}
 	return writeJSON(StateFile(taskDir), doc.Doc{
-		"id":            id,
-		"title":         title,
-		"description":   text,
-		"attachments":   attachments,
-		"auto":          input.Auto == nil || *input.Auto,
-		"requireReview": input.RequireReview,
-		"featureBranch": input.FeatureBranch,
-		"status":        status,
-		"sessionId":     nil,
-		"error":         nil,
-		"replies":       []any{},
-		"createdAt":     isoTime(now),
+		"id":                id,
+		"title":             title,
+		"description":       text,
+		"attachments":       attachments,
+		"auto":              input.Auto == nil || *input.Auto,
+		"requireReview":     input.RequireReview,
+		"featureBranch":     input.FeatureBranch,
+		"createPullRequest": input.FeatureBranch && input.CreatePullRequest,
+		"status":            status,
+		"sessionId":         nil,
+		"error":             nil,
+		"replies":           []any{},
+		"createdAt":         isoTime(now),
 	})
 }
 
@@ -134,6 +136,7 @@ func CreateNewProjectTask(projectsDir, projectDir string, now time.Time) (string
 		Auto:                  &manual,
 		RequireReview:         settings["requireReview"] == true,
 		FeatureBranch:         settings["featureBranch"] == true,
+		CreatePullRequest:     settings["createPullRequest"] == true,
 		Attachments:           attachments,
 		InitialImplementation: true,
 	}, now)

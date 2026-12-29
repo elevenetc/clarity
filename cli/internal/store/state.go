@@ -121,6 +121,7 @@ var defaultSettings = doc.Doc{
 	"auto":               true,
 	"requireReview":      false,
 	"featureBranch":      false,
+	"createPullRequest":  false,
 	"hideCompleted":      false,
 	"hideSubTaskDetails": false,
 	"hideEmptyColumns":   true,

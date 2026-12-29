@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -257,7 +258,7 @@ func TestSettingsSurvivePartialUpdates(t *testing.T) {
 		fixture.Must(t, store.UpdateSettings(home, change))
 	}
 	assertJSON(t, must(store.ReadSettings(home)), `{
-		"auto": false, "requireReview": false, "featureBranch": false, "hideCompleted": true,
+		"auto": false, "requireReview": false, "featureBranch": false, "createPullRequest": false, "hideCompleted": true,
 		"hideSubTaskDetails": true, "hideEmptyColumns": false, "logOpen": false, "logHeight": 300
 	}`)
 }
@@ -1113,6 +1114,22 @@ func TestFoldedTasksAreRecordedOnce(t *testing.T) {
 	must(store.RecordFoldedTasks(projectDir, []string{"first"}))
 	must(store.RecordFoldedTasks(projectDir, []string{"first", "second"}))
 	equal(t, readState(t, projectDir)["specTasks"], list("first", "second"))
+}
+
+func TestAPullRequestNeedsAFeatureBranch(t *testing.T) {
+	home := fixture.NewHome(t)
+	for _, featureBranch := range []bool{true, false} {
+		taskDir := create(t, home, store.TaskInput{Description: fmt.Sprint("Feature branch ", featureBranch), FeatureBranch: featureBranch, CreatePullRequest: true})
+		equal(t, readTask(t, taskDir)["createPullRequest"], featureBranch)
+	}
+}
+
+func TestTheTaskOfANewProjectTakesThePullRequestSetting(t *testing.T) {
+	home := fixture.NewHome(t)
+	fixture.Must(t, store.UpdateSettings(home.Root, doc.Doc{"featureBranch": true, "createPullRequest": true}))
+	projectDir := writeNewProject(t, home, doc.Doc{"description": "Implement my-service"})
+	taskDir := must(store.CreateNewProjectTask(home.ProjectsDir, projectDir, time.Now()))
+	equal(t, readTask(t, taskDir)["createPullRequest"], true)
 }
 
 func TestDraftsKeepTheReviewAndFeatureBranchOptions(t *testing.T) {

@@ -150,7 +150,7 @@ func TestSettingsHaveDefaults(t *testing.T) {
 	settings, err := store.ReadSettings(filepath.Join(home.Root, "home"))
 	fixture.Must(t, err)
 	assertJSON(t, settings, `{
-		"auto": true, "requireReview": false, "featureBranch": false, "hideCompleted": false,
+		"auto": true, "requireReview": false, "featureBranch": false, "createPullRequest": false, "hideCompleted": false,
 		"hideSubTaskDetails": false, "hideEmptyColumns": true, "logOpen": true, "logHeight": 220
 	}`)
 	fixture.WriteJSON(t, store.StateFile(home.Root), doc.Doc{"auto": false, "logHeight": 300})

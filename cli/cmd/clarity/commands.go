@@ -55,6 +55,8 @@ func dispatch(e env, command string, args []string) error {
 		return diff(e, args)
 	case "approve":
 		return approve(e, args)
+	case "create-pr":
+		return createPullRequest(e, args)
 	case "retry-merge":
 		return retryMerge(e, args)
 	case "recover":

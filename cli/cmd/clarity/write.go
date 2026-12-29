@@ -144,6 +144,7 @@ func taskCreate(e env, args []string) error {
 	auto := flags.Bool("auto", defaults["auto"] != false, "")
 	review := flags.Bool("review", defaults["requireReview"] == true, "")
 	featureBranch := flags.Bool("feature-branch", defaults["featureBranch"] == true, "")
+	createPR := flags.Bool("create-pr", defaults["createPullRequest"] == true, "")
 	var attached fileList
 	flags.Var(&attached, "attach", "")
 	positional, err := parseInterspersed(flags, args)
@@ -152,6 +153,14 @@ func taskCreate(e env, args []string) error {
 	}
 	if len(positional) == 0 {
 		return usagef("Expected <text>")
+	}
+	flags.Visit(func(set *flag.Flag) {
+		if set.Name == "create-pr" && *createPR && !*featureBranch {
+			err = usagef("--create-pr needs --feature-branch")
+		}
+	})
+	if err != nil {
+		return err
 	}
 	description, err := textOf(e, positional)
 	if err != nil {
@@ -166,13 +175,14 @@ func taskCreate(e env, args []string) error {
 		return err
 	}
 	taskDir, err := store.CreateTask(e.projectsDir(), store.TaskInput{
-		Description:   description,
-		SourceDir:     sourceDir,
-		Auto:          auto,
-		RequireReview: *review,
-		FeatureBranch: *featureBranch,
-		Draft:         *draft,
-		Attachments:   attachments,
+		Description:       description,
+		SourceDir:         sourceDir,
+		Auto:              auto,
+		RequireReview:     *review,
+		FeatureBranch:     *featureBranch,
+		CreatePullRequest: *createPR,
+		Draft:             *draft,
+		Attachments:       attachments,
 	}, time.Now())
 	if err != nil {
 		return err
