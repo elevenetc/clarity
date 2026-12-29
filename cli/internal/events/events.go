@@ -183,7 +183,18 @@ func allDoneEvents(recorded, changes []doc.Doc, task doc.Doc) []doc.Doc {
 	return []doc.Doc{{"at": at, "kind": "all-done"}}
 }
 
+// SpecWriting is recorded when a run starts in the spec phase. It says nothing about the spec file, which the other
+// spec changes describe.
+const SpecWriting = "writing"
+
+func withoutSpecWriting(events []doc.Doc) []doc.Doc {
+	return slices.DeleteFunc(slices.Clone(events), func(event doc.Doc) bool {
+		return event["kind"] == "spec" && event["change"] == SpecWriting
+	})
+}
+
 func specEvents(taskDir string, recorded []doc.Doc, task doc.Doc) []doc.Doc {
+	recorded = withoutSpecWriting(recorded)
 	file := store.ExistingSpecOf(taskDir)
 	if file == "" {
 		return nil

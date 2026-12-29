@@ -284,6 +284,12 @@ func AllDone(subTasks []doc.Doc, problems []string) bool {
 func TaskSubTasks(task doc.Doc) []doc.Doc { return task["subTasks"].([]doc.Doc) }
 func TaskProblems(task doc.Doc) []string  { return task["problems"].([]string) }
 
+// IsSpecPhase matches `isSpecPhase` in `renderer/app.js`: the agent writes the spec before the first sub-task and
+// while it clarifies again.
+func IsSpecPhase(task doc.Doc) bool {
+	return len(TaskSubTasks(task)) == 0 || task["rechecking"] == true
+}
+
 func ReadTask(taskDir string) (doc.Doc, error) {
 	state, err := ReadState(taskDir)
 	if err != nil {

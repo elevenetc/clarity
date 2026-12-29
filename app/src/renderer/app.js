@@ -34,6 +34,7 @@ const REPLY_TEXTS = {
   'clarify-again': () => 'You asked to clarify again',
 }
 const SPEC_TEXTS = {
+  writing: 'Writing the spec',
   written: 'Clarified: spec written',
   rechecked: 'Clarified again: spec updated',
   updated: 'Spec updated',

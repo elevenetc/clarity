@@ -284,6 +284,7 @@ func TestRunRecordsItsStartTheChangesBehindEachToolResultAndItsEnd(t *testing.T)
 	jsonEqual(t, e.taskEvents(), `[
 		{"kind": "created"},
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
+		{"kind": "spec", "change": "writing"},
 		{"kind": "spec", "change": "written"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": null, "to": "todo"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": "todo", "to": "done"},
@@ -317,7 +318,7 @@ func TestRunThatRechecksTheSpecOnRequestRecordsIt(t *testing.T) {
 			changes = append(changes, event["change"])
 		}
 	}
-	equal(t, changes, []any{"written", "rechecked"})
+	equal(t, changes, []any{"written", "writing", "writing", "rechecked"})
 }
 
 func TestAgentGetsSpecJSONAsTheSpecOrTheSpecMDOfATaskFromBeforeIt(t *testing.T) {
@@ -329,6 +330,22 @@ func TestAgentGetsSpecJSONAsTheSpecOrTheSpecMDOfATaskFromBeforeIt(t *testing.T) 
 	equal(t, strings.Contains(first, "Spec: `"+store.SpecOf(e.taskDir)+"`"), true)
 	equal(t, strings.Contains(second, "Spec: `"+filepath.Join(e.taskDir, "spec.md")+"`"), true)
 	equal(t, strings.Contains(second, "{{SPEC}}"), false)
+}
+
+func TestRunRecordsSpecWritingOnlyInTheSpecPhase(t *testing.T) {
+	e := newEnv(t)
+	e.script(success)
+	e.run()
+	fixture.WriteSubTask(t, e.taskDir, "a", doc.Doc{"state": "todo"})
+	e.run()
+	jsonEqual(t, e.taskEvents()[1:], `[
+		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
+		{"kind": "spec", "change": "writing"},
+		{"kind": "run-finished"},
+		{"kind": "sub-task", "subTaskId": "a", "from": null, "to": "todo"},
+		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
+		{"kind": "run-finished"}
+	]`)
 }
 
 func TestChangesMadeBetweenRunsAreRecordedBeforeTheNextStart(t *testing.T) {
@@ -388,7 +405,7 @@ func TestStoppedRunRecordsTheReasonOnceBeforeTheAgentExits(t *testing.T) {
 		jsonEqual(t, e.last(1), `[{"kind": "run-stopped", "reason": "`+stop.reason+`"}]`)
 		stop.stop()
 		e.finished()
-		equal(t, []any{e.last(2)[0]["kind"], e.last(2)[1]["kind"]}, []any{"run-started", "run-stopped"})
+		equal(t, []any{e.last(3)[0]["kind"], e.last(3)[1]["change"], e.last(3)[2]["kind"]}, []any{"run-started", "writing", "run-stopped"})
 	}
 }
 
@@ -402,6 +419,7 @@ func TestCrashIsRecordedWhenTheTaskIsResumed(t *testing.T) {
 	jsonEqual(t, e.taskEvents()[1:], `[
 		{"kind": "run-stopped", "reason": "crash"},
 		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
+		{"kind": "spec", "change": "writing"},
 		{"kind": "run-finished"}
 	]`)
 }

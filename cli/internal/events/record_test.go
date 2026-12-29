@@ -231,6 +231,19 @@ func TestSpecIsRecheckedOnlyWhileARequestToClarifyAgainIsBeingProcessed(t *testi
 	equal(t, specChanges(t, taskDir), []any{"written", "rechecked", "updated", "updated"})
 }
 
+func TestSpecWritingDoesNotChangeHowTheSpecFileIsRecorded(t *testing.T) {
+	taskDir := newTask(t, nil)
+	recordEvent(t, taskDir, doc.Doc{"at": createdMs + 1000, "kind": "run-started", "resumed": false})
+	recordEvent(t, taskDir, doc.Doc{"at": createdMs + 1000, "kind": "spec", "change": events.SpecWriting})
+	writeSpec(t, taskDir, createdMs+2000)
+	record(t, taskDir)
+	recordEvent(t, taskDir, doc.Doc{"at": createdMs + 3000, "kind": "run-started", "resumed": true})
+	recordEvent(t, taskDir, doc.Doc{"at": createdMs + 3000, "kind": "spec", "change": events.SpecWriting})
+	writeSpec(t, taskDir, createdMs+4000)
+	record(t, taskDir)
+	equal(t, specChanges(t, taskDir), []any{"writing", "written", "writing", "updated"})
+}
+
 func TestMarkdownSpecOfATaskFromBeforeSpecJSONIsRecordedToo(t *testing.T) {
 	taskDir := newTask(t, nil)
 	writeAt(t, filepath.Join(taskDir, "spec.md"), "# Echo service", createdMs+1000)

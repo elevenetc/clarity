@@ -158,6 +158,17 @@ func (r *Runner) recordEvent(taskDir string, event doc.Doc) {
 	}
 }
 
+func (r *Runner) recordSpecWriting(taskDir string) {
+	task, err := store.ReadTask(taskDir)
+	if err != nil {
+		r.warnf("Cannot read %s: %v", taskDir, err)
+		return
+	}
+	if store.IsSpecPhase(task) {
+		r.recordEvent(taskDir, doc.Doc{"kind": "spec", "change": events.SpecWriting})
+	}
+}
+
 // restartIfStopping: the stop reason `restart` starts the agent again as soon as the stopped process has exited,
 // `sub-task-deletion` once the files of the sub-task are removed after that.
 func (r *Runner) restartIfStopping(taskDir string) error {
@@ -247,6 +258,7 @@ func (r *Runner) prepareRun(taskDir string) error {
 	if err != nil {
 		return err
 	}
+	r.recordSpecWriting(taskDir)
 	args, err := buildArguments(taskDir, state)
 	if err != nil {
 		return err
