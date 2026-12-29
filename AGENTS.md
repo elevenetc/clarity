@@ -3,12 +3,21 @@
 Three parts in one repository:
 
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
-- `app/`: Electron app that runs the `claude` CLI headless and shows its progress as a board. Plain CommonJS JavaScript,
-  no bundler. The only runtime dependency is `marked`, loaded by the renderer from `node_modules`.
-- `cli/`: the orchestration core ported to Go, see [the plan](docs/roadmap/cli.md). Runs agents in the foreground, the
-  app does not use it yet. No runtime dependencies beyond the standard library.
+- `cli/`: `clarity`, the orchestration core in Go: state files, agents, task branches and merges. Usable from the
+  terminal, and the sidecar of the app. No runtime dependencies beyond the standard library. See
+  [the plan](docs/roadmap/cli.md).
+- `app/`: Electron app that shows the core as a board. Plain CommonJS JavaScript, no bundler. It starts
+  `clarity serve --stdio` and forwards its IPC channels to it. The only runtime dependency is `marked`, loaded by the
+  renderer from `node_modules`.
 
 ## Commands
+
+Run in `cli/`:
+
+```sh
+go test ./...
+go run ./cmd/clarity board
+```
 
 Run in `app/`:
 
@@ -18,82 +27,76 @@ npm test
 npm start
 ```
 
-Tests use `node:test`, temporary directories and a fake `claude` executable: they need no login and spend no tokens.
+Both need Go: `npm start` and `npm test` build `app/bin/clarity` first. Tests use temporary directories and
+`cli/internal/fakeclaude`, a fake `claude` that follows a JSON script: they need no login and spend no tokens.
 `npm start` works with the real `~/.clarity` and the real CLI. Set `CLARITY_HOME` to a temporary directory when trying
-things out.
+things out, `CLARITY_BIN` to use another `clarity` binary.
 
-Run in `cli/`:
+## Layout
 
-```sh
-go test ./...
-go run ./cmd/clarity board
-node scripts/parity.js
-```
-
-## App layout
-
-| File                  | Responsibility                                                            |
-|-----------------------|---------------------------------------------------------------------------|
-| `src/main.js`         | Window, IPC handlers                                                      |
-| `src/preload.js`      | `window.clarity`, the only API the renderer has                           |
-| `src/agent.js`        | Starts, resumes and stops `claude`, parses its event stream               |
-| `src/events.js`       | Records the events of a task in `events.jsonl` and reads them             |
-| `src/log.js`          | Reads `agent.log` and picks the entries of the subagent of a sub-task     |
-| `src/result.js`       | Reads what the done sub-tasks of a task accomplished: commits from git, time from the events. Also the same for several tasks with their costs, and the live duration of one sub-task |
-| `src/task-branch.js`  | Prepares the task branch and worktree, reviews and merges the task into its initial branch |
-| `src/merge-queue.js`  | Watches dirty target checkouts and retries queued task merges |
-| `src/git.js`          | Reads the current branch of a directory                                   |
-| `src/environment.js`  | Environment of child processes, with the `PATH` missing in Finder starts  |
-| `src/store.js`        | All reads and writes of state files and attachments, validation of user input |
-| `src/spec.js`         | Reads `spec.json`, drops broken items                                     |
-| `src/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `agent.js` |
-| `src/renderer/`       | UI without a framework, polls the board every second                      |
+| Path                          | Responsibility                                                                    |
+|-------------------------------|-----------------------------------------------------------------------------------|
+| `cli/cmd/clarity`             | Commands of the binary, `serve --stdio` for the app                                |
+| `cli/internal/rpc`            | Line-delimited JSON requests of the app, one method per IPC channel               |
+| `cli/internal/runner`         | Starts, resumes and stops `claude`, parses its event stream                       |
+| `cli/internal/runner/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `prompt.go` |
+| `cli/internal/store`          | All reads and writes of state files and attachments, validation of user input     |
+| `cli/internal/events`         | Records the events of a task in `events.jsonl` and reads them                     |
+| `cli/internal/agentlog`       | Reads `agent.log` and picks the entries of the subagent of a sub-task             |
+| `cli/internal/result`         | Commits from git and time from the events of done sub-tasks, costs, live duration |
+| `cli/internal/taskbranch`     | Prepares the task branch and worktree, reviews and merges the task                |
+| `cli/internal/mergequeue`     | Polls dirty target checkouts and retries queued task merges                       |
+| `cli/internal/lock`           | `run.lock`: one process per running agent                                         |
+| `cli/internal/spec`           | Reads `spec.json`, drops broken items                                             |
+| `cli/internal/git`            | Runs git, environment of child processes with the `PATH` missing in Finder starts |
+| `cli/internal/doc`            | Lenient accessors for JSON files kept as maps                                     |
+| `app/src/main.js`             | Window, IPC handlers, starts and restarts the core                                |
+| `app/src/sidecar.js`          | Client of `clarity serve --stdio`                                                 |
+| `app/src/preload.js`          | `window.clarity`, the only API the renderer has                                   |
+| `app/src/renderer/`           | UI without a framework, polls the board every second                              |
 
 ## Contracts to keep in sync
 
-- Go core: `cli/internal` mirrors `store.js`, `spec.js`, `events.js`, `log.js`, `result.js`, `git.js`, `agent.js`
-  (`runner`), `task-branch.js` and `merge-queue.js`. A change to these needs the same change in Go, its tests ported, and a
-  green `cli/scripts/parity.js`. `cli/internal/runner/orchestrator.md` is a copy of `src/orchestrator.md`, a Go test
-  fails when they differ. The Go core
-  keeps state and sub-task files as maps, because the JS core passes unknown fields through.
-
-- Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` and `TASK_STATE_PRIORITY` in
+- JSON of the core: the store keeps state and sub-task files as maps and passes unknown fields through, the renderer
+  reads them. Field names in Go output are the names the renderer uses.
+- Sub-task states: `SubTaskStates` and `ReplyKinds` in `store/task.go`, `COLUMNS` and `TASK_STATE_PRIORITY` in
   `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
   `app/README.md`.
-- Task statuses: `store.js` and `agent.js` write `status` to `state.json`, `statusText` in `renderer/app.js` turns it into
-  text. Only `implementDraft` in `store.js` ends the status `draft`. The description and the attachments change only while
+- Task statuses: the store and the runner write `status` to `state.json`, `statusText` in `renderer/app.js` turns it into
+  text. Only `ImplementDraft` in the store ends the status `draft`. The description and the attachments change only while
   a task is a draft.
 - Spec phase: `isSpecPhase` in `renderer/app.js` decides whether **Stop**, **Resume** and the spinner of a running task
-  belong to the **Spec** tab. It relies on `isRechecking` in `store.js`, which knows the states a recheck may change, see
+  belong to the **Spec** tab. It relies on `isRechecking` in `store/task.go`, which knows the states a recheck may change, see
   "Clarify again" in `orchestrator.md`.
-- Stop reasons: `agent.js` writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
-  `RESUMABLE_STOP_REASONS` in `store.js` lists those that resume at the next start. A task with a `stopReason` that still
+- Stop reasons: the runner writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
+  `ResumableStopReasons` in the store lists those that resume at the next start. A task with a `stopReason` that still
   has the status `running` is being stopped. `restart` starts the agent again once the process has exited,
   `sub-task-deletion` once the files of the deleted sub-task are removed after that.
-- Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. `agent.js` names
-  them in each message, `orchestrator.md` says what that means. `readTask` in `store.js` turns them into `stopped`.
-- Deleted sub-tasks: `deletedSubTasks` in `state.json` holds their ids for good. `agent.js` names them in each message to a
-  resumed session, `orchestrator.md` says what that means. `removeSubTask` in `store.js` relies on the worktree path
+- Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. `buildMessage` in
+  `runner/prompt.go` names them in each message, `orchestrator.md` says what that means. `ReadTask` in the store turns
+  them into `stopped`.
+- Deleted sub-tasks: `deletedSubTasks` in `state.json` holds their ids for good. `buildMessage` names them in each message to
+  a resumed session, `orchestrator.md` says what that means. `RemoveSubTask` in the store relies on the worktree path
   `worktrees/<slug>`, never on the `worktree` field.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
-- Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `describeSubTask` in `store.js` must allow it for the same
+- Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `DescribeSubTask` in the store must allow it for the same
   sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
 - Sub-task popup: each refresh runs `renderSubTask` in `renderer/app.js` on the open popup. While `hasUnsavedInput` is
   true it updates only the state and the dates. Render new parts there, with `sub-task-` keys, which `openSubTask` clears.
-- Sub-task file fields: `orchestrator.md` defines them, `store.js`, `result.js` and `renderer/app.js` read them.
-  `questions` holds IDs of spec questions, `parseQuestions` in `store.js` looks them up with `findQuestion` of `spec.js`
+- Sub-task file fields: `orchestrator.md` defines them, the store, `result` and `renderer/app.js` read them.
+  `questions` holds IDs of spec questions, `parseQuestions` in the store looks them up with `FindQuestion` of `spec`
   and still accepts the question objects of older tasks. `commits` is the only link from a done sub-task to its commits,
   its branch is gone by then.
-- Task events: `events.js` and `agent.js` define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
-  them into text. The renderer skips unknown kinds. `spentMs` in `result.js` computes the spent time from the run and
+- Task events: `events` and the runner define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
+  them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
-- Task branch: `task-branch.js` pins the initial branch at first start. The agent merges sub-tasks into the
-  task branch. The app merges the task locally or keeps its feature branch for a PR. `awaitingReview` in `store.js` puts a task with done cards in Review.
+- Task branch: `taskbranch` pins the initial branch at first start. The agent merges sub-tasks into the
+  task branch. The app merges the task locally or keeps its feature branch for a PR. `awaitingReview` in `ReadTask` puts a task with done cards in Review.
   `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done cards in
   Review with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
-  branches from `tasksToFold`. `readState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
+  branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
   either field predate task branches. For feature branches, the agent writes `branch-name.txt`. The app applies the
   name before final review and keeps the generated name if the suggestion is invalid or unavailable.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
@@ -102,26 +105,28 @@ node scripts/parity.js
   entry on the other two.
 - View of all projects: `ALL_PROJECTS` in `renderer/app.js` takes the place of a project directory in
   `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
-- IPC channels: `main.js` and `preload.js`.
-- Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
+- IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers
+  only the channels that need Electron: dialogs, the clipboard and opening files. Pasted files cross as base64.
+- Log format: the runner writes the `claude` event stream to `agent.log`, `agentlog` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
-- `run.lock` and `requests/` in task and project directories belong to the CLI: the process that runs the agent holds
-  the lock and follows the requests of other processes.
-- `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt`, `branch-name.txt` and
-  `new-project.json` only by the agent. There are two exceptions: the app changes the `description` of a `todo` sub-task,
+- `run.lock` and `requests/` in task and project directories: the process that runs the agent, the app or
+  `clarity run`, holds the lock and follows the requests of the others. The app sends a request instead of acting
+  itself when another process holds the lock.
+- `state.json`, `events.jsonl` and `attachments/` are written only by the core, `sub-task-*.json`, `title.txt`, `branch-name.txt` and
+  `new-project.json` only by the agent. There are two exceptions: the core changes the `description` of a `todo` sub-task,
   and it removes the file of a sub-task the user deletes and its id from `dependsOn` of the others.
-- New project: `clarifyProject` in `agent.js` asks the agent to write `new-project.json` for a directory without code,
-  `createNewProjectTask` in `store.js` turns it into one manual task, once per project (`newProjectTask` in the project
+- New project: `ClarifyProject` in the runner asks the agent to write `new-project.json` for a directory without code,
+  `CreateNewProjectTask` in the store turns it into one manual task, once per project (`newProjectTask` in the project
   `state.json`).
-- Project spec refresh: `createTask` in `store.js` attaches the project spec to every task. `tasksToFold` in `store.js`
-  lists finished tasks not in `specTasks` of the project `state.json`. `clarifyProject` in `agent.js` asks the skill
+- Project spec refresh: `CreateTask` in the store attaches the project spec to every task. `tasksToFold` in the store
+  lists finished tasks not in `specTasks` of the project `state.json`. `ClarifyProject` asks the skill
   for `refresh` mode with them and records them in `specTasks` after a clean run. `projectClarifyLabel` in
   `renderer/app.js` shows their number. The `refresh` mode in `skill/SKILL.md` folds them in.
 - `orchestrator.md` calls the skill by the name `clarify` and passes it an output path. Keep both working when changing
   the skill.
-- Spec sections: `skill/SKILL.md`, `skill/template.md` and `skill/spec.schema.json`, read by `spec.js` and rendered by
+- Spec sections: `skill/SKILL.md`, `skill/template.md` and `skill/spec.schema.json`, read by `spec` and rendered by
   `jsonSpecNodes` in `renderer/app.js`. The skill writes JSON when its output file ends with `.json`, the app always asks
-  for `spec.json`. `existingSpecOf` in `store.js` falls back to the `spec.md` of older tasks and projects, and
+  for `spec.json`. `ExistingSpecOf` in the store falls back to the `spec.md` of older tasks and projects, and
   `{{SPEC}}` in `orchestrator.md` is that file.
 
 ## Conventions
@@ -131,5 +136,5 @@ node scripts/parity.js
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exceptions are the Markdown fields of `spec.json`
   (`goal`, `body` of flows) and the `spec.md` of older tasks, rendered with `marked` with raw HTML escaped.
-- Cover changes in `store.js`, `agent.js`, `events.js`, `log.js`, `result.js` and `spec.js` with tests.
+- Cover changes in `cli/` with Go tests, and changes of the IPC proxy with `app/test`.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

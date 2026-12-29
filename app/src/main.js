@@ -2,47 +2,33 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require('elect
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const {
-  clarifyProject,
-  deleteProject,
-  deleteSubTask,
-  deleteTask,
-  resumeTask,
-  startAgent,
-  stopAgent,
-  stopAllAgents,
-  stopSubTask,
-  stopTask,
-} = require('./agent')
-const { readTaskEvents } = require('./events')
-const { createMergeQueue } = require('./merge-queue')
-const { taskDiff, approveTask } = require('./task-branch')
-const { readCurrentBranch } = require('./git')
-const { readSubTaskLog, readTaskCost } = require('./log')
-const { readResults, readSubTaskDuration, readTaskResults } = require('./result')
-const {
-  addReply,
-  attachToDraft,
-  attachmentPath,
-  createProject,
-  createTask,
-  describeDraft,
-  describeSubTask,
-  detachFromDraft,
-  implementDraft,
-  listProjects,
-  readSettings,
-  readSpec,
-  recoverInterrupted,
-  requestClarification,
-  startAll,
-  unsavedAttachmentPath,
-  updateSettings,
-  updateState,
-} = require('./store')
+const { startSidecar } = require('./sidecar')
 
 const clarityHome = process.env.CLARITY_HOME ?? path.join(os.homedir(), '.clarity')
-const projectsDir = path.join(clarityHome, 'projects')
+
+// Channels the core answers itself, under the same names.
+const CORE_CHANNELS = [
+  'board', 'retry-merge', 'settings', 'update-settings', 'read-current-branch', 'create-task', 'task-diff',
+  'approve-task', 'describe-draft', 'attach-to-draft', 'detach-from-draft', 'implement-draft', 'create-project',
+  'delete-project', 'delete-task', 'delete-sub-task', 'read-spec', 'read-sub-task-log', 'read-sub-task-duration',
+  'read-task-events', 'read-results', 'read-task-results', 'describe-sub-task', 'reply', 'start-all', 'clarify-task',
+  'resume', 'stop', 'stop-all', 'stop-sub-task', 'collapse',
+]
+
+let core
+let quitting = false
+
+// A core that dies restarts and resumes the tasks it ran.
+function startCore() {
+  core = startSidecar({
+    home: clarityHome,
+    onExit: ({ code, signal }) => {
+      if (quitting) return
+      console.error(`The core of Clarity exited with ${signal ?? `code ${code}`}, restarting`)
+      setTimeout(startCore, 1000)
+    },
+  })
+}
 
 function handle(channel, action) {
   ipcMain.handle(channel, async (_, ...args) => {
@@ -81,90 +67,34 @@ function createWindow() {
 }
 
 function registerHandlers() {
-  const merges = createMergeQueue(projectsDir)
-  app.on('will-quit', () => merges.sync([]))
-  handle('board', () => {
-    const projects = listProjects(projectsDir)
-    merges.sync(projects)
-    return projects
-  })
-  handle('retry-merge', merges.retry)
-  handle('settings', () => readSettings(clarityHome))
-  handle('update-settings', (change) => updateSettings(clarityHome, change))
+  for (const channel of CORE_CHANNELS) handle(channel, (...args) => core.call(channel, ...args))
   handle('choose-directory', async () => {
     const { filePaths } = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
     return filePaths[0] ?? null
   })
-  handle('read-current-branch', readCurrentBranch)
-  handle('create-task', (input) => {
-    const taskDir = createTask(projectsDir, input)
-    if (!input.draft) startAgent(taskDir)
-    return taskDir
-  })
-  handle('task-diff', (dir) => taskDiff(projectsDir, dir))
-  handle('approve-task', (dir, approval) => approveTask(projectsDir, dir, approval))
-  handle('describe-draft', (taskDir, description) => { describeDraft(taskDir, description) })
-  handle('attach-to-draft', (taskDir, attachments) => { attachToDraft(taskDir, attachments) })
-  handle('detach-from-draft', (taskDir, name) => { detachFromDraft(taskDir, name) })
-  handle('implement-draft', (taskDir, description) => {
-    describeDraft(taskDir, description)
-    implementDraft(taskDir)
-    startAgent(taskDir)
-  })
-  handle('create-project', (sourceDir) => {
-    const projectDir = createProject(projectsDir, sourceDir)
-    clarifyProject(projectDir)
-    return projectDir
-  })
-  handle('delete-project', (projectDir) => deleteProject(projectsDir, projectDir))
-  handle('delete-task', (taskDir) => deleteTask(projectsDir, taskDir))
-  handle('delete-sub-task', (taskDir, subTaskId) => deleteSubTask(projectsDir, taskDir, subTaskId))
   handle('copy-text', (text) => clipboard.writeText(String(text)))
   handle('open-directory', (directory) => {
     if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)
     return openPath(directory)
   })
-  handle('open-attachment', (taskDir, name) => openPath(attachmentPath(taskDir, name)))
-  handle('open-unsaved-attachment', (attachment) => openPath(unsavedAttachmentPath(attachment)))
-  handle('read-spec', readSpec)
-  handle('read-sub-task-log', readSubTaskLog)
-  handle('read-sub-task-duration', readSubTaskDuration)
-  handle('read-task-events', readTaskEvents)
-  handle('read-results', async (taskDir) => {
-    const [entries, cost] = await Promise.all([readResults(taskDir), readTaskCost(taskDir)])
-    return { entries, cost }
-  })
-  handle('read-task-results', readTaskResults)
-  handle('describe-sub-task', describeSubTask)
-  handle('reply', (taskDir, reply) => {
-    addReply(taskDir, reply)
-    startAgent(taskDir)
-  })
-  handle('start-all', (taskDir) => {
-    startAll(taskDir)
-    startAgent(taskDir)
-  })
-  handle('clarify-task', (taskDir) => {
-    requestClarification(taskDir)
-    startAgent(taskDir)
-  })
-  handle('resume', resumeTask)
-  handle('stop', (dir) => stopAgent(dir))
-  handle('stop-all', (taskDirs) => taskDirs.forEach(stopTask))
-  handle('stop-sub-task', stopSubTask)
-  handle('collapse', (projectDir, collapsed) => { updateState(projectDir, { collapsed }) })
+  handle('open-attachment', async (taskDir, name) => openPath(await core.call('attachment-path', taskDir, name)))
+  handle('open-unsaved-attachment', async (attachment) => openPath(await core.call('unsaved-attachment-path', attachment)))
 }
 
 if (app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
-    const interrupted = recoverInterrupted(projectsDir)
+    startCore()
     registerHandlers()
     const window = createWindow()
     app.on('second-instance', () => window.focus())
-    interrupted.forEach(startAgent)
   })
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', stopAllAgents)
+  app.on('will-quit', (event) => {
+    if (quitting || !core) return
+    quitting = true
+    event.preventDefault()
+    core.close().finally(() => app.quit())
+  })
 } else {
   app.quit()
 }

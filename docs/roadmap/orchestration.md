@@ -11,8 +11,8 @@ responsible for planning, implementation and review.
 
 ## Where work may repeat
 
-Today [agent.js](../../app/src/agent.js) starts or resumes one Claude session per task.
-[The orchestrator prompt](../../app/src/orchestrator.md) asks that session to plan the work, launch
+Today [the runner](../../cli/internal/runner/runner.go) starts or resumes one Claude session per task.
+[The orchestrator prompt](../../cli/internal/runner/orchestrator.md) asks that session to plan the work, launch
 subagents, review their output, merge changes and keep the board up to date.
 
 Consider three independent cards running in parallel. When the user stops one, `stopSubTask` marks it
@@ -32,8 +32,8 @@ verification requirements and concurrency limit. Record the resulting card count
 
 | Measure                      | How to interpret it                                                                                                                                                                                                                    |
 |------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Total reported cost per task | Use [readTaskCost](../../app/src/log.js), which takes the latest reported total per session. Flag interrupted sessions with missing totals. Avoid counting nested usage twice.                                                         |
-| Active elapsed time          | Use run intervals in [events.jsonl](../../app/src/events.js). Report user wait time separately. Parallel card durations overlap, so adding them overstates elapsed time.                                                               |
+| Total reported cost per task | Use [ReadCost](../../cli/internal/agentlog/agentlog.go), which takes the latest reported total per session. Flag interrupted sessions with missing totals. Avoid counting nested usage twice.                                                         |
+| Active elapsed time          | Use run intervals in [events.jsonl](../../cli/internal/events/events.go). Report user wait time separately. Parallel card durations overlap, so adding them overstates elapsed time.                                                               |
 | Coordination work            | Separate parent and worker messages in `agent.log` using `parent_tool_use_id`. Classify parent turns as planning, scheduling, recovery or review. Report token usage where available. Parent turns alone do not establish wasted time. |
 | Repeated work                | Count unrelated worker restarts, repeated checks on unchanged commits and delays between a dependency finishing and its successor starting. Record test durations where available.                                                     |
 
@@ -88,7 +88,7 @@ the plan before continuing.
    dependencies, deletions and invalid graphs with the existing fake CLI and Node test suite.
 3. **Pilot independent workers on new tasks.** Keep existing tasks on their original execution path.
    Give the pilot exclusive ownership of scheduling, card writes and worktree operations. Reuse the CLI
-   adapter and [task branch logic](../../app/src/task-branch.js). Keep the planner available for questions
+   adapter and [task branch logic](../../cli/internal/taskbranch/taskbranch.go). Keep the planner available for questions
    and replanning. Preserve the existing review gates.
 4. **Exercise recovery.** Stop one of three workers and verify that the other two keep their sessions.
    Restart the app after a commit and again after a merge but before the card update. Reconcile persisted

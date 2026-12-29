@@ -58,6 +58,7 @@ Commands:
   approve <task> [--tip H --initial H]   Merges a reviewed task or keeps its feature branch
   retry-merge <task>                     Retries the merge of a task waiting for a clean checkout
   recover                                Marks tasks whose process died as interrupted, prints those to resume
+  serve --stdio                          Serves the desktop app: JSON requests on stdin, responses on stdout
 
 A task is its directory or its id. A text of - is read from stdin. The home directory defaults to $CLARITY_HOME,
 then ~/.clarity. A reply, start-all or clarify reaches the process that runs the task, if any.

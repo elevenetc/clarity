@@ -1,8 +1,8 @@
 # Clarity CLI
 
 The orchestration core of Clarity as a Go binary, for the terminal, scripts, containers and benchmarks. Part of the
-[Clarity repository](../README.md). Work in progress, see the [plan](../docs/roadmap/cli.md): it runs agents in the
-foreground, the app does not use it yet.
+[Clarity repository](../README.md). The [desktop app](../app/README.md) runs it as its core, see the
+[plan](../docs/roadmap/cli.md).
 
 ## Run
 
@@ -55,6 +55,7 @@ no tokens.
 | `diff <task>`, `approve <task>`               | Reviews and approves a task awaiting review                  |
 | `retry-merge <task>`                          | Retries a merge that waits for a clean checkout              |
 | `recover`                                     | Marks tasks whose process died as interrupted                |
+| `serve --stdio`                               | Core of the desktop app: one JSON request per line on stdin, one response per line on stdout |
 
 `run` and `project clarify` exit with 0 for a done task or one awaiting review, 3 when the agent waits for the user,
 4 for a failure, 5 for an interrupted run and 6 for a merge that waits for a clean checkout. Ctrl-C stops the agent
@@ -64,16 +65,6 @@ A task is its directory or its id. A text of `-` is read from stdin. The read co
 print JSON. Exit code 1 is an error, 2 a wrong usage.
 
 The process that runs an agent holds `run.lock` in its directory, and follows the requests that other `clarity`
-processes leave in `requests/`. A reply, `start-all` or `clarify` restarts the agent there, like in the app. The app
-does not lock its tasks yet: the CLI refuses to run or delete a task with the status `running` that no `clarity`
-process owns, and a write at the same moment as one of the app may get lost. `clarity recover` marks such tasks as
-interrupted once the app is closed.
-
-## Parity with the app
-
-Until the app uses the CLI, the JS core in `app/src` and the Go core must read and write the same files the same way.
-The script compares their reads on a Clarity home, and their writes in a scenario in temporary homes:
-
-```sh
-node scripts/parity.js [clarity-home]
-```
+processes leave in `requests/`. A reply, `start-all` or `clarify` restarts the agent there, like in the app. The app runs
+`clarity serve --stdio` and takes part the same way. A task with the status `running` that no process owns was left by
+a process that died: `clarity recover` marks it as interrupted, the app does that at its start.

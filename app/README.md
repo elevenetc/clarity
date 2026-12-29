@@ -5,7 +5,7 @@ Part of the [Clarity repository](../README.md). Work in progress.
 
 ## Run
 
-Requires Node.js 22.12 or newer, git, a logged-in `claude` CLI and the `clarify` skill, see
+Requires Node.js 22.12 or newer, Go 1.25 or newer, git, a logged-in `claude` CLI and the `clarify` skill, see
 [Install the skill](../README.md#install-the-skill).
 
 ```sh
@@ -13,6 +13,10 @@ npm install
 npm start
 npm test
 ```
+
+The app is a viewer of [`clarity`](../cli/README.md), the orchestration core in Go. `npm start` and `npm test` build it to
+`bin/clarity`, and the app runs it as `clarity serve --stdio`. If it exits, the app starts it again. Tasks that you run
+with `clarity run` in a terminal show up on the board too: replies, stops and deletions from the app reach that process.
 
 ## How it works
 
@@ -27,7 +31,7 @@ npm test
    them before it clarifies the task. Folders cannot be attached. If the clipboard has both text and an image of it, the
    text is pasted.
    A directory is a project, and the task is stored under it in `~/.clarity/projects`. To implement the task, the app
-   starts one headless `claude` session in the source directory, with [src/orchestrator.md](src/orchestrator.md) as its
+   starts one headless `claude` session in the source directory, with [orchestrator.md](../cli/internal/runner/orchestrator.md) as its
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Each finished sub-task merges into a shared task branch in its
@@ -50,8 +54,7 @@ npm test
    Once all sub-tasks finish, the board shows them as **In progress** while Clarity finishes the task branch.
    If the target checkout has uncommitted changes, each card in **Review** says **Awaiting clean target branch**.
    Clarity queues one merge for the whole task. Commit or stash your changes and leave the target branch checked out.
-   Clarity watches the checkout while open, checks every 5 seconds in case it missed a change, and resumes the queue
-   after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
+   Clarity checks the checkout every 2 seconds while open, and resumes the queue after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
    A conflict or a change to the queued task branch requires review. Cards count as **Done** once the branch is finalized.
 
    Local merges require the initial branch to be checked out and clean. Resolve conflicts in the task worktree.
@@ -285,6 +288,8 @@ would need a prompt is denied. Use it on code you trust.
 | `task-worktree/`         | app        | Task worktree, removed when the task finishes                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge, or by the app with a deleted sub-task         |
 | `agent.log`            | app        | Raw output of `claude`                                             |
+| `run.lock`             | app, CLI   | Held by the process that runs the agent of the task or project     |
+| `requests/`            | app, CLI   | Requests of other processes to the one that runs the agent         |
 
 Do not move a project directory while it has unfinished tasks: their sessions and worktrees contain absolute paths.
 

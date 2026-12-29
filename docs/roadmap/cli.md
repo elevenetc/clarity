@@ -2,8 +2,8 @@
 
 # Move the orchestration core into a Go CLI
 
-**Status** — Phase 3 done: the CLI runs agents in the foreground, merges finished tasks and follows stop requests of
-other processes. The app still uses its own JS core.
+**Status** — Phase 4 done: the app runs `clarity serve --stdio` as its core, the JS core is gone. Next: a container
+image (phase 5) and the benchmark (phase 6).
 
 Testing orchestration today means testing the Electron app. Performance runs (create a task, let it work, merge it,
 measure, compare with a baseline) would need a UI testing framework as well. Running Clarity in a container without a
@@ -92,17 +92,19 @@ Each phase ships with green tests.
    which follows a JSON script. The app does not lock its tasks yet: the CLI refuses tasks with the status `running`
    that no clarity process owns.
 4. **Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core
-   and its tests, update `AGENTS.md` and `app/README.md`.
+   and its tests, update `AGENTS.md` and `app/README.md`. The app holds the lock of the agents it runs, and forwards
+   actions on tasks that a `clarity run` in a terminal owns to that process. `app/test` checks the proxy against the
+   real binary.
 5. **Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the
    environment or a mounted configuration.
 6. **Bench.** A fixture repository and briefs (one card, a dependency chain, parallel cards, a stop during parallel
-   work). A script runs each brief several times with `run --wait --until merged`, collects `results`, and writes
+   work). A script runs each brief several times with `run --until merged`, collects `results`, and writes
    `baseline.json`. Compare medians and ranges, see [orchestration](orchestration.md#establish-a-baseline).
 
 ## Risks
 
 - The restart and stop logic of `agent.js` is subtle: `stopReason`, `sub-task-deletion`, requeued replies. Port its
   tests before changing anything.
-- Phases 1 to 3 have two cores. Freeze features of the JS core until phase 4 or implement them twice.
-- The app has to bundle one binary per architecture.
+- The app has to bundle one binary per architecture once it is packaged. Today it builds `app/bin/clarity` with the
+  local Go.
 - The scheduler proposed in [orchestration](orchestration.md) moves to `internal/runner` in Go.

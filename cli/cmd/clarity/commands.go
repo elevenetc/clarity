@@ -59,6 +59,8 @@ func dispatch(e env, command string, args []string) error {
 		return retryMerge(e, args)
 	case "recover":
 		return recoverInterrupted(e, args)
+	case "serve":
+		return serve(e, args)
 	default:
 		return usagef("Unknown command: %s", command)
 	}

@@ -35,7 +35,7 @@ Specs are written to `./clarified/` unless you name another path. See [skill/SKI
 
 ## Run the app
 
-Requires Node.js 22.12 or newer, git, a logged-in `claude` CLI and the skill installed as above.
+Requires Node.js 22.12 or newer, Go 1.25 or newer, git, a logged-in `claude` CLI and the skill installed as above.
 
 ```sh
 cd app

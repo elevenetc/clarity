@@ -5,7 +5,10 @@
   "description": "Tooling for software agents orchestration",
   "main": "src/main.js",
   "scripts": {
+    "build:core": "cd ../cli && go build -o ../app/bin/clarity ./cmd/clarity",
+    "prestart": "npm run build:core",
     "start": "electron .",
+    "pretest": "npm run build:core",
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {
