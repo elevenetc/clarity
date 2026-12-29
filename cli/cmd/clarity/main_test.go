@@ -14,8 +14,13 @@ import (
 
 func clarity(t *testing.T, home string, args ...string) (int, string, string) {
 	t.Helper()
+	return clarityWithInput(t, home, "", args...)
+}
+
+func clarityWithInput(t *testing.T, home, input string, args ...string) (int, string, string) {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(append([]string{"--home", home}, args...), &stdout, &stderr)
+	code := run(append([]string{"--home", home}, args...), strings.NewReader(input), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 

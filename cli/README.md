@@ -1,8 +1,8 @@
 # Clarity CLI
 
 The orchestration core of Clarity as a Go binary, for the terminal, scripts, containers and benchmarks. Part of the
-[Clarity repository](../README.md). Work in progress, see the [plan](../docs/roadmap/cli.md): only the read-only
-commands exist so far.
+[Clarity repository](../README.md). Work in progress, see the [plan](../docs/roadmap/cli.md): it reads and writes
+the files of the app, but does not run agents yet.
 
 ## Run
 
@@ -29,13 +29,29 @@ go run ./cmd/clarity task show 20260102-030405-echo-service
 | `task duration <task> <sub-task>` | Milliseconds a sub-task spent in progress so far              |
 | `results <task>...`               | Commits, time and cost of the done sub-tasks                  |
 
-A task is its directory or its id. Everything but `projects` and `branch` prints JSON. Exit code 1 is an error, 2 a
-wrong usage.
+| Command                                       | Change                                                       |
+|-----------------------------------------------|--------------------------------------------------------------|
+| `settings set <key>=<value>...`               | Settings, values are JSON or text                            |
+| `project create <dir>`                        | Adds the project of a source directory, prints its directory |
+| `project delete <project>`                    | Deletes the project directory with its tasks, not the sources |
+| `task create [options] <text>`                | Creates a task, prints its directory, see `clarity` for the options |
+| `task delete <task>`                          | Deletes a task that is not running                           |
+| `draft describe\|attach\|detach\|implement …`  | Changes a draft or turns it into a task                      |
+| `sub-task describe <task> <id> <text>`        | Brief of a sub-task in To do                                 |
+| `reply <task> <sub-task> <kind> [<text>]`     | Replies to a sub-task                                        |
+| `start-all <task>`, `clarify <task>`          | Starts all sub-tasks in To do, asks to clarify again         |
+
+A task is its directory or its id. A text of `-` is read from stdin. The read commands but `projects` and `branch`
+print JSON. Exit code 1 is an error, 2 a wrong usage.
+
+The commands only write files. A running agent picks a reply up when its current run ends, an idle task when the app
+starts it. Until tasks get an owner lock, the CLI refuses to delete running tasks, and a write at the same moment as
+one of the app may get lost.
 
 ## Parity with the app
 
-Until the app uses the CLI, the JS core in `app/src` and the Go core must read the same files the same way. Compare
-them on a Clarity home:
+Until the app uses the CLI, the JS core in `app/src` and the Go core must read and write the same files the same way.
+The script compares their reads on a Clarity home, and their writes in a scenario in temporary homes:
 
 ```sh
 node scripts/parity.js [clarity-home]

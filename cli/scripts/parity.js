@@ -1,5 +1,6 @@
-// Compares the read-only output of the JS core with the clarity binary on the same Clarity home. Temporary: delete it
-// with the JS core in phase 4 of docs/roadmap/cli.md.
+// Compares the JS core with the clarity binary. Reads: both read the same Clarity home. Writes: both run the same
+// scenario in a temporary home of their own, then the JS core reads both homes. Temporary: delete it with the JS core in
+// phase 4 of docs/roadmap/cli.md.
 //
 // Usage: node cli/scripts/parity.js [clarity-home]
 
@@ -20,6 +21,8 @@ const binary = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'clarity-parity-'
 execFileSync('go', ['build', '-o', binary, './cmd/clarity'], { cwd: path.join(__dirname, '..'), stdio: 'inherit' })
 
 const clarity = (...args) => JSON.parse(execFileSync(binary, ['--home', home, ...args], { encoding: 'utf8', maxBuffer: Infinity }))
+const clarityIn = (clarityHome, ...args) =>
+  execFileSync(binary, ['--home', clarityHome, ...args], { encoding: 'utf8', input: '' }).trim()
 
 // Messages of JSON parse errors differ between the runtimes.
 const normalizeProblem = (problem) => (problem.includes(': unknown state') ? problem : problem.split(': ')[0])
@@ -63,7 +66,99 @@ function compare(expected, actual, where) {
 
 const check = (name, expected, actual) => compare(normalize(expected), normalize(actual), name)
 
+function writeSubTasks(taskDir) {
+  const subTasks = {
+    port: { title: 'Ask for the port', state: 'clarify', priority: 1 },
+    health: { title: 'Add health', state: 'todo', priority: 2, description: 'Old' },
+    metrics: { title: 'Add metrics', state: 'todo', priority: 3, dependsOn: ['health'] },
+    deploy: { title: 'Deploy', state: 'todo', priority: 4 },
+  }
+  for (const [id, content] of Object.entries(subTasks)) {
+    fs.writeFileSync(path.join(taskDir, `sub-task-${id}.json`), JSON.stringify(content))
+  }
+}
+
+const spec = { goal: 'Echo', questions: [{ id: 'Q1', status: 'open' }, { id: 'Q2', status: 'answered' }] }
+const description = 'Echo service\nIn Go'
+
+function prepareHome() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'clarity-parity-')))
+  const sourceDir = path.join(root, 'my-service')
+  fs.mkdirSync(sourceDir)
+  fs.writeFileSync(path.join(sourceDir, 'notes.txt'), 'notes')
+  return { root, projectsDir: path.join(root, 'projects'), sourceDir, notes: path.join(sourceDir, 'notes.txt') }
+}
+
+function writeWithJs({ root, projectsDir, sourceDir, notes }) {
+  store.updateSettings(root, { requireReview: true })
+  const projectDir = store.createProject(projectsDir, sourceDir)
+  fs.writeFileSync(store.specOf(projectDir), JSON.stringify(spec))
+  const attachment = { name: 'notes.txt', path: notes }
+  const taskDir = store.createTask(projectsDir, { description, sourceDir, requireReview: true, draft: true, attachments: [attachment] })
+  store.describeDraft(taskDir, 'Ping service\nIn Go')
+  store.attachToDraft(taskDir, [attachment])
+  store.detachFromDraft(taskDir, 'notes.txt')
+  store.implementDraft(taskDir)
+  writeSubTasks(taskDir)
+  store.describeSubTask(taskDir, 'health', 'New brief')
+  store.addReply(taskDir, { subTaskId: 'port', kind: 'answer', text: 'Use 8080' })
+  store.requestClarification(taskDir)
+  store.startAll(taskDir)
+  store.removeSubTask(projectsDir, taskDir, 'deploy')
+  const other = store.createTask(projectsDir, { description: 'Other task', sourceDir, auto: false })
+  store.removeTask(projectsDir, other)
+}
+
+function writeWithGo({ root, sourceDir, notes }) {
+  clarityIn(root, 'settings', 'set', 'requireReview=true')
+  const projectDir = clarityIn(root, 'project', 'create', sourceDir)
+  fs.writeFileSync(path.join(projectDir, 'spec.json'), JSON.stringify(spec))
+  const taskDir = clarityIn(root, 'task', 'create', '--project', sourceDir, '--draft', '--attach', notes, description)
+  clarityIn(root, 'draft', 'describe', taskDir, 'Ping service\nIn Go')
+  clarityIn(root, 'draft', 'attach', taskDir, notes)
+  clarityIn(root, 'draft', 'detach', taskDir, 'notes.txt')
+  clarityIn(root, 'draft', 'implement', taskDir)
+  writeSubTasks(taskDir)
+  clarityIn(root, 'sub-task', 'describe', taskDir, 'health', 'New brief')
+  clarityIn(root, 'reply', taskDir, 'port', 'answer', 'Use 8080')
+  clarityIn(root, 'clarify', taskDir)
+  clarityIn(root, 'start-all', taskDir)
+  store.removeSubTask(path.join(root, 'projects'), taskDir, 'deploy')
+  const other = clarityIn(root, 'task', 'create', '--project', sourceDir, '--auto=false', 'Other task')
+  clarityIn(root, 'task', 'delete', other)
+}
+
+const TIMES = new Set(['at', 'createdAt', 'updatedAt', 'subTaskCreatedAt'])
+
+const maskTimes = (value) =>
+  JSON.parse(JSON.stringify(value), (key, item) => (TIMES.has(key) ? '<time>' : item))
+
+function snapshot({ root, projectsDir }) {
+  const projects = store.listProjects(projectsDir).map((project) => ({
+    ...project,
+    tasks: project.tasks.map((task) => ({
+      ...task,
+      files: Object.fromEntries(
+        (task.attachments ?? []).map((name) => [name, fs.readFileSync(store.attachmentPath(task.dir, name), 'utf8')]),
+      ),
+    })),
+  }))
+  const text = JSON.stringify({ projects, settings: store.readSettings(root) })
+    .replaceAll(root, '<home>')
+    .replace(/\d{8}-\d{6}/g, '<id>')
+    .replace(/my-service-[0-9a-f]{8}/g, 'my-service-<hash>')
+  return maskTimes(JSON.parse(text))
+}
+
+function compareWrites() {
+  const [js, go] = [prepareHome(), prepareHome()]
+  writeWithJs(js)
+  writeWithGo(go)
+  check('writes', snapshot(js), snapshot(go))
+}
+
 async function main() {
+  compareWrites()
   const projects = store.listProjects(projectsDir)
   check('board', projects, clarity('board'))
   check('settings', store.readSettings(home), clarity('settings'))
@@ -81,7 +176,7 @@ async function main() {
       checked++
     }
   }
-  console.log(`Compared ${projects.length} projects and ${checked} tasks in ${home}`)
+  console.log(`Compared ${projects.length} projects and ${checked} tasks in ${home}, and a write scenario`)
   if (differences.length) {
     console.log(differences.join('\n'))
     process.exitCode = 1

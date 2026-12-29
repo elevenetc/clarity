@@ -136,12 +136,17 @@ func Copy(d Doc) Doc {
 	return copied
 }
 
-// Marshal writes indented JSON without escaping HTML characters, like JSON.stringify.
-func Marshal(value any) ([]byte, error) {
+// Marshal writes indented JSON with a final newline and without escaping HTML characters, like JSON.stringify.
+func Marshal(value any) ([]byte, error) { return encode(value, "  ") }
+
+// MarshalLine writes JSON on one line with a final newline.
+func MarshalLine(value any) ([]byte, error) { return encode(value, "") }
+
+func encode(value any, indent string) ([]byte, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
+	encoder.SetIndent("", indent)
 	if err := encoder.Encode(value); err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-// Package store reads the state files of Clarity. Clarity home, projects and tasks are all directories with a
+// Package store reads and writes the state files of Clarity. Clarity home, projects and tasks are all directories with a
 // state.json, identified by their path.
 package store
 

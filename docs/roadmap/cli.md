@@ -2,7 +2,8 @@
 
 # Move the orchestration core into a Go CLI
 
-**Status** — Phase 1 done: read-only core and commands, no differences to the JS core on a real Clarity home.
+**Status** — Phase 2 done: the core reads and writes like the JS core, no differences on a real Clarity home and in a
+write scenario. Agents do not run yet.
 
 Testing orchestration today means testing the Electron app. Performance runs (create a task, let it work, merge it,
 measure, compare with a baseline) would need a UI testing framework as well. Running Clarity in a container without a
@@ -53,10 +54,11 @@ homes, projects and tasks for tests.
 | Command                                                                         | Owns processes        | Purpose                                                        |
 |---------------------------------------------------------------------------------|-----------------------|----------------------------------------------------------------|
 | `projects`, `board`                                                             | no                    | Read state                                                     |
-| `project create <dir>`                                                          | until the spec is done |                                                               |
-| `task create --project <dir> [--draft] [--manual] [--feature-branch] <text>`    | no                    | Prints the task directory                                      |
+| `project create <dir>`                                                          | until the spec is done | Phase 2 only adds the project, phase 3 clarifies it           |
+| `task create [--project <dir>] [--draft] [--auto] [--review] [--feature-branch] [--attach <file>] <text>` | no | Prints the task directory                   |
 | `task show`, `task events`, `task log <task> [--sub-task <id>]`                 | no                    |                                                                |
-| `reply`, `start-all`, `clarify`, `draft …`, `delete …`                          | no                    | Write files, the owner of the task picks the change up         |
+| `reply`, `start-all`, `clarify`, `draft …`, `sub-task describe`, `settings set` | no                    | Write files, the owner of the task picks the change up         |
+| `project delete`, `task delete`, `sub-task delete`                              | no                    | Refuse running tasks. `sub-task delete` comes with the runner, it restarts the agent |
 | `run <task> [--wait] [--until review\|merged]`                                  | yes                   | Foreground, exit code per final status                         |
 | `stop <task> [--sub-task <id>]`                                                 | —                     | Asks the owner of the task to stop                             |
 | `approve <task> [--merge\|--pr]`, `diff <task>`                                 | no                    |                                                                |
@@ -80,7 +82,7 @@ Each phase ships with green tests.
    commands. A temporary parity script compares `listProjects` of the JS core with `clarity board` on the same
    `CLARITY_HOME`.
 2. **Writes.** Task and project creation, drafts, replies, settings, deletions. Port the rest of `store.test.js` and
-   `events.test.js`.
+   `events.test.js`. The parity script also runs one write scenario through both cores.
 3. **Runner.** `runner`, `taskbranch`, `mergequeue`, `run --wait`, lock, signals. Port `agent.test.js` and
    `task-branch.test.js` case by case. The fake `claude` becomes a small Go program built by the tests.
 4. **Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core

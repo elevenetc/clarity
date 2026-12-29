@@ -33,6 +33,18 @@ func dispatch(e env, command string, args []string) error {
 		return task(e, args)
 	case "results":
 		return results(e, args)
+	case "project":
+		return project(e, args)
+	case "draft":
+		return draft(e, args)
+	case "sub-task":
+		return subTask(e, args)
+	case "reply":
+		return reply(e, args)
+	case "start-all":
+		return startAll(e, args)
+	case "clarify":
+		return clarify(e, args)
 	default:
 		return usagef("Unknown command: %s", command)
 	}
@@ -105,6 +117,9 @@ func projects(e env, args []string) error {
 }
 
 func settings(e env, args []string) error {
+	if len(args) > 0 && args[0] == "set" {
+		return settingsSet(e, args[1:])
+	}
 	if err := expectArgs(args); err != nil {
 		return err
 	}
@@ -160,6 +175,10 @@ func task(e env, args []string) error {
 		return taskLog(e, args)
 	case "duration":
 		return taskDuration(e, args)
+	case "create":
+		return taskCreate(e, args)
+	case "delete":
+		return taskDelete(e, args)
 	default:
 		return usagef("Unknown task command: %s", command)
 	}
