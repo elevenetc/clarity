@@ -92,13 +92,18 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
 - Task branch: `taskbranch` pins the initial branch at first start. The agent merges sub-tasks into the
-  task branch. The app merges the task locally or keeps its feature branch for a PR. `awaitingReview` in `ReadTask` puts a task with done cards in Review.
+  task branch. The app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done cards in Review.
   `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done cards in
   Review with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
   branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
   either field predate task branches. For feature branches, the agent writes `branch-name.txt`. The app applies the
   name before final review and keeps the generated name if the suggestion is invalid or unavailable.
+- Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in
+  `renderer/app.js` disable its switch. Only the core pushes and calls `gh`, after the branch is finalized. It writes
+  `pullRequestUrl` or `pullRequestError` to `state.json`. A finished feature branch with a `featureCommit` and neither
+  field is pending, see `IsPullRequestPending` in `taskbranch` and `pullRequestText` in `renderer/app.js`. The core
+  continues pending ones at the next start. `create-pull-request` clears the error and tries again.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
   projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the
   tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its

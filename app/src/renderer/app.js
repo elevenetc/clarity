@@ -277,6 +277,8 @@ function renderSidebar() {
 const EMPTY_VIEW = {
   dir: null,
   title: 'No tasks yet',
+  pullRequestUrl: null,
+  canCreatePullRequest: false,
   branches: [],
   directories: [],
   brief: null,
@@ -362,11 +364,27 @@ function boardProgress(tasks) {
   }
 }
 
+function finishedFeatureBranchLabel(task) {
+  if (!task.featureCommit) return 'No changes to push'
+  return `${pullRequestText(task)} · ${task.taskBranch.name}`
+}
+
+function pullRequestText(task) {
+  if (!task.createPullRequest) return 'Ready to push'
+  if (task.pullRequestUrl) return 'Pull request created'
+  return task.pullRequestError ? 'Pull request failed' : 'Creating pull request…'
+}
+
+function approvalLabel({ featureBranch, createPullRequest }) {
+  if (!featureBranch) return 'Approve and merge'
+  return createPullRequest ? 'Approve and create PR' : 'Approve and keep branch'
+}
+
 function taskBranchLabel(task) {
   const { name: branch, target } = task.taskBranch
   if (task.waitingForTarget) return 'Merge queued · ' + branch + ' → ' + target
   if (task.featureBranch) {
-    if (task.branchFinalized) return task.featureCommit ? `Ready to push · ${branch}` : 'No changes to push'
+    if (task.branchFinalized) return finishedFeatureBranchLabel(task)
     return `${task.awaitingReview ? 'Review feature branch' : 'Feature branch'} · ${branch}`
   }
   if (task.branchFinalized) return task.mergedCommit ? `Merged into ${target}` : 'No changes to merge'
@@ -381,6 +399,8 @@ function taskView(project, task) {
     dir: task.dir,
     title: titleWithProject(project, task),
     awaitingReview: task.awaitingReview,
+    pullRequestUrl: task.pullRequestUrl?.startsWith('https://') ? task.pullRequestUrl : null,
+    canCreatePullRequest: Boolean(task.pullRequestError),
     branches: [
       ...(task.taskBranch ? [taskBranchLabel(task)] : []),
       ...task.subTasks.filter(({ branch, worktreeDir }) => branch && worktreeDir).map(({ branch }) => branch),
@@ -391,7 +411,7 @@ function taskView(project, task) {
     ],
     brief: task.description ?? null,
     attachments: task.attachments ?? [],
-    errors: [task.error, task.mergeError, draftFileErrors.get(task.dir), ...task.problems],
+    errors: [task.error, task.mergeError, task.pullRequestError, draftFileErrors.get(task.dir), ...task.problems],
     canStopSpec: canStop(task) && isSpecPhase(task),
     canResumeSpec: canResume(task) && isSpecPhase(task),
     canResumeBoard: canResume(task),
@@ -444,12 +464,21 @@ function renderHeaderMenu(directories) {
   )
 }
 
+function renderPullRequestLink(url) {
+  const link = byId('pull-request')
+  Object.assign(link, { textContent: url ?? '', hidden: !url })
+  if (url) link.href = url
+  else link.removeAttribute('href')
+}
+
 function renderHeader(view) {
   Object.assign(byId('task-title'), { textContent: view.title, hidden: !view.title })
   const branches = sourceBranch ? [sourceBranch.name] : view.branches
   Object.assign(byId('header-branch'), { textContent: branches.join(', '), hidden: !branches.length })
   byId('header-actions').hidden = !view.directories.length
   byId('review-task').hidden = !view.awaitingReview
+  byId('create-pull-request').hidden = !view.canCreatePullRequest
+  renderIfChanged('pull-request', view.pullRequestUrl, () => renderPullRequestLink(view.pullRequestUrl))
   renderHeaderMenu(view.directories)
   byId('task-error').textContent = view.errors.filter(Boolean).join('\n')
 }
@@ -1011,6 +1040,11 @@ function readProjectResults(projects) {
 
 function renderSettings() {
   settingInputs.forEach((input) => { input.checked = settings[input.name] })
+  updateCreatePullRequestSwitch(settingsDialog)
+}
+
+function updateCreatePullRequestSwitch(dialog) {
+  dialog.querySelector('[name=createPullRequest]').disabled = !dialog.querySelector('[name=featureBranch]').checked
 }
 
 // Untouched parts keep their DOM nodes, otherwise a click is lost when a refresh lands in the middle of it.
@@ -1370,6 +1404,7 @@ submitWith(taskDialog, async (data, submitter) => {
     auto: data.has('auto'),
     requireReview: data.has('requireReview'),
     featureBranch: data.has('featureBranch'),
+    createPullRequest: data.has('createPullRequest'),
     draft: submitter?.value === 'draft',
     attachments: await Promise.all(attachments.map(attachmentInput)),
   })
@@ -1543,6 +1578,7 @@ byId('new-task').addEventListener('click', () => runAction(async () => {
   form.reset()
   updateTextButtons(form)
   form.querySelectorAll('input[role=switch]').forEach((input) => { input.checked = defaults[input.name] })
+  updateCreatePullRequestSwitch(taskDialog)
   renderPaths(recentPaths())
   setAttachments([])
   form.querySelector('.error').textContent = ''
@@ -1566,6 +1602,7 @@ taskDialog.addEventListener('keydown', (event) => {
 
 taskDialog.querySelectorAll('input[role=switch]').forEach((input) =>
   input.addEventListener('change', () => {
+    updateCreatePullRequestSwitch(taskDialog)
     runAction(() => window.clarity.updateSettings({ [input.name]: input.checked }))
   }),
 )
@@ -1578,12 +1615,15 @@ byId('review-task').addEventListener('click', () => runAction(async () => {
   if (task.dir !== selectedTaskDir) return
   approval = { dir: task.dir, tip, initial }
   reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
-  reviewDialog.querySelector('.primary').textContent = task.featureBranch ? 'Approve and keep branch' : 'Approve and merge'
+  reviewDialog.querySelector('.primary').textContent = approvalLabel(task)
   reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
   reviewDialog.querySelector('.error').textContent = ''
   reviewDialog.showModal()
 }))
 submitWith(reviewDialog, () => window.clarity.approveTask(approval.dir, approval))
+
+byId('create-pull-request').addEventListener('click', () =>
+  runAction(() => window.clarity.createPullRequest(selectedTaskDir)))
 
 byId('settings').addEventListener('click', () => settingsDialog.showModal())
 

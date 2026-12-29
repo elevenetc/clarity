@@ -23,8 +23,10 @@
     <header>
       <h1 id="task-title">No tasks yet</h1>
       <button id="review-task" class="primary" hidden>Review task</button>
+      <button id="create-pull-request" class="primary" hidden>Create PR</button>
       <div id="header-actions" hidden></div>
       <p id="header-branch" class="muted" hidden></p>
+      <a id="pull-request" hidden></a>
       <p id="task-error" class="error"></p>
     </header>
     <div id="tabs" role="tablist">
@@ -81,6 +83,10 @@
         <label class="switch">
           <input type="checkbox" role="switch" name="featureBranch">
           <span>Feature branch</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" role="switch" name="createPullRequest">
+          <span>Create PR</span>
         </label>
       </div>
       <div class="actions">
@@ -152,6 +158,10 @@
       <label class="switch">
         <input type="checkbox" role="switch" name="featureBranch" data-setting>
         <span>Feature branch<small class="muted">Keep the finished branch for a pull request. Leave the initial branch unchanged.</small></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" name="createPullRequest" data-setting>
+        <span>Create PR<small class="muted">Push the finished feature branch and open a pull request with the GitHub CLI.</small></span>
       </label>
       <section>
         <h3>Board view</h3>
