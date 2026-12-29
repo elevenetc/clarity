@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -434,3 +435,68 @@ func TestManualReviewAndDirtyTaskWorktreesNeverEnterTheAutomaticMergeQueue(t *te
 }
 
 func init() { mergequeue.Interval = 200 * time.Millisecond }
+
+// withoutPolling leaves only the watches to notice that the target turned clean.
+func withoutPolling(t *testing.T) {
+	previous := mergequeue.Interval
+	mergequeue.Interval = time.Hour
+	t.Cleanup(func() { mergequeue.Interval = previous })
+}
+
+func (s *setup) waitForWatch(queue *mergequeue.Queue, path string) {
+	deadline := time.Now().Add(10 * time.Second)
+	for !slices.Contains(queue.Watched(s.source), path) {
+		if time.Now().After(deadline) {
+			s.t.Fatalf("%s is not watched: %v", path, queue.Watched(s.source))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func (s *setup) waitForQuickMerge() {
+	deadline := time.Now().Add(3 * time.Second)
+	for s.task()["waitingForTarget"] == true && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	equal(s.t, s.task()["branchFinalized"], true)
+}
+
+func TestACommitInTheTargetMergesTheQueuedTaskAtOnce(t *testing.T) {
+	withoutPolling(t)
+	s := newSetup(t)
+	s.implement("one")
+	local := filepath.Join(s.source, "src", "local.go")
+	fixture.WriteFile(t, local, "local")
+	s.finish()
+	equal(t, s.task()["waitingForTarget"], true)
+	queue := s.mergeQueue()
+	s.waitForWatch(queue, filepath.Dir(local))
+	s.git(s.source, "add", ".")
+	s.git(s.source, "commit", "-qm", "Add local")
+	s.waitForQuickMerge()
+	equal(t, s.git(s.source, "show", "HEAD:one"), "updated")
+	deadline := time.Now().Add(3 * time.Second)
+	for len(queue.Watched(s.source)) > 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	equal(t, len(queue.Watched(s.source)), 0)
+}
+
+func TestDiscardingTheChangesOfTheTargetMergesTheQueuedTaskAtOnce(t *testing.T) {
+	withoutPolling(t)
+	s := newSetup(t)
+	s.implement("one")
+	untracked := filepath.Join(s.source, "notes.txt")
+	fixture.WriteFile(t, untracked, "notes")
+	edited := filepath.Join(s.source, "one")
+	fixture.WriteFile(t, edited, "edited")
+	s.finish()
+	queue := s.mergeQueue()
+	s.waitForWatch(queue, untracked)
+	s.waitForWatch(queue, edited)
+	fixture.Must(t, os.Remove(untracked))
+	time.Sleep(500 * time.Millisecond)
+	equal(t, s.task()["waitingForTarget"], true)
+	fixture.WriteFile(t, edited, "original")
+	s.waitForQuickMerge()
+}

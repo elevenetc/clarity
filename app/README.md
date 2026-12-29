@@ -54,7 +54,8 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    Once all sub-tasks finish, the board shows them as **In progress** while Clarity finishes the task branch.
    If the target checkout has uncommitted changes, each card in **Review** says **Awaiting clean target branch**.
    Clarity queues one merge for the whole task. Commit or stash your changes and leave the target branch checked out.
-   Clarity checks the checkout every 2 seconds while open, and resumes the queue after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
+   Clarity watches the git directory and the changed files of the checkout while open, checks every 5 seconds in case
+   it missed a change, and resumes the queue after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
    A conflict or a change to the queued task branch requires review. Cards count as **Done** once the branch is finalized.
 
    Local merges require the initial branch to be checked out and clean. Resolve conflicts in the task worktree.

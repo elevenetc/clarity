@@ -148,7 +148,12 @@ func (e *env) calls() []call {
 	}
 	fixture.Must(e.t, err)
 	var calls []call
-	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+	// The fake may be writing its line right now: only complete lines count.
+	complete := string(data[:strings.LastIndex(string(data), "\n")+1])
+	for _, line := range strings.Split(strings.TrimSuffix(complete, "\n"), "\n") {
+		if line == "" {
+			continue
+		}
 		var parsed call
 		fixture.Must(e.t, json.Unmarshal([]byte(line), &parsed))
 		calls = append(calls, parsed)

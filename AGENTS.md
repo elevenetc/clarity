@@ -4,7 +4,7 @@ Three parts in one repository:
 
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
 - `cli/`: `clarity`, the orchestration core in Go: state files, agents, task branches and merges. Usable from the
-  terminal, and the sidecar of the app. No runtime dependencies beyond the standard library. See
+  terminal, and the sidecar of the app. The only runtime dependency is `fsnotify`, for the merge queue. See
   [the plan](docs/roadmap/cli.md).
 - `app/`: Electron app that shows the core as a board. Plain CommonJS JavaScript, no bundler. It starts
   `clarity serve --stdio` and forwards its IPC channels to it. The only runtime dependency is `marked`, loaded by the
@@ -45,7 +45,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 | `cli/internal/agentlog`       | Reads `agent.log` and picks the entries of the subagent of a sub-task             |
 | `cli/internal/result`         | Commits from git and time from the events of done sub-tasks, costs, live duration |
 | `cli/internal/taskbranch`     | Prepares the task branch and worktree, reviews and merges the task                |
-| `cli/internal/mergequeue`     | Polls dirty target checkouts and retries queued task merges                       |
+| `cli/internal/mergequeue`     | Watches dirty target checkouts and retries queued task merges                     |
 | `cli/internal/lock`           | `run.lock`: one process per running agent                                         |
 | `cli/internal/spec`           | Reads `spec.json`, drops broken items                                             |
 | `cli/internal/git`            | Runs git, environment of child processes with the `PATH` missing in Finder starts |

@@ -43,11 +43,12 @@ The Go module lives in `cli/`, next to `app/` and `skill/`.
 | `internal/git`         | `git.js`, `environment.js`          | Calls the `git` binary                                                                  |
 | `internal/taskbranch`  | `task-branch.js`                    |                                                                                         |
 | `internal/runner`      | `agent.js`                          | Spawns `claude`, restart and stop state machine, `orchestrator.md` through `go:embed`   |
-| `internal/mergequeue`  | `merge-queue.js`                    | A 2 second poll of the waiting checkouts, used by `run --until merged` and later `serve` |
+| `internal/mergequeue`  | `merge-queue.js`                    | `fsnotify` on the git directory and the dirty paths of waiting checkouts, plus a 5 second poll |
 | `internal/lock`        | —                                   | `run.lock` with `flock` in each task and project directory an agent runs for           |
 | `internal/rpc`         | IPC handlers of `main.js`           | Line-delimited JSON-RPC, method names equal the current IPC channels                    |
 
-No dependencies so far: the merge queue polls instead of using `fsnotify`. `internal/doc` holds the lenient JSON accessors, `internal/fixture` writes
+The only dependency is `fsnotify`. The merge queue watches the git directory and the dirty paths of a checkout, not
+the whole tree: kqueue on macOS needs a file descriptor per watched file. `internal/doc` holds the lenient JSON accessors, `internal/fixture` writes
 homes, projects and tasks for tests.
 
 ## Commands
