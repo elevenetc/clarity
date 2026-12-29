@@ -57,8 +57,12 @@ func New(home string, warn func(string)) *Server {
 	}
 }
 
-// Recover marks the tasks of a dead owner as interrupted and resumes those that quitting or a crash stopped.
+// Recover marks the tasks of a dead owner as interrupted and resumes those that quitting or a crash stopped, and the
+// pull requests whose creation did not end.
 func (s *Server) Recover() {
+	if err := s.runner.ContinuePullRequests(); err != nil {
+		s.warn(fmt.Sprintf("Cannot continue pull requests: %v", err))
+	}
 	resumable, err := store.RecoverInterruptedExcept(s.projectsDir, heldElsewhere)
 	if err != nil {
 		s.warn(fmt.Sprintf("Cannot recover interrupted tasks: %v", err))
@@ -270,9 +274,14 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			if err := p.decode(1, &approval); err != nil {
 				return nil, err
 			}
-			s.runner.Locker().Lock()
-			defer s.runner.Locker().Unlock()
-			return none(taskbranch.Approve(s.projectsDir, dir, approval))
+			return none(s.runner.Approve(dir, approval))
+		},
+		"create-pull-request": func(p params) (any, error) {
+			dir, err := p.text(0)
+			if err != nil {
+				return nil, err
+			}
+			return none(s.runner.CreatePullRequest(dir))
 		},
 		"describe-draft": func(p params) (any, error) {
 			args, err := p.texts(0, 1)

@@ -53,13 +53,21 @@ no tokens.
 | `resume <task>`                               | Asks the process that runs the task to resume its stopped sub-tasks |
 | `project clarify <project>`                   | Writes or refreshes the project spec in the foreground       |
 | `diff <task>`, `approve <task>`               | Reviews and approves a task awaiting review                  |
+| `create-pr <task>`                            | Creates the pull request of a finished task after a failure  |
 | `retry-merge <task>`                          | Retries a merge that waits for a clean checkout              |
 | `recover`                                     | Marks tasks whose process died as interrupted                |
 | `serve --stdio`                               | Core of the desktop app: one JSON request per line on stdin, one response per line on stdout |
 
-`run` and `project clarify` exit with 0 for a done task or one awaiting review, 3 when the agent waits for the user,
-4 for a failure, 5 for an interrupted run and 6 for a merge that waits for a clean checkout. Ctrl-C stops the agent
-like quitting the app: the next `run` resumes it. A second Ctrl-C ends the process at once.
+`run`, `approve`, `create-pr` and `project clarify` exit with 0 for a done task or one awaiting review, 3 when the agent
+waits for the user, 4 for a failure, 5 for an interrupted run and 6 for a merge that waits for a clean checkout. Ctrl-C
+stops the agent like quitting the app: the next `run` resumes it. A second Ctrl-C ends the process at once.
+
+`task create --feature-branch --create-pr` opens a GitHub pull request once the feature branch is finished, after the
+approval if the task needs a review. `run` and `approve` push the branch, without force, to the remote of the initial
+branch or else to `origin`, reuse its open pull request or run `gh pr create`, and print the URL. This needs the
+[GitHub CLI](https://cli.github.com), logged in with `gh auth login`. If it fails, they print the error, exit with 4 and
+keep the local branch: fix the cause and run `create-pr`. Without `--create-pr` the setting `createPullRequest`
+decides, which is off by default. A branch without changes is not pushed.
 
 A task is its directory or its id. A text of `-` is read from stdin. The read commands but `projects` and `branch`
 print JSON. Exit code 1 is an error, 2 a wrong usage.

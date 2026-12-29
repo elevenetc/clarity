@@ -18,7 +18,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/taskbranch"
 )
 
-// Exit codes of run, after 1 for errors and 2 for wrong usage.
+// Exit codes of run, approve and create-pr, after 1 for errors and 2 for wrong usage.
 const (
 	exitDone        = 0
 	exitNeedsUser   = 3
@@ -81,6 +81,16 @@ func outcome(task doc.Doc) (int, string) {
 	case task["branchFinalized"] == true && doc.Truthy(task["featureBranch"]):
 		code = exitDone
 		parts = append(parts, "kept as "+doc.Str(branch, "name"))
+		switch {
+		case doc.Truthy(task["pullRequestUrl"]):
+			parts = append(parts, "pull request "+doc.Str(task, "pullRequestUrl"))
+		case doc.Truthy(task["pullRequestError"]):
+			code = exitFailed
+			parts = append(parts, "pull request failed")
+		case taskbranch.IsPullRequestPending(task):
+			code = exitInterrupted
+			parts = append(parts, "pull request not created yet")
+		}
 	case task["branchFinalized"] == true:
 		code = exitDone
 		parts = append(parts, "merged into "+doc.Str(branch, "target"))
@@ -94,7 +104,7 @@ func outcome(task doc.Doc) (int, string) {
 		code = exitDone
 	}
 	summary := strings.Join(parts, ", ")
-	for _, key := range []string{"error", "mergeError"} {
+	for _, key := range []string{"error", "mergeError", "pullRequestError"} {
 		if text := doc.Str(task, key); text != "" {
 			summary += "\n" + text
 		}
@@ -313,10 +323,46 @@ func approve(e env, args []string) error {
 		}
 		approval = current.Approval
 	}
-	if err := taskbranch.Approve(e.projectsDir(), taskDir, &approval); err != nil {
+	return finishInForeground(e, taskDir, func(r *runner.Runner) error { return r.Approve(taskDir, &approval) })
+}
+
+func createPullRequest(e env, args []string) error {
+	if err := expectArgs(args, "<task>"); err != nil {
 		return err
 	}
-	return reportTask(e, taskDir)
+	taskDir, err := resolveTask(e, args[0])
+	if err != nil {
+		return err
+	}
+	return finishInForeground(e, taskDir, func(r *runner.Runner) error { return r.CreatePullRequest(taskDir) })
+}
+
+// finishInForeground waits for the pull request that the action may start.
+func finishInForeground(e env, taskDir string, action func(*runner.Runner) error) error {
+	r := e.newRunner()
+	defer r.Close()
+	_, release := stopOnSignal(r)
+	defer release()
+	if err := action(r); err != nil {
+		return err
+	}
+	r.WaitIdle()
+	return reportOutcome(e, taskDir)
+}
+
+func reportOutcome(e env, taskDir string) error {
+	task, err := store.ReadTask(taskDir)
+	if err != nil {
+		return err
+	}
+	code, summary := outcome(task)
+	if err := printLine(e, summary); err != nil {
+		return err
+	}
+	if code != exitDone {
+		return exitError{code}
+	}
+	return nil
 }
 
 func reportTask(e env, taskDir string) error {

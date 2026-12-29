@@ -211,3 +211,61 @@ func TestTheEndOfTheInputStopsTheAgentsSoThatTheyResumeAtTheNextStart(t *testing
 	serve(t, home)
 	waitFor(t, func() bool { return status(t, taskDir) == "idle" })
 }
+
+func finishedFeature(t *testing.T, home fixture.Home, change doc.Doc) string {
+	fixture.InitRepository(t, home.SourceDir)
+	fixture.Git(t, home.SourceDir, "switch", "-qc", "main")
+	fixture.Commit(t, home.SourceDir, "Initial", map[string]string{"README.md": "my-service"})
+	fixture.Git(t, home.SourceDir, "branch", "feature/echo")
+	fixture.AddRemote(t, home.SourceDir, "origin")
+	taskDir := home.Task(t, "Add echo", time.Now(), doc.Doc{
+		"featureBranch": true, "createPullRequest": true, "branchFinalized": true,
+		"featureCommit": fixture.Git(t, home.SourceDir, "rev-parse", "HEAD"),
+		"taskBranch":    doc.Doc{"name": "feature/echo", "target": "main"},
+	})
+	fixture.UpdateState(t, taskDir, change)
+	return taskDir
+}
+
+func TestAPullRequestIsRetriedInTheBackground(t *testing.T) {
+	home := fixture.NewHome(t)
+	github := fixture.NewGitHub(t)
+	taskDir := finishedFeature(t, home, doc.Doc{"pullRequestError": "Run gh auth login"})
+	c := serve(t, home)
+	github.Hang()
+	c.must("create-pull-request", taskDir)
+	if state, _ := store.ReadState(taskDir); state["pullRequestError"] != nil || state["pullRequestUrl"] != nil {
+		t.Fatalf("state %v", state)
+	}
+	github.Release()
+	waitFor(t, func() bool {
+		state, _ := store.ReadState(taskDir)
+		return state["pullRequestUrl"] == fixture.PullRequestURL
+	})
+	if _, message := c.call("create-pull-request", home.SourceDir); !strings.HasPrefix(message, "Not a task directory") {
+		t.Fatalf("error %q", message)
+	}
+}
+
+func TestQuittingDoesNotWaitForAPullRequestAndTheNextStartContinuesIt(t *testing.T) {
+	home := fixture.NewHome(t)
+	github := fixture.NewGitHub(t)
+	taskDir := finishedFeature(t, home, nil)
+	github.Hang()
+	c := serve(t, home)
+	waitFor(t, func() bool { return len(github.Calls()) == 1 })
+	started := time.Now()
+	c.close()
+	if spent := time.Since(started); spent >= rpc.ShutdownTimeout {
+		t.Fatalf("quit after %s", spent)
+	}
+	if state, _ := store.ReadState(taskDir); state["pullRequestError"] != nil || state["pullRequestUrl"] != nil {
+		t.Fatalf("state %v", state)
+	}
+	github.Release()
+	serve(t, home)
+	waitFor(t, func() bool {
+		state, _ := store.ReadState(taskDir)
+		return state["pullRequestUrl"] == fixture.PullRequestURL
+	})
+}

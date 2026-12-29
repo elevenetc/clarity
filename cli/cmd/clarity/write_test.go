@@ -73,6 +73,31 @@ func TestTaskCreationFlagsOverrideTheSettings(t *testing.T) {
 	}
 }
 
+func TestCreatePRNeedsAFeatureBranchOnlyIfItIsAskedForExplicitly(t *testing.T) {
+	home := fixture.NewHome(t)
+	succeed(t, home.Root, "settings", "set", "createPullRequest=true")
+	create := func(text string, options ...string) []string {
+		return append([]string{"task", "create", "--project", home.SourceDir, text}, options...)
+	}
+	for _, test := range []struct {
+		args     []string
+		expected bool
+	}{
+		{create("Setting without a feature branch"), false},
+		{create("Setting with a feature branch", "--feature-branch"), true},
+		{create("Turned off", "--feature-branch", "--create-pr=false"), false},
+		{create("Turned on", "--create-pr", "--feature-branch"), true},
+	} {
+		if created := state(t, succeed(t, home.Root, test.args...)); created["createPullRequest"] != test.expected {
+			t.Fatalf("%v: %v", test.args, created)
+		}
+	}
+	code, _, stderr := clarity(t, home.Root, create("No feature branch", "--create-pr")...)
+	if code != 2 || !strings.Contains(stderr, "--create-pr needs --feature-branch") {
+		t.Fatalf("code %d: %s", code, stderr)
+	}
+}
+
 func TestRepliesStartsAndClarifiesSubTasks(t *testing.T) {
 	home, taskDir := newHome(t)
 	fixture.WriteSubTask(t, taskDir, "port", doc.Doc{"title": "Ask for the port", "state": "clarify"})

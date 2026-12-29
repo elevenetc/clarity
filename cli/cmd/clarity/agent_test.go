@@ -220,3 +220,39 @@ func TestClarifiesAProjectInTheForeground(t *testing.T) {
 		t.Fatalf("code %d: %s", code, summary)
 	}
 }
+
+func TestRunAndCreatePRPrintTheOutcomeOfThePullRequest(t *testing.T) {
+	home := newAgentHome(t)
+	github := fixture.NewGitHub(t)
+	home.repository(t)
+	fixture.AddRemote(t, home.SourceDir, "origin")
+	taskDir := succeed(t, home.Root, "task", "create", "--project", home.SourceDir, "--feature-branch", "--create-pr", "Add echo")
+	fail(t, home.Root, "no finished feature branch", "create-pr", taskDir)
+	home.script(t, implement(taskDir, "echo"), resultEvent)
+	github.Fail("Run gh auth login")
+	for _, command := range []string{"run", "create-pr"} {
+		code, summary := runCode(t, home.Root, command, taskDir)
+		if code != exitFailed || !strings.Contains(summary, "pull request failed\n") || !strings.HasSuffix(summary, "Run gh auth login") {
+			t.Fatalf("%s: code %d: %s", command, code, summary)
+		}
+	}
+	github.Fail("")
+	if summary := succeed(t, home.Root, "create-pr", taskDir); !strings.HasSuffix(summary, "pull request "+fixture.PullRequestURL) {
+		t.Fatalf("summary %s", summary)
+	}
+}
+
+func TestApproveWaitsForThePullRequest(t *testing.T) {
+	home := newAgentHome(t)
+	fixture.NewGitHub(t)
+	home.repository(t)
+	fixture.AddRemote(t, home.SourceDir, "origin")
+	taskDir := succeed(t, home.Root, "task", "create", "--project", home.SourceDir, "--review", "--feature-branch", "--create-pr", "Add echo")
+	home.script(t, implement(taskDir, "echo"), resultEvent)
+	if code, summary := runCode(t, home.Root, "run", taskDir); code != exitDone || !strings.HasSuffix(summary, "awaiting review") {
+		t.Fatalf("code %d: %s", code, summary)
+	}
+	if summary := succeed(t, home.Root, "approve", taskDir); !strings.HasSuffix(summary, "pull request "+fixture.PullRequestURL) {
+		t.Fatalf("summary %s", summary)
+	}
+}

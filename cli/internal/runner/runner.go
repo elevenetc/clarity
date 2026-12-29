@@ -27,21 +27,23 @@ type Runner struct {
 	// Warn reports problems that must not stop a run.
 	Warn func(string)
 
-	mu    sync.Mutex
-	runs  map[string]*run
-	locks map[string]*lock.Lock
-	stop  chan struct{}
-	done  chan struct{}
+	mu           sync.Mutex
+	runs         map[string]*run
+	pullRequests map[string]*pullRequest
+	locks        map[string]*lock.Lock
+	stop         chan struct{}
+	done         chan struct{}
 }
 
 func New(projectsDir string) *Runner {
 	r := &Runner{
-		projectsDir: projectsDir,
-		Warn:        func(message string) { fmt.Fprintln(os.Stderr, message) },
-		runs:        map[string]*run{},
-		locks:       map[string]*lock.Lock{},
-		stop:        make(chan struct{}),
-		done:        make(chan struct{}),
+		projectsDir:  projectsDir,
+		Warn:         func(message string) { fmt.Fprintln(os.Stderr, message) },
+		runs:         map[string]*run{},
+		pullRequests: map[string]*pullRequest{},
+		locks:        map[string]*lock.Lock{},
+		stop:         make(chan struct{}),
+		done:         make(chan struct{}),
 	}
 	go r.followRequests()
 	return r
@@ -95,18 +97,19 @@ func (r *Runner) acquire(dir string) error {
 }
 
 func (r *Runner) releaseUnlessRunning(dir string) {
-	if held := r.locks[dir]; held != nil && r.runs[dir] == nil {
+	if held := r.locks[dir]; held != nil && r.runs[dir] == nil && r.pullRequests[dir] == nil {
 		held.Release()
 		delete(r.locks, dir)
 	}
 }
 
-// Wait returns once the agent of the directory is not running anymore, also after restarts.
+// Wait returns once the agent of the directory is not running anymore, also after restarts, and its pull request has an
+// outcome.
 func (r *Runner) Wait(dir string) {
 	r.waitFor(func(other string) bool { return other == key(dir) })
 }
 
-// WaitIdle returns once no agent runs, including the ones started meanwhile.
+// WaitIdle returns once no agent runs and no pull request is being created, including the ones started meanwhile.
 func (r *Runner) WaitIdle() { r.waitFor(func(string) bool { return true }) }
 
 func (r *Runner) waitFor(isAffected func(string) bool) {
@@ -114,6 +117,11 @@ func (r *Runner) waitFor(isAffected func(string) bool) {
 		r.mu.Lock()
 		var waiting []chan struct{}
 		for dir, current := range r.runs {
+			if isAffected(dir) {
+				waiting = append(waiting, current.done)
+			}
+		}
+		for dir, current := range r.pullRequests {
 			if isAffected(dir) {
 				waiting = append(waiting, current.done)
 			}
@@ -197,7 +205,7 @@ func (r *Runner) start(taskDir string) error {
 		return err
 	}
 	if doc.Truthy(state["branchFinalized"]) {
-		return nil
+		return r.startPullRequest(taskDir)
 	}
 	if err := r.acquire(taskDir); err != nil {
 		return err
@@ -312,7 +320,7 @@ func (r *Runner) closeTask(taskDir string, knownIDs []string, stopped bool, fail
 			r.warnf("Cannot restart %s: %v", taskDir, err)
 		}
 	case clean:
-		if err := taskbranch.Finish(taskDir); err != nil {
+		if err := r.finishTask(taskDir); err != nil {
 			r.warnf("Cannot finish the task branch of %s: %v", taskDir, err)
 		}
 	}
@@ -491,13 +499,14 @@ func (r *Runner) resume(taskDir string) error {
 	return r.start(taskDir)
 }
 
-// StopAll stops every agent as if the app quit: the tasks resume at the next start.
+// StopAll stops every agent and every creation of a pull request as if the app quit: they continue at the next start.
 func (r *Runner) StopAll() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for dir := range r.runs {
 		r.stopAgent(dir, "app-quit")
 	}
+	r.cancelPullRequests(func(string) bool { return true })
 }
 
 // stopAgentsAndWait repeats until no affected agent runs: an agent writes state files when it exits and may be started
