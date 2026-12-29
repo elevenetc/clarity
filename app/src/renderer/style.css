@@ -411,10 +411,14 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 #task-log li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 2px 0; color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
 #task-log time { color: var(--muted); line-height: 1.6; white-space: nowrap; }
 #task-log b { font-weight: 500; color: var(--text); }
-#task-log b.agent, #task-log b.in_progress { color: var(--accent); }
-#task-log b:is(.you, .clarify, .review) { color: var(--attention); }
-#task-log b.done { color: var(--success); }
-#task-log b.failed { color: var(--error); }
+#task-log b.you { color: var(--attention); }
+#task-log b.agent { color: var(--accent); }
+#task-log b.app { color: var(--muted); }
+#task-log .name { font-weight: 500; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+#task-log .state { color: var(--text); }
+#task-log .state.in_progress { color: var(--accent); }
+#task-log .state:is(.clarify, .review) { color: var(--attention); }
+#task-log .state.done { color: var(--success); }
 #task-log .detail {
   display: -webkit-box;
   margin-top: 2px;

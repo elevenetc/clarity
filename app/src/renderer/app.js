@@ -26,30 +26,36 @@ const REFRESH_INTERVAL_MS = 1000
 const MIN_LOG_HEIGHT_PX = 80
 const MIN_CONTENT_HEIGHT_PX = 160
 const REPLY_TEXTS = {
-  start: (name) => `You started ${name}`,
-  answer: (name) => `You answered ${name}`,
-  approve: (name) => `You approved ${name}`,
-  changes: (name) => `You requested changes in ${name}`,
-  resume: (name) => `You resumed ${name}`,
-  'clarify-again': () => 'You asked to clarify again',
+  start: (name) => ['Started ', { name }],
+  answer: (name) => ['Answered ', { name }],
+  approve: (name) => ['Approved ', { name }],
+  changes: (name) => ['Requested changes in ', { name }],
+  resume: (name) => ['Resumed ', { name }],
+  'clarify-again': () => 'Asked to clarify again',
 }
 const SPEC_TEXTS = {
   writing: 'Writing the spec',
-  written: 'Clarified: spec written',
-  rechecked: 'Clarified again: spec updated',
-  updated: 'Spec updated',
+  written: 'Wrote the spec',
+  rechecked: 'Clarified again: updated the spec',
+  updated: 'Updated the spec',
 }
+const RUN_STOPS = {
+  user: { who: 'You', text: 'Stopped the agent' },
+  'app-quit': { who: 'App', text: 'Stopped the agent: app closed' },
+  crash: { who: 'App', text: 'Agent stopped: app crashed' },
+}
+// `who` is the actor of the event. `text` is a string or a list of strings, `{ name }` of sub-tasks and `{ state }` columns.
 const EVENT_ENTRIES = {
-  created: () => ({ label: 'Task', text: 'Task created' }),
-  reply: ({ reply, text }, name) => ({ label: 'You', text: REPLY_TEXTS[reply]?.(name), detail: text, tone: 'you' }),
-  'run-started': ({ resumed }) => ({ label: 'Agent', text: resumed ? 'Agent resumed' : 'Agent started', tone: 'agent' }),
-  'run-finished': () => ({ label: 'Agent', text: 'Agent finished', tone: 'agent' }),
-  'run-failed': ({ error }) => ({ label: 'Agent', text: 'Agent failed', detail: error, tone: 'failed' }),
-  'run-stopped': ({ reason }) => ({ label: 'Agent', text: STOP_REASONS[reason] ?? 'Stopped', tone: 'agent' }),
-  spec: ({ change }) => ({ label: 'Spec', text: SPEC_TEXTS[change] }),
-  'sub-task-stopped': (_, name) => ({ label: 'You', text: `You stopped ${name}`, tone: 'you' }),
-  'sub-task': ({ from, to }, name) => ({ label: to ? columnName(to) : 'Removed', text: subTaskChangeText(from, to, name), tone: to }),
-  'all-done': () => ({ label: 'Done', text: 'All sub-tasks done', tone: 'done' }),
+  created: () => ({ who: 'You', text: 'Created the task' }),
+  reply: ({ reply, text }, name) => ({ who: 'You', text: REPLY_TEXTS[reply]?.(name), detail: text }),
+  'run-started': ({ resumed }) => ({ who: 'Agent', text: resumed ? 'Resumed' : 'Started' }),
+  'run-finished': () => ({ who: 'Agent', text: 'Finished' }),
+  'run-failed': ({ error }) => ({ who: 'Agent', text: 'Failed', detail: error, failed: true }),
+  'run-stopped': ({ reason }) => RUN_STOPS[reason] ?? { who: 'Agent', text: 'Stopped' },
+  spec: ({ change }) => ({ who: 'Agent', text: SPEC_TEXTS[change] }),
+  'sub-task-stopped': (_, name) => ({ who: 'You', text: ['Stopped ', { name }] }),
+  'sub-task': subTaskChangeEntry,
+  'all-done': () => ({ who: 'Agent', text: ['All sub-tasks ', { state: 'done' }] }),
 }
 const DELETE_TEXTS = {
   project: 'This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.',
@@ -729,10 +735,20 @@ function renderSpec(view) {
 
 const columnName = (state) => COLUMN_NAMES[state] ?? state
 
-function subTaskChangeText(from, to, name) {
-  if (!to) return `${name} removed`
-  if (!from) return `${name} added to ${columnName(to)}`
-  return `${name}: ${columnName(from)} → ${columnName(to)}`
+// The agent moves sub-tasks, a removal is always a deletion by the user.
+function subTaskChangeEntry({ from, to }, name) {
+  if (!to) return { who: 'You', text: ['Removed ', { name }] }
+  if (!from) return { who: 'Agent', text: ['Added ', { name }, ' to ', { state: to }] }
+  return { who: 'Agent', text: [{ name }, ': ', { state: from }, ' → ', { state: to }] }
+}
+
+const partText = (part) => (typeof part === 'string' ? part : part.name ?? columnName(part.state))
+const entryText = ({ text }) => [text].flat().map(partText).join('')
+
+function renderPart(part) {
+  if (typeof part === 'string') return part
+  const className = part.name === undefined ? `state ${part.state}` : 'name'
+  return element('span', { className, textContent: partText(part) })
 }
 
 function eventTime(at) {
@@ -746,11 +762,11 @@ function eventTime(at) {
 }
 
 function renderTaskEvent(event, entry) {
-  const text = element('div', { textContent: entry.text })
+  const text = element('div', {}, ...[entry.text].flat().map(renderPart))
   if (entry.detail) {
-    text.append(element('div', { className: `detail ${entry.tone === 'failed' ? 'error' : 'muted'}`, title: entry.detail, textContent: entry.detail }))
+    text.append(element('div', { className: `detail ${entry.failed ? 'error' : 'muted'}`, title: entry.detail, textContent: entry.detail }))
   }
-  return element('li', {}, eventTime(event.at), element('b', { className: entry.tone ?? '', textContent: entry.label }), text)
+  return element('li', {}, eventTime(event.at), element('b', { className: entry.who.toLowerCase(), textContent: entry.who }), text)
 }
 
 const isScrolledToBottom = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < 8
@@ -765,7 +781,8 @@ function renderTaskLog(view, task) {
       .map((event) => [event, EVENT_ENTRIES[event.kind]?.(event, event.title ?? titles[event.subTaskId] ?? event.subTaskId)])
       .filter(([, entry]) => entry?.text)
     logList.replaceChildren(...entries.map(([event, entry]) => renderTaskEvent(event, entry)))
-    byId('log-last').textContent = entries.at(-1)?.[1].text ?? ''
+    const last = entries.at(-1)?.[1]
+    byId('log-last').textContent = last ? `${last.who}: ${entryText(last)}` : ''
     if (follow) logList.scrollTop = logList.scrollHeight
     logDir = view.dir
   })
