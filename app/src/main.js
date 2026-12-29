@@ -9,10 +9,10 @@ const clarityHome = process.env.CLARITY_HOME ?? path.join(os.homedir(), '.clarit
 // Channels the core answers itself, under the same names.
 const CORE_CHANNELS = [
   'board', 'retry-merge', 'settings', 'update-settings', 'read-current-branch', 'create-task', 'task-diff',
-  'approve-task', 'describe-draft', 'attach-to-draft', 'detach-from-draft', 'implement-draft', 'create-project',
-  'delete-project', 'delete-task', 'delete-sub-task', 'read-spec', 'read-sub-task-log', 'read-sub-task-duration',
-  'read-task-events', 'read-results', 'read-task-results', 'describe-sub-task', 'reply', 'start-all', 'clarify-task',
-  'resume', 'stop', 'stop-all', 'stop-sub-task', 'collapse',
+  'approve-task', 'create-pull-request', 'describe-draft', 'attach-to-draft', 'detach-from-draft', 'implement-draft',
+  'create-project', 'delete-project', 'delete-task', 'delete-sub-task', 'read-spec', 'read-sub-task-log',
+  'read-sub-task-duration', 'read-task-events', 'read-results', 'read-task-results', 'describe-sub-task', 'reply',
+  'start-all', 'clarify-task', 'resume', 'stop', 'stop-all', 'stop-sub-task', 'collapse',
 ]
 
 let core

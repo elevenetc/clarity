@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('clarity', {
   retryMerge: (dir) => call('retry-merge', dir),
   taskDiff: (dir) => call('task-diff', dir),
   approveTask: (dir, approval) => call('approve-task', dir, approval),
+  createPullRequest: (dir) => call('create-pull-request', dir),
   describeDraft: (taskDir, description) => call('describe-draft', taskDir, description),
   attachToDraft: (taskDir, attachments) => call('attach-to-draft', taskDir, attachments),
   detachFromDraft: (taskDir, name) => call('detach-from-draft', taskDir, name),

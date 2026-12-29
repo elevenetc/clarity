@@ -35,19 +35,25 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    instructions.
 2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
    branch and worktree. Each finished sub-task merges into a shared task branch in its
-   own worktree. Dependent sub-tasks can start as soon as their prerequisites land there. Nothing is pushed.
+   own worktree. Dependent sub-tasks can start as soon as their prerequisites land there. The agents push nothing.
 
-   **Require review** and **Feature branch** both default to off. Clarity remembers the switches for new tasks.
+   **Require review**, **Feature branch** and **Create PR** default to off. Clarity remembers the switches for new tasks.
 
    - By default Clarity merges the finished task into the local branch checked out when you first pressed
      **Implement**, then removes the task branch and worktree.
    - Turn on **Feature branch** to keep a local branch for a pull request. The agent names the branch after the
      completed change, for example `feature/add-echo-endpoint`. If the name is missing, invalid or already taken,
      Clarity keeps `clarity-task/<task-id>`. Clarity removes the task worktree
-     and shows **Ready to push** with the branch name. The initial branch stays unchanged. Clarity never pushes
-     or opens a pull request.
+     and shows **Ready to push** with the branch name. The initial branch stays unchanged.
+   - **Create PR** is available while **Feature branch** is on. Clarity then pushes the finished feature branch, never
+     with force, to the remote of the initial branch or else to `origin`, and opens a pull request against the initial
+     branch with the GitHub CLI. This needs `gh`, installed and logged in. The header of the task shows the progress and
+     then a link to the pull request. If it fails, the header shows the error and the branch stays: fix the
+     cause and press **Create PR** there. A creation interrupted by closing the app continues at the next start. Without
+     **Create PR**, or if the task changed nothing, Clarity pushes nothing.
    - With **Require review** on, the task and its cards enter **Review** together. Open **Review task**
-     in the header to inspect the combined diff, then **Approve and merge** or **Approve and keep branch**.
+     in the header to inspect the combined diff, then **Approve and merge**, **Approve and keep branch** or
+     **Approve and create PR**.
      Closing the dialog leaves the task in review. Cards marked **Awaiting task review** need no individual approval.
      Cards marked **Review changes** still need an individual decision. Approving one merges only into the task branch.
 
@@ -227,7 +233,7 @@ changes of the spec, sub-tasks that were added, removed or changed their state, 
 finished, failed or stopped. Hover over a time for the full date, or over a shortened text to read all of it. Tasks from
 before this feature show only their creation and your replies until their next run.
 
-**Settings** at the bottom of the sidebar holds the defaults for all three task switches and, under **Board
+**Settings** at the bottom of the sidebar holds the defaults for all four task switches and, under **Board
 view**, the options that apply to all boards. **Hide completed** removes tasks with the status `Done` from the sidebar and
 their cards from the boards of a project and of all projects. Their projects stay listed, and running or failed tasks are
 never hidden. Turn on **Hide sub-task details** to hide the note on sub-task cards. The sub-task dialog still shows
@@ -276,9 +282,9 @@ would need a prompt is denied. Use it on code you trust.
 
 | File                   | Written by | Content                                                            |
 |------------------------|------------|--------------------------------------------------------------------|
-| Root `state.json`      | app        | Settings: **Auto**, **Require review**, **Feature branch**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
+| Root `state.json`      | app        | Settings: **Auto**, **Require review**, **Feature branch**, **Create PR**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
-| Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, task branch and outcome, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, createPullRequest, task branch and outcome, pull request URL or error, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
 | `branch-name.txt`      | agent      | Suggested name for a completed feature branch                     |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
