@@ -119,7 +119,7 @@ func (h Home) Task(t *testing.T, description string, createdAt time.Time, change
 	Must(t, os.MkdirAll(taskDir, 0o755))
 	state := doc.Doc{
 		"id": id, "title": title, "description": strings.TrimSpace(description), "attachments": []any{},
-		"auto": true, "requireReview": false, "featureBranch": false, "status": "idle",
+		"auto": true, "requireReview": false, "featureBranch": false, "createPullRequest": false, "status": "idle",
 		"sessionId": nil, "error": nil, "replies": []any{},
 		"createdAt": createdAt.UTC().Format("2006-01-02T15:04:05.000Z"),
 	}

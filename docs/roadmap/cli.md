@@ -57,7 +57,7 @@ homes, projects and tasks for tests.
 |---------------------------------------------------------------------------------|-----------------------|----------------------------------------------------------------|
 | `projects`, `board`                                                             | no                    | Read state                                                     |
 | `project create <dir>`                                                          | until the spec is done | Phase 2 only adds the project, phase 3 clarifies it           |
-| `task create [--project <dir>] [--draft] [--auto] [--review] [--feature-branch] [--attach <file>] <text>` | no | Prints the task directory                   |
+| `task create [--project <dir>] [--draft] [--auto] [--review] [--feature-branch] [--create-pr] [--attach <file>] <text>` | no | Prints the task directory                   |
 | `task show`, `task events`, `task log <task> [--sub-task <id>]`                 | no                    |                                                                |
 | `reply`, `start-all`, `clarify`, `draft …`, `sub-task describe`, `settings set` | no                    | Write files, the owner of the task picks the change up         |
 | `project delete`, `task delete`                                                 | no                    | Refuse running tasks                                           |
@@ -66,6 +66,7 @@ homes, projects and tasks for tests.
 | `stop <task> [--sub-task <id>] [--wait]`, `resume <task>`                       | —                     | Ask the owner of the task                                      |
 | `project clarify <project>`                                                     | yes                   | Foreground, starts the task of a new project too               |
 | `approve <task> [--tip <hash> --initial <hash>]`, `diff <task>`, `retry-merge <task>` | no              | Merge or feature branch follow the options of the task         |
+| `create-pr <task>`                                                              | while creating        | Creates the pull request of a finished task after a failure    |
 | `recover`                                                                       | no                    | Marks tasks of dead processes as interrupted                   |
 | `results <task>…`                                                               | no                    | JSON for performance runs                                      |
 | `serve --stdio`                                                                 | yes                   | Sidecar of the app, recovers interrupted tasks, merge queue    |

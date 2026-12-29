@@ -34,6 +34,8 @@ Commands:
       --auto=BOOL                        Starts sub-tasks without asking, defaults to the setting
       --review=BOOL                      Waits for a review before the merge, defaults to the setting
       --feature-branch=BOOL              Keeps a feature branch instead of merging, defaults to the setting
+      --create-pr=BOOL                   Pushes the feature branch and opens a GitHub pull request with gh, needs a
+                                         feature branch, defaults to the setting
       --attach FILE                      Attaches a file, repeatable
   task delete <task>                     Deletes a task that is not running
   draft describe <task> <text>           Changes the description of a draft
@@ -55,7 +57,8 @@ Commands:
   resume <task>                          Asks the process that runs a task to resume its stopped sub-tasks
   project clarify <project>              Writes or refreshes the spec of a project in the foreground
   diff <task> [--json]                   Changes of a task awaiting review
-  approve <task> [--tip H --initial H]   Merges a reviewed task or keeps its feature branch
+  approve <task> [--tip H --initial H]   Merges a reviewed task or keeps its feature branch, creates its pull request
+  create-pr <task>                       Creates the pull request of a finished task after a failure
   retry-merge <task>                     Retries the merge of a task waiting for a clean checkout
   recover                                Marks tasks whose process died as interrupted, prints those to resume
   serve --stdio                          Serves the desktop app: JSON requests on stdin, responses on stdout
@@ -63,8 +66,8 @@ Commands:
 A task is its directory or its id. A text of - is read from stdin. The home directory defaults to $CLARITY_HOME,
 then ~/.clarity. A reply, start-all or clarify reaches the process that runs the task, if any.
 
-Exit codes of run and project clarify: 0 done or awaiting review, 3 waiting for the user, 4 failed, 5 interrupted,
-6 waiting for a clean checkout. 1 is an error, 2 a wrong usage.
+Exit codes of run, approve, create-pr and project clarify: 0 done or awaiting review, 3 waiting for the user,
+4 failed, also only the pull request, 5 interrupted, 6 waiting for a clean checkout. 1 is an error, 2 a wrong usage.
 `
 
 type usageError struct{ message string }
