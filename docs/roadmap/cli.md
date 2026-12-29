@@ -1,0 +1,100 @@
+[Roadmap](roadmap.md)
+
+# Move the orchestration core into a Go CLI
+
+**Status** — Phase 1 done: read-only core and commands, no differences to the JS core on a real Clarity home.
+
+Testing orchestration today means testing the Electron app. Performance runs (create a task, let it work, merge it,
+measure, compare with a baseline) would need a UI testing framework as well. Running Clarity in a container without a
+display is not possible at all.
+
+Move everything below the IPC layer into a Go binary, `clarity`. The terminal, scripts, containers and benchmarks call
+it directly. The Electron app starts it as a long-lived sidecar and becomes a viewer.
+
+## Architecture
+
+```
+Electron renderer ──IPC──▶ main.js (thin proxy) ──JSON-RPC/stdio──▶ clarity serve
+                                                                      │
+terminal / container / bench ─────────────────────▶ clarity <command>─┤
+                                                                      ▼
+                                                     Go core ──▶ ~/.clarity files, git, claude
+```
+
+- Electron cannot import Go, so the core is shared through a process, not a library. Starting a process per IPC call
+  would be too slow for the board poll every second and could not own running `claude` processes, hence the sidecar.
+- `renderer/` and `preload.js` stay unchanged. `main.js` keeps the window and forwards each IPC channel to the RPC
+  method of the same name.
+- File formats under `~/.clarity` stay the same. Existing projects and tasks keep working.
+
+## Layout
+
+The Go module lives in `cli/`, next to `app/` and `skill/`.
+
+| Package                | Port of                             | Notes                                                                                   |
+|------------------------|-------------------------------------|-----------------------------------------------------------------------------------------|
+| `cmd/clarity`          | —                                   | Commands, stdlib `flag`                                                                 |
+| `internal/store`       | `store.js`                          | State files, tasks, projects, sub-tasks                                                 |
+| `internal/spec`        | `spec.js`                           |                                                                                         |
+| `internal/events`      | `events.js`                         |                                                                                         |
+| `internal/agentlog`    | `log.js`                            | Stream-json parsing, cost                                                               |
+| `internal/result`      | `result.js`                         |                                                                                         |
+| `internal/git`         | `git.js`, `environment.js`          | Calls the `git` binary                                                                  |
+| `internal/taskbranch`  | `task-branch.js`                    |                                                                                         |
+| `internal/runner`      | `agent.js`                          | Spawns `claude`, restart and stop state machine, `orchestrator.md` through `go:embed`   |
+| `internal/mergequeue`  | `merge-queue.js`                    | `fsnotify` plus a 5 second poll, ticked by `serve` and `run` instead of the board poll  |
+| `internal/rpc`         | IPC handlers of `main.js`           | Line-delimited JSON-RPC, method names equal the current IPC channels                    |
+
+The only planned dependency is `fsnotify`. `internal/doc` holds the lenient JSON accessors, `internal/fixture` writes
+homes, projects and tasks for tests.
+
+## Commands
+
+| Command                                                                         | Owns processes        | Purpose                                                        |
+|---------------------------------------------------------------------------------|-----------------------|----------------------------------------------------------------|
+| `projects`, `board`                                                             | no                    | Read state                                                     |
+| `project create <dir>`                                                          | until the spec is done |                                                               |
+| `task create --project <dir> [--draft] [--manual] [--feature-branch] <text>`    | no                    | Prints the task directory                                      |
+| `task show`, `task events`, `task log <task> [--sub-task <id>]`                 | no                    |                                                                |
+| `reply`, `start-all`, `clarify`, `draft …`, `delete …`                          | no                    | Write files, the owner of the task picks the change up         |
+| `run <task> [--wait] [--until review\|merged]`                                  | yes                   | Foreground, exit code per final status                         |
+| `stop <task> [--sub-task <id>]`                                                 | —                     | Asks the owner of the task to stop                             |
+| `approve <task> [--merge\|--pr]`, `diff <task>`                                 | no                    |                                                                |
+| `results <task>…`                                                               | no                    | JSON for performance runs                                      |
+| `serve --stdio`                                                                 | yes                   | Sidecar of the app, recovers interrupted tasks, merge queue    |
+
+## New parts
+
+| Part                                              | Why                                                                                     |
+|---------------------------------------------------|-----------------------------------------------------------------------------------------|
+| `run.lock` per task with pid and `flock`          | `serve` and a `run` from the terminal must never drive the same task                    |
+| Cross-process control file watched by the owner   | `stop` or `reply` from the terminal must reach a task that `serve` owns                 |
+| Signal handling, SIGTERM and SIGINT as `app-quit` | Replaces `stopAllAgents` on `will-quit`                                                 |
+| `--json` and meaningful exit codes                | Scripts and benchmarks                                                                  |
+
+## Phases
+
+Each phase ships with green tests.
+
+1. **Skeleton and read-only core.** `store` reads, `spec`, `events`, `agentlog`, `result`, `git`, and the read
+   commands. A temporary parity script compares `listProjects` of the JS core with `clarity board` on the same
+   `CLARITY_HOME`.
+2. **Writes.** Task and project creation, drafts, replies, settings, deletions. Port the rest of `store.test.js` and
+   `events.test.js`.
+3. **Runner.** `runner`, `taskbranch`, `mergequeue`, `run --wait`, lock, signals. Port `agent.test.js` and
+   `task-branch.test.js` case by case. The fake `claude` becomes a small Go program built by the tests.
+4. **Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core
+   and its tests, update `AGENTS.md` and `app/README.md`.
+5. **Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the
+   environment or a mounted configuration.
+6. **Bench.** A fixture repository and briefs (one card, a dependency chain, parallel cards, a stop during parallel
+   work). A script runs each brief several times with `run --wait --until merged`, collects `results`, and writes
+   `baseline.json`. Compare medians and ranges, see [orchestration](orchestration.md#establish-a-baseline).
+
+## Risks
+
+- The restart and stop logic of `agent.js` is subtle: `stopReason`, `sub-task-deletion`, requeued replies. Port its
+  tests before changing anything.
+- Phases 1 to 3 have two cores. Freeze features of the JS core until phase 4 or implement them twice.
+- The app has to bundle one binary per architecture.
+- The scheduler proposed in [orchestration](orchestration.md) moves to `internal/runner` in Go.

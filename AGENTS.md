@@ -1,10 +1,12 @@
 # Clarity
 
-Two parts in one repository:
+Three parts in one repository:
 
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
 - `app/`: Electron app that runs the `claude` CLI headless and shows its progress as a board. Plain CommonJS JavaScript,
   no bundler. The only runtime dependency is `marked`, loaded by the renderer from `node_modules`.
+- `cli/`: the orchestration core ported to Go, see [the plan](docs/roadmap/cli.md). Read-only so far. No runtime
+  dependencies beyond the standard library.
 
 ## Commands
 
@@ -19,6 +21,14 @@ npm start
 Tests use `node:test`, temporary directories and a fake `claude` executable: they need no login and spend no tokens.
 `npm start` works with the real `~/.clarity` and the real CLI. Set `CLARITY_HOME` to a temporary directory when trying
 things out.
+
+Run in `cli/`:
+
+```sh
+go test ./...
+go run ./cmd/clarity board
+node scripts/parity.js
+```
 
 ## App layout
 
@@ -40,6 +50,10 @@ things out.
 | `src/renderer/`       | UI without a framework, polls the board every second                      |
 
 ## Contracts to keep in sync
+
+- Go core: `cli/internal` mirrors the reading of `store.js`, `spec.js`, `events.js`, `log.js`, `result.js` and `git.js`.
+  A change to what these read or return needs the same change in Go and a green `cli/scripts/parity.js`. The Go core
+  keeps state and sub-task files as maps, because the JS core passes unknown fields through.
 
 - Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` and `TASK_STATE_PRIORITY` in
   `renderer/app.js`, the `<state>-icon` templates in `renderer/index.html`, the tables in `orchestrator.md`, and
