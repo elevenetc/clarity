@@ -1,8 +1,8 @@
 # Clarity CLI
 
 The orchestration core of Clarity as a Go binary, for the terminal, scripts, containers and benchmarks. Part of the
-[Clarity repository](../README.md). Work in progress, see the [plan](../docs/roadmap/cli.md): it reads and writes
-the files of the app, but does not run agents yet.
+[Clarity repository](../README.md). Work in progress, see the [plan](../docs/roadmap/cli.md): it runs agents in the
+foreground, the app does not use it yet.
 
 ## Run
 
@@ -12,7 +12,11 @@ Requires Go 1.25 or newer and git.
 go test ./...
 go run ./cmd/clarity projects
 go run ./cmd/clarity task show 20260102-030405-echo-service
+go run ./cmd/clarity run 20260102-030405-echo-service --until merged
 ```
+
+The tests build `internal/fakeclaude`, a stand-in for `claude` that follows a JSON script: they need no login and spend
+no tokens.
 
 `clarity` reads `$CLARITY_HOME`, then `~/.clarity`. `--home DIR` overrides both.
 
@@ -40,13 +44,30 @@ go run ./cmd/clarity task show 20260102-030405-echo-service
 | `sub-task describe <task> <id> <text>`        | Brief of a sub-task in To do                                 |
 | `reply <task> <sub-task> <kind> [<text>]`     | Replies to a sub-task                                        |
 | `start-all <task>`, `clarify <task>`          | Starts all sub-tasks in To do, asks to clarify again         |
+| `sub-task delete <task> <id>`                 | Deletes a sub-task and continues the agent with the others   |
+
+| Command                                       | Agent                                                        |
+|-----------------------------------------------|--------------------------------------------------------------|
+| `run <task> [--resume] [--until done\|merged]` | Runs the agent in the foreground until it stops for good, then merges, keeps the feature branch or leaves the task for review |
+| `stop <task> [--sub-task ID] [--wait]`        | Asks the process that runs the task to stop it or one sub-task |
+| `resume <task>`                               | Asks the process that runs the task to resume its stopped sub-tasks |
+| `project clarify <project>`                   | Writes or refreshes the project spec in the foreground       |
+| `diff <task>`, `approve <task>`               | Reviews and approves a task awaiting review                  |
+| `retry-merge <task>`                          | Retries a merge that waits for a clean checkout              |
+| `recover`                                     | Marks tasks whose process died as interrupted                |
+
+`run` and `project clarify` exit with 0 for a done task or one awaiting review, 3 when the agent waits for the user,
+4 for a failure, 5 for an interrupted run and 6 for a merge that waits for a clean checkout. Ctrl-C stops the agent
+like quitting the app: the next `run` resumes it. A second Ctrl-C ends the process at once.
 
 A task is its directory or its id. A text of `-` is read from stdin. The read commands but `projects` and `branch`
 print JSON. Exit code 1 is an error, 2 a wrong usage.
 
-The commands only write files. A running agent picks a reply up when its current run ends, an idle task when the app
-starts it. Until tasks get an owner lock, the CLI refuses to delete running tasks, and a write at the same moment as
-one of the app may get lost.
+The process that runs an agent holds `run.lock` in its directory, and follows the requests that other `clarity`
+processes leave in `requests/`. A reply, `start-all` or `clarify` restarts the agent there, like in the app. The app
+does not lock its tasks yet: the CLI refuses to run or delete a task with the status `running` that no `clarity`
+process owns, and a write at the same moment as one of the app may get lost. `clarity recover` marks such tasks as
+interrupted once the app is closed.
 
 ## Parity with the app
 

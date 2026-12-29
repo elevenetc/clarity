@@ -2,8 +2,8 @@
 
 # Move the orchestration core into a Go CLI
 
-**Status** — Phase 2 done: the core reads and writes like the JS core, no differences on a real Clarity home and in a
-write scenario. Agents do not run yet.
+**Status** — Phase 3 done: the CLI runs agents in the foreground, merges finished tasks and follows stop requests of
+other processes. The app still uses its own JS core.
 
 Testing orchestration today means testing the Electron app. Performance runs (create a task, let it work, merge it,
 measure, compare with a baseline) would need a UI testing framework as well. Running Clarity in a container without a
@@ -43,10 +43,11 @@ The Go module lives in `cli/`, next to `app/` and `skill/`.
 | `internal/git`         | `git.js`, `environment.js`          | Calls the `git` binary                                                                  |
 | `internal/taskbranch`  | `task-branch.js`                    |                                                                                         |
 | `internal/runner`      | `agent.js`                          | Spawns `claude`, restart and stop state machine, `orchestrator.md` through `go:embed`   |
-| `internal/mergequeue`  | `merge-queue.js`                    | `fsnotify` plus a 5 second poll, ticked by `serve` and `run` instead of the board poll  |
+| `internal/mergequeue`  | `merge-queue.js`                    | A 2 second poll of the waiting checkouts, used by `run --until merged` and later `serve` |
+| `internal/lock`        | —                                   | `run.lock` with `flock` in each task and project directory an agent runs for           |
 | `internal/rpc`         | IPC handlers of `main.js`           | Line-delimited JSON-RPC, method names equal the current IPC channels                    |
 
-The only planned dependency is `fsnotify`. `internal/doc` holds the lenient JSON accessors, `internal/fixture` writes
+No dependencies so far: the merge queue polls instead of using `fsnotify`. `internal/doc` holds the lenient JSON accessors, `internal/fixture` writes
 homes, projects and tasks for tests.
 
 ## Commands
@@ -58,10 +59,13 @@ homes, projects and tasks for tests.
 | `task create [--project <dir>] [--draft] [--auto] [--review] [--feature-branch] [--attach <file>] <text>` | no | Prints the task directory                   |
 | `task show`, `task events`, `task log <task> [--sub-task <id>]`                 | no                    |                                                                |
 | `reply`, `start-all`, `clarify`, `draft …`, `sub-task describe`, `settings set` | no                    | Write files, the owner of the task picks the change up         |
-| `project delete`, `task delete`, `sub-task delete`                              | no                    | Refuse running tasks. `sub-task delete` comes with the runner, it restarts the agent |
-| `run <task> [--wait] [--until review\|merged]`                                  | yes                   | Foreground, exit code per final status                         |
-| `stop <task> [--sub-task <id>]`                                                 | —                     | Asks the owner of the task to stop                             |
-| `approve <task> [--merge\|--pr]`, `diff <task>`                                 | no                    |                                                                |
+| `project delete`, `task delete`                                                 | no                    | Refuse running tasks                                           |
+| `sub-task delete <task> <id>`                                                   | while deleting        | Asks the owner, or deletes and continues the agent itself      |
+| `run <task> [--resume] [--until done\|merged] [--json]`                         | yes                   | Foreground, exit code per final status                         |
+| `stop <task> [--sub-task <id>] [--wait]`, `resume <task>`                       | —                     | Ask the owner of the task                                      |
+| `project clarify <project>`                                                     | yes                   | Foreground, starts the task of a new project too               |
+| `approve <task> [--tip <hash> --initial <hash>]`, `diff <task>`, `retry-merge <task>` | no              | Merge or feature branch follow the options of the task         |
+| `recover`                                                                       | no                    | Marks tasks of dead processes as interrupted                   |
 | `results <task>…`                                                               | no                    | JSON for performance runs                                      |
 | `serve --stdio`                                                                 | yes                   | Sidecar of the app, recovers interrupted tasks, merge queue    |
 
@@ -70,7 +74,7 @@ homes, projects and tasks for tests.
 | Part                                              | Why                                                                                     |
 |---------------------------------------------------|-----------------------------------------------------------------------------------------|
 | `run.lock` per task with pid and `flock`          | `serve` and a `run` from the terminal must never drive the same task                    |
-| Cross-process control file watched by the owner   | `stop` or `reply` from the terminal must reach a task that `serve` owns                 |
+| `requests/` per task, polled by the owner         | `stop`, `resume` or `reply` from the terminal must reach a task that another process owns |
 | Signal handling, SIGTERM and SIGINT as `app-quit` | Replaces `stopAllAgents` on `will-quit`                                                 |
 | `--json` and meaningful exit codes                | Scripts and benchmarks                                                                  |
 
@@ -83,8 +87,10 @@ Each phase ships with green tests.
    `CLARITY_HOME`.
 2. **Writes.** Task and project creation, drafts, replies, settings, deletions. Port the rest of `store.test.js` and
    `events.test.js`. The parity script also runs one write scenario through both cores.
-3. **Runner.** `runner`, `taskbranch`, `mergequeue`, `run --wait`, lock, signals. Port `agent.test.js` and
-   `task-branch.test.js` case by case. The fake `claude` becomes a small Go program built by the tests.
+3. **Runner.** `runner`, `taskbranch`, `mergequeue`, `run`, lock, signals. Port `agent.test.js` and
+   `task-branch.test.js` case by case. The fake `claude` becomes a small Go program built by the tests, `internal/fakeclaude`,
+   which follows a JSON script. The app does not lock its tasks yet: the CLI refuses tasks with the status `running`
+   that no clarity process owns.
 4. **Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core
    and its tests, update `AGENTS.md` and `app/README.md`.
 5. **Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the

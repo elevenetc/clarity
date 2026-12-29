@@ -45,6 +45,20 @@ func dispatch(e env, command string, args []string) error {
 		return startAll(e, args)
 	case "clarify":
 		return clarify(e, args)
+	case "run":
+		return runTask(e, args)
+	case "stop":
+		return stop(e, args)
+	case "resume":
+		return resume(e, args)
+	case "diff":
+		return diff(e, args)
+	case "approve":
+		return approve(e, args)
+	case "retry-merge":
+		return retryMerge(e, args)
+	case "recover":
+		return recoverInterrupted(e, args)
 	default:
 		return usagef("Unknown command: %s", command)
 	}

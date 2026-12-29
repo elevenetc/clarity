@@ -10,7 +10,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/doc"
 )
 
-func checkContainsNoSources(projectsDir, directory, kind string) error {
+func CheckContainsNoSources(projectsDir, directory, kind string) error {
 	realDirectory, err := filepath.EvalSymlinks(directory)
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func DeletableProjectDir(projectsDir, projectDir string) (string, error) {
 	if filepath.Dir(directory) != projects || !exists(StateFile(directory)) {
 		return "", fmt.Errorf("Not a project directory: %s", directory)
 	}
-	return directory, checkContainsNoSources(projectsDir, directory, "project")
+	return directory, CheckContainsNoSources(projectsDir, directory, "project")
 }
 
 func DeletableTaskDir(projectsDir, taskDir string) (string, error) {
@@ -45,7 +45,7 @@ func DeletableTaskDir(projectsDir, taskDir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return directory, checkContainsNoSources(projectsDir, directory, "task")
+	return directory, CheckContainsNoSources(projectsDir, directory, "task")
 }
 
 // removeDirectory retries, because processes started by a stopped agent may still write to its worktrees.
@@ -93,7 +93,7 @@ func DeletableSubTask(projectsDir, taskDir, subTaskID string) (doc.Doc, error) {
 		return nil, errors.New("Cannot delete the only sub-task of a task, delete the task instead")
 	}
 	if worktree, ok := subTask["worktreeDir"].(string); ok {
-		if err := checkContainsNoSources(projectsDir, worktree, "sub-task"); err != nil {
+		if err := CheckContainsNoSources(projectsDir, worktree, "sub-task"); err != nil {
 			return nil, err
 		}
 	}

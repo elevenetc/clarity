@@ -2,6 +2,7 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,3 +58,24 @@ func CurrentBranch(directory string) string {
 	}
 	return strings.TrimSpace(string(output))
 }
+
+// Run returns the output without trailing whitespace. Its error has the stderr of git, in the C locale.
+func Run(directory string, args ...string) (string, error) {
+	command := Command(directory, args...)
+	command.Env = append(command.Env, "LC_ALL=C")
+	var stderr strings.Builder
+	command.Stderr = &stderr
+	output, err := command.Output()
+	if err != nil {
+		return "", &CommandError{Message: fmt.Sprintf("Command failed: git %s\n%s", strings.Join(args, " "), strings.TrimSpace(stderr.String())), Err: err}
+	}
+	return strings.TrimRight(string(output), " \t\r\n"), nil
+}
+
+type CommandError struct {
+	Message string
+	Err     error
+}
+
+func (e *CommandError) Error() string { return e.Message }
+func (e *CommandError) Unwrap() error { return e.Err }

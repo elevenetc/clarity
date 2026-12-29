@@ -288,13 +288,18 @@ func RecordNewSubTasks(taskDir string, knownIDs []string) error {
 // RecoverInterrupted marks the projects and tasks that were running when their owner died, and returns the tasks to
 // resume: those stopped by quitting or crashing, not by the user.
 func RecoverInterrupted(projectsDir string) ([]string, error) {
+	return RecoverInterruptedExcept(projectsDir, func(string) bool { return false })
+}
+
+// RecoverInterruptedExcept leaves the projects and tasks alone that a living process still runs.
+func RecoverInterruptedExcept(projectsDir string, isRunning func(dir string) bool) ([]string, error) {
 	projects, err := ListProjects(projectsDir)
 	if err != nil {
 		return nil, err
 	}
 	var tasks []doc.Doc
 	for _, project := range projects {
-		if project["specStatus"] == "running" {
+		if project["specStatus"] == "running" && !isRunning(doc.Str(project, "dir")) {
 			if _, err := SetState(doc.Str(project, "dir"), doc.Doc{"specStatus": "interrupted"}); err != nil {
 				return nil, err
 			}
@@ -302,7 +307,7 @@ func RecoverInterrupted(projectsDir string) ([]string, error) {
 		tasks = append(tasks, ProjectTasks(project)...)
 	}
 	for _, task := range tasks {
-		if task["status"] != "running" {
+		if task["status"] != "running" || isRunning(doc.Str(task, "dir")) {
 			continue
 		}
 		_, err := UpdateState(doc.Str(task, "dir"), func(state doc.Doc) doc.Doc {
@@ -319,6 +324,9 @@ func RecoverInterrupted(projectsDir string) ([]string, error) {
 	resumed := []string{}
 	for _, task := range tasks {
 		dir := doc.Str(task, "dir")
+		if isRunning(dir) {
+			continue
+		}
 		state, err := ReadState(dir)
 		if err != nil {
 			return nil, err

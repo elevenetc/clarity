@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
+	"github.com/elevenetc/clarity/cli/internal/lock"
+	"github.com/elevenetc/clarity/cli/internal/runner"
 	"github.com/elevenetc/clarity/cli/internal/store"
 )
 
@@ -70,20 +73,30 @@ func settingsSet(e env, args []string) error {
 	return store.UpdateSettings(e.home, change)
 }
 
-// checkNotRunning keeps the CLI away from tasks that an agent is working on, until tasks have an owner lock.
+// checkNotRunning keeps the CLI away from tasks that an agent is working on. The app does not lock the tasks it runs,
+// hence the check of the status too.
 func checkNotRunning(taskDir string) error {
 	state, err := store.ReadState(taskDir)
 	if err != nil {
 		return err
 	}
-	if state["status"] == "running" {
+	if state["status"] == "running" || lock.Holder(taskDir) != 0 {
 		return fmt.Errorf("Task is running, stop it first: %s", taskDir)
+	}
+	return nil
+}
+
+// notifyOwner starts or restarts the agent if a clarity process owns the task, like the app does after a reply.
+func notifyOwner(taskDir string) error {
+	if err := runner.Send(taskDir, runner.Request{Action: "start"}); err != nil && !errors.Is(err, runner.ErrNoOwner) {
+		return err
 	}
 	return nil
 }
 
 func project(e env, args []string) error {
 	return subcommand(args, "project", map[string]func([]string) error{
+		"clarify": func(args []string) error { return clarifyProject(e, args) },
 		"create": func(args []string) error {
 			if err := expectArgs(args, "<dir>"); err != nil {
 				return err
@@ -265,6 +278,14 @@ func subTask(e env, args []string) error {
 				return store.DescribeSubTask(taskDir, rest[0], text)
 			})
 		},
+		"delete": func(args []string) error {
+			if err := expectArgs(args, "<task>", "<id>"); err != nil {
+				return err
+			}
+			return withTask(e, args, 2, "<task> <id>", func(taskDir string, rest []string) error {
+				return deleteSubTask(e, taskDir, rest[0])
+			})
+		},
 	})
 }
 
@@ -274,8 +295,10 @@ func reply(e env, args []string) error {
 		if err != nil {
 			return err
 		}
-		_, err = store.AddReply(taskDir, store.Reply{SubTaskID: rest[0], Kind: rest[1], Text: text}, store.NowMs())
-		return err
+		if _, err := store.AddReply(taskDir, store.Reply{SubTaskID: rest[0], Kind: rest[1], Text: text}, store.NowMs()); err != nil {
+			return err
+		}
+		return notifyOwner(taskDir)
 	})
 }
 
@@ -284,8 +307,10 @@ func startAll(e env, args []string) error {
 		return err
 	}
 	return withTask(e, args, 1, "<task>", func(taskDir string, _ []string) error {
-		_, err := store.StartAll(taskDir)
-		return err
+		if _, err := store.StartAll(taskDir); err != nil {
+			return err
+		}
+		return notifyOwner(taskDir)
 	})
 }
 
@@ -294,7 +319,9 @@ func clarify(e env, args []string) error {
 		return err
 	}
 	return withTask(e, args, 1, "<task>", func(taskDir string, _ []string) error {
-		_, err := store.RequestClarification(taskDir, store.NowMs())
-		return err
+		if _, err := store.RequestClarification(taskDir, store.NowMs()); err != nil {
+			return err
+		}
+		return notifyOwner(taskDir)
 	})
 }

@@ -5,8 +5,8 @@ Three parts in one repository:
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
 - `app/`: Electron app that runs the `claude` CLI headless and shows its progress as a board. Plain CommonJS JavaScript,
   no bundler. The only runtime dependency is `marked`, loaded by the renderer from `node_modules`.
-- `cli/`: the orchestration core ported to Go, see [the plan](docs/roadmap/cli.md). Reads and writes the files of the
-  app, does not run agents yet. No runtime dependencies beyond the standard library.
+- `cli/`: the orchestration core ported to Go, see [the plan](docs/roadmap/cli.md). Runs agents in the foreground, the
+  app does not use it yet. No runtime dependencies beyond the standard library.
 
 ## Commands
 
@@ -51,8 +51,10 @@ node scripts/parity.js
 
 ## Contracts to keep in sync
 
-- Go core: `cli/internal` mirrors `store.js`, `spec.js`, `events.js`, `log.js`, `result.js` and `git.js`. A change to
-  what these read, write or return needs the same change in Go and a green `cli/scripts/parity.js`. The Go core
+- Go core: `cli/internal` mirrors `store.js`, `spec.js`, `events.js`, `log.js`, `result.js`, `git.js`, `agent.js`
+  (`runner`), `task-branch.js` and `merge-queue.js`. A change to these needs the same change in Go, its tests ported, and a
+  green `cli/scripts/parity.js`. `cli/internal/runner/orchestrator.md` is a copy of `src/orchestrator.md`, a Go test
+  fails when they differ. The Go core
   keeps state and sub-task files as maps, because the JS core passes unknown fields through.
 
 - Sub-task states: `SUB_TASK_STATES` and `REPLY_KINDS` in `store.js`, `COLUMNS` and `TASK_STATE_PRIORITY` in
@@ -103,6 +105,8 @@ node scripts/parity.js
 - IPC channels: `main.js` and `preload.js`.
 - Log format: `agent.js` writes the `claude` event stream to `agent.log`, `log.js` parses it. Subagents are matched to
   sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
+- `run.lock` and `requests/` in task and project directories belong to the CLI: the process that runs the agent holds
+  the lock and follows the requests of other processes.
 - `state.json`, `events.jsonl` and `attachments/` are written only by the app, `sub-task-*.json`, `title.txt`, `branch-name.txt` and
   `new-project.json` only by the agent. There are two exceptions: the app changes the `description` of a `todo` sub-task,
   and it removes the file of a sub-task the user deletes and its id from `dependsOn` of the others.
