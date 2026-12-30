@@ -86,7 +86,7 @@ trace.
 1. **TRACE-1** Done: the `trace` package, `ReadPlannerRuns`, `ReadWorkerRuns` and `ReadSubagents` in `agentlog`, and
    `clarity trace <task>`.
 2. **TRACE-2** Done: the `decisions` field in the worker result and `worker.md`, read into the trace.
-3. **TRACE-3** An IPC channel for the trace (`rpc`, `preload.js`, `CORE_CHANNELS`) and the timeline in the **Result**
-   tab.
+3. **TRACE-3** Done: the `read-trace` channel and the **Timeline** of the **Result** tab, `renderTrace` in
+   `renderer/app.js`. A lane title opens the sub-task with its log; the planner has no log view of its own yet.
 
 The trace is also the input of [benchmarks](benchmarks.md).

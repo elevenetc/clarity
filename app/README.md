@@ -210,6 +210,14 @@ A summary above the list shows the total number of added and removed lines, the 
 The duration runs from the first start of a listed sub-task to the last end: parallel work counts once, idle time in
 between counts too. A commit of several sub-tasks counts once. Without any known value there is no summary.
 
+Once a task is completed, a **Timeline** below the list shows how it was built, from `clarity trace`. It has one lane
+for the planner and one per sub-task. Each bar is one run of the agent, hatched stretches are waits for your reply: in
+the lane of a sub-task for its questions and reviews, in the lane of the planner for questions about the spec. Hover
+over a bar for its duration, outcome, cost and tool calls. Below each lane are the time the agent worked, its tokens and
+cost, its tool calls with the failed ones, the checks of its last result, restarts and merge conflicts. Tasks from
+before workers show no tokens or cost per sub-task. **N decisions** lists the choices the worker declared, with why
+and the alternatives. Click the title of a lane to open the sub-task with its log.
+
 The **Result** tab of a project looks the same and is shown once at least one of its tasks is completed: all its
 sub-tasks are done, no agent works on it and no merge is pending. It lists the completed tasks, newest first, including those hidden by
 **Hide completed**. The entry of a task shows the totals of its own **Result** tab, including the cost, and its latest

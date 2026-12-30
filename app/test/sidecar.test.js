@@ -62,6 +62,15 @@ test('channels return the values and errors of the core', async () => {
   await assert.rejects(core.call('no-such-channel'), /Unknown method/)
 })
 
+test('the trace of a task has a lane for each sub-task', async () => {
+  const core = start()
+  const taskDir = await core.call('create-task', { description: 'Echo service', sourceDir, draft: true })
+  fs.writeFileSync(path.join(taskDir, 'sub-task-echo.json'), JSON.stringify({ title: 'Add echo', state: 'todo' }))
+  const trace = await core.call('read-trace', taskDir)
+  assert.deepEqual(trace.spans.map(({ id }) => id), ['task', 'planner', 'worker:echo'])
+  assert.equal(trace.spans.find(({ id }) => id === 'worker:echo').attrs.title, 'Add echo')
+})
+
 test('pasted files reach the core as their bytes', async () => {
   const core = start()
   const data = new Uint8Array(Buffer.from('pixels\u0000'))

@@ -27,6 +27,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/runner"
 	"github.com/elevenetc/clarity/cli/internal/store"
 	"github.com/elevenetc/clarity/cli/internal/taskbranch"
+	"github.com/elevenetc/clarity/cli/internal/trace"
 )
 
 // ShutdownTimeout bounds the wait for stopped agents at the end of the input.
@@ -432,6 +433,13 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 				return nil, err
 			}
 			return doc.Doc{"entries": entries, "cost": cost}, nil
+		},
+		"read-trace": func(p params) (any, error) {
+			dir, err := p.text(0)
+			if err != nil {
+				return nil, err
+			}
+			return trace.Read(dir)
 		},
 		"read-task-results": func(p params) (any, error) {
 			var dirs []string

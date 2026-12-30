@@ -116,7 +116,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
   projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the
   tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its
-  entry on the other two.
+  entry on the other two. `renderTrace` shows the trace of a completed task below its results, `TRACE_LANES` names the
+  lane spans of `trace`.
 - View of all projects: `ALL_PROJECTS` in `renderer/app.js` takes the place of a project directory in
   `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers

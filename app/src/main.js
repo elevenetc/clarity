@@ -11,7 +11,7 @@ const CORE_CHANNELS = [
   'board', 'retry-merge', 'settings', 'update-settings', 'read-current-branch', 'create-task', 'task-diff',
   'approve-task', 'create-pull-request', 'describe-draft', 'attach-to-draft', 'detach-from-draft', 'implement-draft',
   'create-project', 'delete-project', 'delete-task', 'delete-sub-task', 'read-spec', 'read-sub-task-log',
-  'read-sub-task-duration', 'read-task-events', 'read-results', 'read-task-results', 'describe-sub-task', 'reply',
+  'read-sub-task-duration', 'read-task-events', 'read-results', 'read-task-results', 'read-trace', 'describe-sub-task', 'reply',
   'start-all', 'clarify-task', 'resume', 'stop', 'stop-all', 'stop-sub-task', 'collapse',
 ]
 

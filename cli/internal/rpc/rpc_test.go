@@ -154,6 +154,21 @@ func TestDraftsGetPastedDataAsBase64(t *testing.T) {
 	}
 }
 
+func TestTraceOfATaskIsBuiltAndKept(t *testing.T) {
+	home := fixture.NewHome(t)
+	taskDir := home.Task(t, "Echo service", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), nil)
+	fixture.WriteSubTask(t, taskDir, "echo", doc.Doc{"title": "Add echo", "state": "done"})
+	c := serve(t, home)
+	value := c.must("read-trace", taskDir).(doc.Doc)
+	spans := doc.Objects(doc.List(value, "spans"))
+	if len(spans) != 3 || spans[2]["id"] != "worker:echo" {
+		t.Fatalf("trace %v", value)
+	}
+	if _, err := os.Stat(filepath.Join(taskDir, "trace.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func useFakeClaude(t *testing.T, home fixture.Home, steps ...doc.Doc) {
 	fake := filepath.Join(home.Root, "fake")
 	fixture.WriteJSON(t, filepath.Join(fake, "script.json"), doc.Doc{"steps": steps})

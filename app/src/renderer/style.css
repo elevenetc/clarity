@@ -388,6 +388,26 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 .result .added { color: var(--success); }
 .result .removed { color: var(--error); }
 
+.trace { margin-top: 24px; }
+.trace-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: 13px; }
+.trace-title small { color: var(--muted); font-weight: normal; }
+.trace ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lane { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; gap: 6px 12px; padding: 9px 14px; border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); }
+.lane-title { overflow: hidden; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+button.lane-title { cursor: pointer; }
+button.lane-title:hover { color: var(--accent); }
+.track { position: relative; height: 14px; border-radius: 4px; background: var(--hover); }
+.track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.track .run { background: var(--accent); }
+.lane.planner .track .run { background: var(--sub); }
+.track .wait { background: repeating-linear-gradient(135deg, var(--attention) 0 3px, transparent 3px 6px); opacity: 0.6; }
+.lane .numbers { display: flex; flex-wrap: wrap; grid-column: 2; gap: 4px 14px; color: var(--muted); font-size: 12px; }
+.decisions { grid-column: 2; font-size: 12px; }
+.decisions summary { color: var(--muted); cursor: pointer; }
+.decisions ul { margin: 6px 0 0; padding-left: 18px; }
+.decisions li { margin: 4px 0; }
+.decisions small { display: block; color: var(--muted); }
+
 #tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; flex: none; height: 0; padding: 0 16px; }
 #tab-actions button { margin-bottom: 12px; }
 #tab-actions button:disabled { pointer-events: none; }

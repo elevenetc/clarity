@@ -99,6 +99,7 @@ let manualTab = null
 let spec = null
 let taskEvents = null
 let results = null
+let trace = null
 let projectRead = null
 let sourceBranch = null
 let openTaskDir = null
@@ -1056,9 +1057,108 @@ function shownResults(project) {
 
 function renderResults(view, project) {
   const shown = results && shownResults(project)
-  renderIfChanged('results', [view.dir, shown], () =>
-    byId('result').replaceChildren(...(shown ? [...renderSummary(shown.summary), element('ol', {}, ...shown.entries.map(renderResult))] : [])),
+  const task = selectedTask(project)
+  const shownTrace = task && trace?.value
+  renderIfChanged('results', [view.dir, shown, shownTrace, task?.subTasks], () =>
+    byId('result').replaceChildren(
+      ...(shown ? [...renderSummary(shown.summary), element('ol', {}, ...shown.entries.map(renderResult))] : []),
+      ...(shownTrace ? renderTrace(task, shownTrace) : []),
+    ),
   )
+}
+
+const TRACE_LANES = ['planner', 'worker']
+
+const formatTokens = (count) => (count >= 1e6 ? `${(count / 1e6).toFixed(1)}M` : count >= 1e3 ? `${Math.round(count / 1e3)}k` : `${count}`)
+
+const tokenCount = (tokens) => (tokens ? tokens.input + tokens.output + tokens.cacheRead + tokens.cacheCreation : null)
+
+const toolCallCount = (attrs) => sumOf(Object.values(attrs.toolCalls ?? {}))
+
+function spanText(span) {
+  const { attrs } = span
+  const parts = []
+  if (span.start && span.end) parts.push(formatDuration(span.end - span.start))
+  if (span.name === 'wait') parts.unshift(`Waiting for the user (${attrs.reason})`)
+  if (attrs.outcome) parts.push(attrs.outcome)
+  if (attrs.cost != null) parts.push('$' + attrs.cost.toFixed(2))
+  if (attrs.toolCalls) parts.push(`${toolCallCount(attrs)} tool calls, ${attrs.failedToolCalls} failed`)
+  return parts.join(' · ')
+}
+
+function traceBar(span, root, className) {
+  const width = root.end - root.start
+  const left = ((span.start - root.start) / width) * 100
+  const right = ((span.end - root.start) / width) * 100
+  const style = `left: ${left}%; width: max(2px, ${right - left}%)`
+  return element('span', { className, title: spanText(span), style })
+}
+
+function laneNumbers(attrs) {
+  const numbers = element('div', { className: 'numbers' })
+  const add = (text, title) => numbers.append(element('span', { textContent: text, title }))
+  add(formatDuration(attrs.agentMs), 'Time the agent worked')
+  const tokens = tokenCount(attrs.tokens)
+  if (tokens !== null) add(formatTokens(tokens), `Tokens: ${attrs.tokens.input} in, ${attrs.tokens.output} out, ${attrs.tokens.cacheRead} cache read, ${attrs.tokens.cacheCreation} cache write`)
+  if (attrs.cost != null) add('$' + attrs.cost.toFixed(2), 'Cost')
+  const failed = attrs.failedToolCalls ? ` (${attrs.failedToolCalls} failed)` : ''
+  const tools = Object.entries(attrs.toolCalls ?? {}).map(([name, count]) => `${name}: ${count}`).join('\n')
+  add(`${toolCallCount(attrs)} tools${failed}`, tools || 'No tool calls')
+  const checks = attrs.checks ?? []
+  if (checks.length) {
+    const passed = checks.filter((check) => check.passed).length
+    add(`${passed}/${checks.length} checks`, checks.map(({ command, passed }) => `${passed ? '✓' : '✗'} ${command}`).join('\n'))
+  }
+  if (attrs.restarts) add(`${attrs.restarts} restarts`, 'Times the worker was started again')
+  if (attrs.conflicts) add(`${attrs.conflicts} conflicts`, 'Merges into the task branch that conflicted')
+  return numbers
+}
+
+function renderDecisions(decisions) {
+  if (!decisions?.length) return []
+  const items = decisions.map(({ what, why, alternatives }) =>
+    element(
+      'li',
+      {},
+      element('strong', { textContent: what }),
+      ...(why ? [element('span', { textContent: ` — ${why}` })] : []),
+      ...(alternatives.length ? [element('small', { textContent: `Instead of ${alternatives.join(', ')}` })] : []),
+    ),
+  )
+  const label = decisions.length === 1 ? '1 decision' : `${decisions.length} decisions`
+  return [element('details', { className: 'decisions' }, element('summary', { textContent: label }), element('ul', {}, ...items))]
+}
+
+function renderLane(task, lane, spans, root) {
+  const subTask = task.subTasks.find(({ id }) => id === lane.attrs.subTaskId)
+  const title = lane.name === 'planner' ? 'Planner' : lane.attrs.title ?? lane.attrs.subTaskId
+  const label = subTask
+    ? element('button', { type: 'button', className: 'lane-title', textContent: title, title: `Open ${title} with its log`, onclick: () => openSubTask(task, subTask) })
+    : element('span', { className: 'lane-title', textContent: title, title })
+  const runs = spans.filter(({ parentId, start, end }) => parentId === lane.id && start && end)
+  const waits = spans.filter(({ name, attrs, start, end }) =>
+    name === 'wait' && start && end && (attrs.subTaskId ?? null) === (lane.attrs.subTaskId ?? null))
+  const track = element('div', { className: 'track' }, ...waits.map((wait) => traceBar(wait, root, 'wait')), ...runs.map((run) => traceBar(run, root, 'run')))
+  return element('li', { className: `lane ${lane.name}` }, label, track, laneNumbers(lane.attrs), ...renderDecisions(lane.attrs.decisions))
+}
+
+function traceSummary(root) {
+  const total = `${formatDuration(root.end - root.start)} in total`
+  return root.attrs.waitMs ? `${total}, ${formatDuration(root.attrs.waitMs)} waiting for you` : total
+}
+
+function renderTrace(task, { spans }) {
+  const root = spans.find(({ id }) => id === 'task')
+  if (!root?.start || !root.end || root.end <= root.start) return []
+  const lanes = spans.filter((lane) =>
+    lane.parentId === root.id && TRACE_LANES.includes(lane.name) && (lane.name === 'worker' || spans.some(({ parentId }) => parentId === lane.id)))
+  const heading = element(
+    'h3',
+    { className: 'trace-title' },
+    'Timeline',
+    element('small', { textContent: traceSummary(root) }),
+  )
+  return [element('section', { className: 'trace' }, heading, element('ol', {}, ...lanes.map((lane) => renderLane(task, lane, spans, root))))]
 }
 
 // The agent logs of all completed tasks are too large to read them on every refresh.
@@ -1095,6 +1195,7 @@ function render() {
   if (spec?.dir !== view.dir) spec = null
   if (taskEvents?.dir !== view.dir) taskEvents = null
   if (results?.dir !== view.dir) results = null
+  if (trace?.dir !== view.dir) trace = null
   if (sourceBranch?.dir !== view.dir) sourceBranch = null
   renderHeader(view)
   renderTabs(view)
@@ -1133,16 +1234,20 @@ async function refresh() {
   const project = projectInView()
   const showsResults = currentTab(selectedView(project)) === 'result'
   if (!showsResults) projectRead = null
-  const [specFile, events, summary, branch] = await Promise.all([
+  const task = selectedTask(project)
+  const showsTrace = showsResults && task && isCompleted(task)
+  const [specFile, events, summary, branch, taskTrace] = await Promise.all([
     dir && !isAllProjects && window.clarity.readSpec(dir),
     selectedTaskDir && window.clarity.readTaskEvents(selectedTaskDir),
     showsResults && (selectedTaskDir ? window.clarity.readResults(dir) : readProjectResults(isAllProjects ? projects : [project])),
     selectedProjectDir && !isAllProjects && window.clarity.readCurrentBranch(project?.path),
+    showsTrace && window.clarity.readTrace(dir),
   ])
   if (dir !== selectedDir()) return
   spec = { dir, file: specFile }
   taskEvents = events && { dir, events }
   if (summary) results = { dir, ...summary }
+  trace = taskTrace ? { dir, value: taskTrace } : null
   sourceBranch = branch && { dir, name: branch }
   render()
   await refreshSubTask()
