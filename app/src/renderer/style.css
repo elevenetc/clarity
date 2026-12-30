@@ -421,6 +421,12 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 .track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
 .track .run { background: var(--accent); }
 .lane.planner .track .run { background: var(--sub); }
+.track .gap { border-radius: 0; background: repeating-linear-gradient(90deg, var(--sub) 0 1px, transparent 1px 3px); opacity: 0.35; }
+.trace-hint { position: fixed; inset: auto; margin: 0; max-width: 300px; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--surface-raised); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 4px 16px #0000004d; pointer-events: none; }
+.trace-hint section + section { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.trace-hint strong { display: block; margin-bottom: 2px; }
+.trace-hint div { color: var(--sub); }
+.trace-hint p { margin: 4px 0 0; color: var(--muted); }
 .track .wait { background: repeating-linear-gradient(135deg, var(--attention) 0 3px, transparent 3px 6px); opacity: 0.6; }
 .decisions { font-size: 12px; }
 .decisions summary { color: var(--muted); cursor: pointer; }

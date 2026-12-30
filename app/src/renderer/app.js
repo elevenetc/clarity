@@ -1196,24 +1196,93 @@ function failedText({ failedToolCalls = 0, minorFailedToolCalls = 0 }) {
   return [failed && `${failed} failed`, minorFailedToolCalls && `${minorFailedToolCalls} minor`].filter(Boolean).join(', ')
 }
 
-function spanText(span) {
-  const { attrs } = span
-  const parts = []
-  if (span.start && span.end) parts.push(formatDuration(span.end - span.start))
-  if (span.name === 'wait') parts.unshift(`Waiting for the user (${attrs.reason})`)
-  if (attrs.outcome) parts.push(attrs.outcome)
-  if (attrs.cost != null) parts.push('$' + attrs.cost.toFixed(2))
-  if (attrs.toolCalls) parts.push(`${toolCallCount(attrs)} tool calls, ${failedText(attrs) || 'none failed'}`)
-  return parts.join(' · ')
+// Why the task or a sub-task waited, by the `reason` of a wait. A wait after the planner ends with the user's reply.
+const WAIT_NOTES = {
+  planner: ({ reply }) => reply === 'start'
+    ? 'The planner was done. The task waited until you started the sub-tasks with Implement.'
+    : 'The planner was done. The task waited for your reply.',
+  clarify: () => 'The sub-task waited in Clarify for your answer.',
+  question: () => 'The worker asked a question and waited for your answer.',
+  review: ({ subTaskId }) => subTaskId ? 'The sub-task waited for your review.' : 'All sub-tasks were done. The task waited for your review before the merge.',
+  merge: () => 'All sub-tasks were done. The merge waited for a clean target branch.',
 }
 
-function traceBar(span, root, className) {
-  const width = root.end - root.start
-  const left = ((span.start - root.start) / width) * 100
-  const right = ((span.end - root.start) / width) * 100
-  const style = `left: ${left}%; width: max(2px, ${right - left}%)`
-  return element('span', { className, title: spanText(span), style })
+const waitNote = (attrs) => WAIT_NOTES[attrs.reason]?.(attrs) ?? 'The task waited for you.'
+
+function runHint(span, lane) {
+  const { attrs } = span
+  const facts = [
+    attrs.outcome && `Outcome: ${attrs.outcome}`,
+    attrs.cost != null && `Cost: $${attrs.cost.toFixed(2)}`,
+    attrs.toolCalls && `${toolCallCount(attrs)} tool calls, ${failedText(attrs) || 'none failed'}`,
+  ].filter(Boolean)
+  const note = lane.name === 'planner' ? 'The planner worked on the spec and the sub-tasks.' : 'The agent worked on this sub-task.'
+  return { title: `${lane.name === 'planner' ? 'Planner run' : 'Worker run'} · ${formatDuration(span.end - span.start)}`, facts, note }
 }
+
+const waitHint = (span) => ({ title: `Waiting for you · ${formatDuration(span.end - span.start)}`, facts: [], note: waitNote(span.attrs) })
+
+const gapHint = (gap) => ({
+  title: `Break · ${formatDuration(gap.end - gap.start)}`,
+  facts: gap.reason ? [waitNote(gap)] : [],
+  note: 'No agent ran. Drawn narrow, not counted in the totals.',
+})
+
+// Gaps of the trace, the periods without any agent run, take a narrow fixed share of the track each, so that the
+// waits of the user do not squeeze the work.
+function traceScale(root) {
+  const gaps = (root.attrs?.gaps ?? []).filter(({ start, end }) => end > start)
+  const gapMs = sumOf(gaps.map(({ start, end }) => end - start))
+  const activeMs = root.end - root.start - gapMs
+  const share = Math.min(0.02, 0.2 / Math.max(gaps.length, 1))
+  if (!gaps.length || activeMs <= 0) return { gaps: [], at: (time) => ((time - root.start) / (root.end - root.start)) * 100 }
+  const breakMs = (activeMs * share) / (1 - share * gaps.length)
+  const total = activeMs + breakMs * gaps.length
+  const at = (time) => {
+    let shown = time - root.start
+    for (const { start, end } of gaps) {
+      if (time >= end) shown -= end - start - breakMs
+      else if (time > start) shown -= (time - start) * (1 - breakMs / (end - start))
+    }
+    return (Math.min(Math.max(shown, 0), total) / total) * 100
+  }
+  return { gaps, at }
+}
+
+function traceBar(span, scale, className, hint) {
+  const left = scale.at(span.start)
+  const right = scale.at(span.end)
+  const style = `left: ${left}%; width: max(2px, ${right - left}%)`
+  return element('span', { className, style, traceHint: hint })
+}
+
+// One popup for all bars of the timeline, in the top layer, so that the cards do not clip it.
+const traceHint = element('div', { className: 'trace-hint', popover: 'manual', role: 'tooltip' })
+document.body.append(traceHint)
+
+// Bars overlap where a wait lies in a break, the popup explains each bar under the pointer.
+function showTraceHint(bars, pointerX) {
+  const waitShown = bars.some((bar) => bar.classList.contains('wait'))
+  traceHint.replaceChildren(...bars.map(({ traceHint: { title, facts, note }, classList }) => element(
+    'section',
+    {},
+    element('strong', { textContent: title }),
+    ...(waitShown && classList.contains('gap') ? [] : facts).map((fact) => element('div', { textContent: fact })),
+    element('p', { textContent: note }),
+  )))
+  traceHint.showPopover()
+  const box = bars[0].closest('.track').getBoundingClientRect()
+  const left = Math.min(Math.max(8, pointerX - traceHint.offsetWidth / 2), innerWidth - traceHint.offsetWidth - 8)
+  const below = box.bottom + 6 + traceHint.offsetHeight < innerHeight
+  traceHint.style.left = `${left}px`
+  traceHint.style.top = `${below ? box.bottom + 6 : box.top - 6 - traceHint.offsetHeight}px`
+}
+
+document.addEventListener('mousemove', ({ clientX, clientY }) => {
+  const bars = document.elementsFromPoint(clientX, clientY).filter((node) => node.traceHint)
+  if (bars.length) showTraceHint(bars, clientX)
+  else if (traceHint.matches(':popover-open')) traceHint.hidePopover()
+})
 
 const tokensTitle = ({ input, output, cacheRead, cacheCreation }) =>
   `Tokens: ${input} in, ${output} out, ${cacheRead} cache read, ${cacheCreation} cache write`
@@ -1256,7 +1325,7 @@ function renderFailedTools(failedTools) {
   return [element('details', { className: `failed-tools${real ? ' has-errors' : ''}` }, element('summary', { textContent: label }), element('ul', {}, ...items))]
 }
 
-function renderLane(task, lane, spans, root, entry) {
+function renderLane(task, lane, spans, scale, entry) {
   const { attrs } = lane
   const subTask = task.subTasks.find(({ id }) => id === attrs.subTaskId)
   const title = lane.name === 'planner' ? 'Planner' : entry?.title ?? attrs.title ?? attrs.subTaskId
@@ -1273,7 +1342,13 @@ function renderLane(task, lane, spans, root, entry) {
   const runs = spans.filter(({ parentId, start, end }) => parentId === lane.id && start && end)
   const waits = spans.filter(({ name, attrs: waitAttrs, start, end }) =>
     name === 'wait' && start && end && (waitAttrs.subTaskId ?? null) === (attrs.subTaskId ?? null))
-  const track = element('div', { className: 'track' }, ...waits.map((wait) => traceBar(wait, root, 'wait')), ...runs.map((run) => traceBar(run, root, 'run')))
+  const track = element(
+    'div',
+    { className: 'track' },
+    ...scale.gaps.map((gap) => traceBar(gap, scale, 'gap', gapHint(gap))),
+    ...waits.map((wait) => traceBar(wait, scale, 'wait', waitHint(wait))),
+    ...runs.map((run) => traceBar(run, scale, 'run', runHint(run, lane))),
+  )
   const body = element('div', { className: 'lane-body' }, track, ...laneNotes(attrs), ...renderFailedTools(attrs.failedTools), ...renderDecisions(attrs.decisions))
   return element('li', { className: `lane ${lane.name}` }, head, body)
 }
@@ -1285,7 +1360,8 @@ function renderTrace(task, { spans }, entries) {
   const lanes = spans.filter((lane) =>
     lane.parentId === root.id && TRACE_LANES.includes(lane.name) && (lane.name === 'worker' || spans.some(({ parentId }) => parentId === lane.id)))
   const entryOf = (lane) => lane.name === 'worker' ? entries.find(({ id }) => id === lane.attrs.subTaskId) : undefined
-  const items = lanes.map((lane) => renderLane(task, lane, spans, root, entryOf(lane)))
+  const scale = traceScale(root)
+  const items = lanes.map((lane) => renderLane(task, lane, spans, scale, entryOf(lane)))
   const entryIds = new Set(lanes.map(entryOf).filter(Boolean).map(({ id }) => id))
   return { elements: [element('section', { className: 'trace' }, element('ol', {}, ...items))], entryIds }
 }

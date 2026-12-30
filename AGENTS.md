@@ -129,7 +129,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   tab is opened, because the agent logs are large. `taskTotals` computes the totals of a task for its own tab and for its
   entry on the other two, its duration is `spentMs` of the results, `TaskSpentMs` in `result`: the time the planner and
   the workers ran. `renderTrace` shows the trace of a completed task below the totals and puts the result of each
-  sub-task in the head of its lane, `TRACE_LANES` names the lane spans of `trace`.
+  sub-task in the head of its lane. `traceScale` shrinks the `gaps` of the task span, the periods without any run, to
+  narrow breaks, `TRACE_LANES` names the lane spans of `trace`.
 - View of all projects: `ALL_PROJECTS` in `renderer/app.js` takes the place of a project directory in
   `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers

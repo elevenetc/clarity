@@ -267,6 +267,82 @@ func TestWaitsLastUntilTheReplyOfTheUser(t *testing.T) {
 	}
 }
 
+func TestStartingSubTasksEndsTheWaitAfterThePlanner(t *testing.T) {
+	taskDir := newTask(t)
+	fixture.WriteSubTask(t, taskDir, "echo", doc.Doc{"title": "Add echo", "state": "done"})
+	fixture.WriteSubTask(t, taskDir, "ping", doc.Doc{"title": "Add ping", "state": "done"})
+	fixture.UpdateState(t, taskDir, doc.Doc{"replies": []any{
+		doc.Doc{"kind": "start", "subTaskId": "echo", "at": at(100), "status": "handled"},
+		doc.Doc{"kind": "start", "subTaskId": "ping", "at": at(100.1), "status": "handled"},
+	}})
+	fixture.AppendEvents(t, taskDir,
+		event(1, "run-started", nil),
+		event(10, "run-finished", nil),
+		event(101, "run-started", nil),
+		event(120, "run-finished", nil),
+	)
+
+	trace := build(t, taskDir)
+	assertPeriod(t, spanOf(t, trace, "wait-1"), 10, 100)
+	assertAttrs(t, spanOf(t, trace, "wait-1"), doc.Doc{"reason": "planner", "reply": "start"})
+	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"waitMs": 90000.0})
+}
+
+func TestOverlappingWaitsCountOnce(t *testing.T) {
+	taskDir := newTask(t)
+	fixture.WriteSubTask(t, taskDir, "echo", doc.Doc{"title": "Add echo", "state": "todo"})
+	fixture.UpdateState(t, taskDir, doc.Doc{"replies": []any{
+		doc.Doc{"kind": "answer", "subTaskId": "echo", "text": "Port 8080", "at": at(40), "status": "handled"},
+	}})
+	fixture.AppendEvents(t, taskDir,
+		event(1, "run-started", nil),
+		event(9, "sub-task", doc.Doc{"subTaskId": "echo", "to": "clarify"}),
+		event(10, "run-finished", nil),
+		event(41, "run-started", nil),
+		event(42, "sub-task", doc.Doc{"subTaskId": "echo", "from": "clarify", "to": "todo"}),
+		event(50, "run-finished", nil),
+	)
+
+	trace := build(t, taskDir)
+	assertPeriod(t, spanOf(t, trace, "wait-1"), 9, 40)
+	assertPeriod(t, spanOf(t, trace, "wait-2"), 10, 40)
+	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"waitMs": 31000.0})
+}
+
+func TestQueuedMergeIsAWaitAndIdleTimeBecomesGaps(t *testing.T) {
+	taskDir := newTask(t)
+	fixture.WriteSubTask(t, taskDir, "echo", doc.Doc{"title": "Add echo", "state": "done"})
+	fixture.UpdateState(t, taskDir, doc.Doc{"replies": []any{
+		doc.Doc{"kind": "start", "subTaskId": "echo", "at": at(300), "status": "handled"},
+	}})
+	writeLog(t, filepath.Join(taskDir, "agent.log"), initAt(1, "planner"), resultAt(10, "planner", 0.5, nil))
+	writeLog(t, filepath.Join(taskDir, "workers", "echo.log"),
+		initAt(301, "worker"), resultAt(320, "worker", 0.5, nil),
+		initAt(330, "worker"), resultAt(400, "worker", 0.5, nil),
+	)
+	fixture.AppendEvents(t, taskDir,
+		event(1, "run-started", nil),
+		event(11, "run-finished", nil),
+		event(300.5, "run-started", nil),
+		event(300.5, "sub-task", doc.Doc{"subTaskId": "echo", "from": "todo", "to": "in_progress"}),
+		event(401, "sub-task", doc.Doc{"subTaskId": "echo", "from": "in_progress", "to": "done"}),
+		event(401, "all-done", nil),
+		event(401, "run-finished", nil),
+		event(402, "git", doc.Doc{"action": "merge-queued", "branch": "clarity-task/echo", "into": "main"}),
+		event(5000, "merge-triggered", nil),
+		event(5001, "git", doc.Doc{"action": "merged", "branch": "clarity-task/echo", "into": "main"}),
+	)
+
+	trace := build(t, taskDir)
+	assertPeriod(t, spanOf(t, trace, "wait-2"), 402, 5001)
+	assertAttrs(t, spanOf(t, trace, "wait-2"), doc.Doc{"reason": "merge", "action": "merged"})
+	assertPeriod(t, spanOf(t, trace, "task"), 1, 5001)
+	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"gaps": []any{
+		map[string]any{"start": at(10), "end": at(301), "reason": "planner", "reply": "start"},
+		map[string]any{"start": at(400), "end": at(5001), "reason": "merge", "reply": nil},
+	}})
+}
+
 func TestReadKeepsTheTraceUntilASourceChanges(t *testing.T) {
 	taskDir := newTask(t)
 	fixture.WriteSubTask(t, taskDir, "echo", doc.Doc{"title": "Add echo", "state": "done"})

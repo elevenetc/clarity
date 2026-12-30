@@ -4,6 +4,7 @@
 package trace
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,7 +22,7 @@ import (
 )
 
 // Version changes with the builder, so that older traces are rebuilt.
-const Version = 4
+const Version = 5
 
 // Span follows the shape of OpenTelemetry. Times are milliseconds, nil when unknown.
 type Span struct {
@@ -394,17 +395,37 @@ type wait struct {
 
 var waitingStates = []string{"clarify", "review"}
 
-// addWaits adds a span for each time the task or a sub-task waited for a reply of the user: from a worker question, a
-// sub-task in clarify or review, or the end of a planner run, to the reply. A wait that ends without a reply is not one.
-func (b *builder) addWaits(taskEvents []doc.Doc) float64 {
+// mergeKey keeps the wait for the final merge apart from those of the planner and the sub-tasks.
+const mergeKey = "\x00merge"
+
+var mergeEnds = []string{"merged", "feature-branch", "no-changes"}
+
+// addWaits adds a span for each time the task or a sub-task waited for the user: from a worker question, a sub-task in
+// clarify or review, or the end of a planner run, to the reply, and from a queued or reviewed final merge to the merge.
+// Any reply ends the wait after a planner run, because the user may answer it by starting sub-tasks. A wait that ends
+// without a reply is not one. It returns the time covered by at least one wait.
+func (b *builder) addWaits(taskEvents []doc.Doc, requireReview bool) float64 {
 	open := map[string]wait{}
-	openOnce := func(subTaskID string, at float64, reason string) {
-		if _, ok := open[subTaskID]; !ok {
-			open[subTaskID] = wait{at, reason}
+	openOnce := func(key string, at float64, reason string) {
+		if _, ok := open[key]; !ok {
+			open[key] = wait{at, reason}
 		}
 	}
-	waitMs := 0.0
+	var periods [][2]float64
 	count := 0
+	closeWait := func(key string, at float64, attrs doc.Doc) {
+		current, ok := open[key]
+		if !ok {
+			return
+		}
+		delete(open, key)
+		count++
+		attrs["reason"] = current.reason
+		b.add(fmt.Sprintf("wait-%d", count), "task", "wait", current.start, at, attrs)
+		if at > current.start {
+			periods = append(periods, [2]float64{current.start, at})
+		}
+	}
 	for _, event := range taskEvents {
 		at := doc.Num(event, "at")
 		subTaskID := doc.Str(event, "subTaskId")
@@ -423,24 +444,85 @@ func (b *builder) addWaits(taskEvents []doc.Doc) float64 {
 			openOnce("", at, "planner")
 		case "run-started":
 			delete(open, "")
+		case "all-done":
+			if requireReview {
+				openOnce(mergeKey, at, "review")
+			}
+		case "git":
+			action := doc.Str(event, "action")
+			if action == "merge-queued" {
+				openOnce(mergeKey, at, "merge")
+			} else if slices.Contains(mergeEnds, action) {
+				closeWait(mergeKey, at, doc.Doc{"action": action})
+			}
 		case "reply":
-			current, ok := open[subTaskID]
-			if !ok {
-				continue
-			}
-			delete(open, subTaskID)
-			count++
-			attrs := doc.Doc{"reason": current.reason, "reply": event["reply"]}
 			if subTaskID != "" {
-				attrs["subTaskId"] = subTaskID
+				closeWait(subTaskID, at, doc.Doc{"reply": event["reply"], "subTaskId": subTaskID})
 			}
-			b.add(fmt.Sprintf("wait-%d", count), "task", "wait", current.start, at, attrs)
-			if at > current.start {
-				waitMs += at - current.start
-			}
+			closeWait("", at, doc.Doc{"reply": event["reply"]})
 		}
 	}
-	return waitMs
+	return coveredMs(periods)
+}
+
+// coveredMs is the length of the union of the periods.
+func coveredMs(periods [][2]float64) float64 {
+	sorted := slices.Clone(periods)
+	slices.SortFunc(sorted, func(a, b [2]float64) int { return cmp.Compare(a[0], b[0]) })
+	total, end := 0.0, 0.0
+	for _, period := range sorted {
+		if period[1] <= end {
+			continue
+		}
+		total += period[1] - max(period[0], end)
+		end = period[1]
+	}
+	return total
+}
+
+// MinGapMs is the shortest time without any agent run that the timeline collapses.
+const MinGapMs = 30_000
+
+// gaps lists the periods of the task longer than MinGapMs in which no planner or worker ran, with the reason and the
+// reply of the wait that overlaps a gap the most, if any.
+func (b *builder) gaps(start, end float64) []any {
+	var runs [][2]float64
+	var waits []Span
+	for _, span := range b.spans {
+		if span.Start == nil || span.End == nil {
+			continue
+		}
+		switch span.Name {
+		case "run":
+			runs = append(runs, [2]float64{*span.Start, *span.End})
+		case "wait":
+			waits = append(waits, span)
+		}
+	}
+	slices.SortFunc(runs, func(a, b [2]float64) int { return cmp.Compare(a[0], b[0]) })
+	runs = append(runs, [2]float64{end, end})
+	gaps := []any{}
+	cursor := start
+	for _, run := range runs {
+		if run[0]-cursor >= MinGapMs {
+			gaps = append(gaps, gapOf(cursor, min(run[0], end), waits))
+		}
+		cursor = max(cursor, run[1])
+	}
+	return gaps
+}
+
+func gapOf(start, end float64, waits []Span) doc.Doc {
+	gap := doc.Doc{"start": start, "end": end}
+	longest := 0.0
+	for _, span := range waits {
+		overlap := min(end, *span.End) - max(start, *span.Start)
+		if overlap > longest {
+			longest = overlap
+			gap["reason"], gap["reply"] = span.Attrs["reason"], span.Attrs["reply"]
+		}
+	}
+	return gap
 }
 
 // Build derives the trace from the files of the task.
@@ -488,7 +570,7 @@ func Build(taskDir string) (Trace, error) {
 		}
 		all.add(lane)
 	}
-	waitMs := b.addWaits(taskEvents)
+	waitMs := b.addWaits(taskEvents, doc.Truthy(state["requireReview"]))
 
 	attrs := all.attrs()
 	attrs["title"], attrs["status"], attrs["waitMs"] = task["title"], task["status"], waitMs
@@ -503,6 +585,9 @@ func Build(taskDir string) (Trace, error) {
 		}
 	}
 	b.spans[0].Start, b.spans[0].End = timeOrNil(start), timeOrNil(end)
+	if start > 0 && end > start {
+		attrs["gaps"] = b.gaps(start, end)
+	}
 	return Trace{Version: Version, TaskID: doc.Str(state, "id"), Spans: b.spans}, nil
 }
 

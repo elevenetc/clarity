@@ -220,8 +220,10 @@ between counts too. A commit of several sub-tasks counts once. Without any known
 
 Once a task is completed, a **Timeline** below the list shows how it was built, from `clarity trace`. It has one lane
 for the planner and one per sub-task. Each bar is one run of the agent, hatched stretches are waits for your reply: in
-the lane of a sub-task for its questions and reviews, in the lane of the planner for questions about the spec. Hover
-over a bar for its duration, outcome, cost and tool calls. Below each lane are the time the agent worked, its tokens and
+the lane of a sub-task for its questions and reviews, in the lane of the planner for questions about the spec, for
+**Implement** and for a queued or reviewed merge. Stretches of at least 30 seconds in which no agent ran shrink to a
+narrow striped break, so that waiting does not squeeze the work: hover over it for how long it lasted and what it
+waited for. Hover over a bar for its duration, outcome, cost and tool calls. Below each lane are the time the agent worked, its tokens and
 cost, its tool calls with the failed ones, the checks of its last result, restarts and merge conflicts. Tasks from
 before workers show no tokens or cost per sub-task. **N failed tool calls** lists each failed call with its command or
 file and the lines of its error. A shell command that only exited with 1 without an error line, such as `grep` finding
