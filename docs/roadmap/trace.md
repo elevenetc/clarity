@@ -26,21 +26,31 @@ Everything except decisions can be derived from these files. Only the agent know
 
 ## Two layers
 
-**Derived trace.** The core builds `trace.json` from the logs, `events.jsonl`, `state.json` and the sub-task files once
-a run ends, and rebuilds it when one of them is newer than the trace. It is a tree of spans: run, planner sessions, one
-worker lane per sub-task with its sessions, tool calls grouped by kind. Tasks from before workers get the same lanes
-from their subagents in `agent.log`. Each span has a start, an end and attributes:
+**Derived trace.** The core builds `trace.json` from the logs, `events.jsonl`, `state.json` and the sub-task files when
+it is first read, and builds it again when one of them is newer than the trace or `trace.Version` changed. It is a
+tree of spans:
+
+| Span                        | Name      | Children                                                |
+|-----------------------------|-----------|---------------------------------------------------------|
+| `task`                      | `task`    | `planner`, `worker:<id>` per sub-task, `wait-<n>`       |
+| `planner`, `worker:<id>`    | lane      | `<lane>/run-<n>`, one per start of `claude`             |
+| `<lane>/run-<n>`            | `run`     | `<run>/tool:<name>`, one per tool, first to last call   |
+
+Tasks from before workers get the same lanes from their subagents in `agent.log`, without tokens and cost. Hook events
+written before the `init` event belong to the run that follows. Each span has a start, an end and attributes:
 
 | Attribute      | Source                                                                    |
 |----------------|---------------------------------------------------------------------------|
-| Tokens, cost   | `usage` and `total_cost_usd` of the last `result` of each session         |
+| Tokens, cost   | `usage` of the `result` of each run, `total_cost_usd` minus that of the previous run of the session |
 | Tool calls     | `tool_use` blocks by tool name, failed ones from `is_error` tool results  |
 | Checks         | `checks` of the worker result, no guessing from shell commands            |
 | Restarts       | `worker-started` with `resumed`                                           |
 | Merge conflicts| `conflicts` of `workers.<id>`                                             |
 
 Time spent waiting for the user is a separate span, not part of agent time: from a `worker-finished` with the outcome
-`question`, or the end of a planner run with open questions, to the matching reply.
+`question` or a sub-task moved to `clarify` or `review`, to the next reply for that sub-task, and from a
+`run-finished` to the next reply without a sub-task. A wait that no reply ends, such as the end of a finished task, is
+not one.
 
 Keep the span shape close to OpenTelemetry (`id`, `parentId`, `name`, `start`, `end`, `attrs`) so an export stays
 cheap. Because the trace is derived, it can be rebuilt for older tasks and after the builder changes.
@@ -64,16 +74,15 @@ trace.
 
 ## Constraints
 
-- The logs are large. Build the trace once per run and reread it only when it changes, as `readProjectResults` does for
-  results.
+- The logs are large. Build the trace once and read `trace.json` again until a source changes.
 - Keep all parsing of the `claude` stream in `agentlog`, so a format change or [another agent](agent-backends.md)
   touches one place. The `trace` package works on what `agentlog` returns.
 - `trace.json` is written only by the core, like `state.json` and `events.jsonl`.
 
 ## Steps
 
-1. **TRACE-1** A `trace` package that builds and caches `trace.json`, and `clarity trace <task>` that prints it. Go
-   tests on `fakeclaude` logs with timestamps, for both log layouts.
+1. **TRACE-1** Done: the `trace` package, `ReadPlannerRuns`, `ReadWorkerRuns` and `ReadSubagents` in `agentlog`, and
+   `clarity trace <task>`.
 2. **TRACE-2** The `decisions` field in the worker result, `validateWorkerResult` and `worker.md`, read into the trace.
 3. **TRACE-3** An IPC channel for the trace (`rpc`, `preload.js`, `CORE_CHANNELS`) and the timeline in the **Result**
    tab.

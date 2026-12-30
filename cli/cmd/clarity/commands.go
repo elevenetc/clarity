@@ -15,6 +15,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/git"
 	"github.com/elevenetc/clarity/cli/internal/result"
 	"github.com/elevenetc/clarity/cli/internal/store"
+	"github.com/elevenetc/clarity/cli/internal/trace"
 )
 
 func dispatch(e env, command string, args []string) error {
@@ -33,6 +34,8 @@ func dispatch(e env, command string, args []string) error {
 		return task(e, args)
 	case "results":
 		return results(e, args)
+	case "trace":
+		return readTrace(e, args)
 	case "project":
 		return project(e, args)
 	case "draft":
@@ -297,4 +300,19 @@ func results(e env, args []string) error {
 		dirs[i] = dir
 	}
 	return printJSON(e.stdout, result.ReadTasks(dirs))
+}
+
+func readTrace(e env, args []string) error {
+	if err := expectArgs(args, "<task>"); err != nil {
+		return err
+	}
+	dir, err := resolveTask(e, args[0])
+	if err != nil {
+		return err
+	}
+	value, err := trace.Read(dir)
+	if err != nil {
+		return err
+	}
+	return printJSON(e.stdout, value)
 }

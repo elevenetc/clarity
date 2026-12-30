@@ -33,6 +33,7 @@ no tokens.
 | `task log <task> [--sub-task ID]` | Log entries of the main agent or of the subagent of a sub-task |
 | `task duration <task> <sub-task>` | Milliseconds a sub-task spent in progress so far              |
 | `results <task>...`               | Commits, time and cost of the done sub-tasks                  |
+| `trace <task>`                    | Spans of the planner, the workers and the user waits, cached in `trace.json` |
 
 | Command                                       | Change                                                       |
 |-----------------------------------------------|--------------------------------------------------------------|

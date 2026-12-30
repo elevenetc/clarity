@@ -24,6 +24,7 @@ Commands:
   task log <task> [--sub-task ID]        Log entries of the main agent or of a sub-task, as JSON
   task duration <task> <sub-task>        Time a sub-task spent in progress so far, in milliseconds
   results <task>...                      Commits, time and cost of the done sub-tasks, as JSON
+  trace <task>                           Spans of the planner, the workers and the user waits, as JSON
 
   settings set <key>=<value>...          Changes settings, values are JSON or text
   project create <dir>                   Adds the project of a source directory, prints its directory

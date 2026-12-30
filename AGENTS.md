@@ -44,6 +44,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 | `cli/internal/events`         | Records the events of a task in `events.jsonl` and reads them                     |
 | `cli/internal/agentlog`       | Reads `agent.log` of the planner and `workers/<id>.log` of the workers            |
 | `cli/internal/result`         | Commits from git and time from the events of done sub-tasks, costs, live duration |
+| `cli/internal/trace`          | `trace.json`: spans of the planner, the workers, their runs and tools, user waits |
 | `cli/internal/taskbranch`     | Task branch and worktree, sub-task branches and their merges, the final merge     |
 | `cli/internal/mergequeue`     | Watches dirty target checkouts and retries queued task merges                     |
 | `cli/internal/schedule`      | Picks the sub-tasks that get a worker next: dependencies, mode, exclusive ones    |
@@ -121,7 +122,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers
   only the channels that need Electron: dialogs, the clipboard and opening files. Pasted files cross as base64.
 - Log format: the runner writes the `claude` event stream of the planner to `agent.log` and of each worker to
-  `workers/<id>.log`, `agentlog` parses them. Tasks from before workers have subagents in `agent.log`, matched to
+  `workers/<id>.log`, `agentlog` parses them. `trace` reads only what `agentlog` returns. Raise `trace.Version` when
+  the trace changes, so that cached `trace.json` files are built again. Tasks from before workers have subagents in `agent.log`, matched to
   sub-tasks by the worktree path in their prompt.
 - Driving a task: `advance` in `runner/drive.go` runs after every change. It applies worker results and the replies
   `start`, `resume`, `approve` and `changes`, each before marking it handled and only in the state it expects, so a
@@ -138,7 +140,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - `run.lock` and `requests/` in task and project directories: the process that runs the agent, the app or
   `clarity run`, holds the lock and follows the requests of the others. The app sends a request instead of acting
   itself when another process holds the lock.
-- `state.json`, `events.jsonl` and `attachments/` are written only by the core, `title.txt`, `branch-name.txt` and
+- `state.json`, `events.jsonl`, `trace.json` and `attachments/` are written only by the core, `title.txt`, `branch-name.txt` and
   `new-project.json` only by the planner. Sub-task files belong to the planner in `todo` and `clarify`, to the core in
   `in_progress`, `review` and `done`, see the table in `orchestrator.md`. The planner may move any sub-task to
   `clarify`, the core then stops its worker. The core also changes the `description` of a `todo` sub-task, and removes

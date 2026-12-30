@@ -71,6 +71,14 @@ func TestResultsListTheDoneSubTasks(t *testing.T) {
 	}
 }
 
+func TestTraceHasALaneForEachSubTask(t *testing.T) {
+	home, taskDir := newHome(t)
+	code, stdout, stderr := clarity(t, home.Root, "trace", filepath.Base(taskDir))
+	if code != 0 || !strings.Contains(stdout, `"id": "worker:echo"`) || !strings.Contains(stdout, `"id": "planner"`) {
+		t.Fatalf("code %d: %s%s", code, stdout, stderr)
+	}
+}
+
 func TestLogFlagMayFollowTheTask(t *testing.T) {
 	home, taskDir := newHome(t)
 	code, stdout, stderr := clarity(t, home.Root, "task", "log", filepath.Base(taskDir), "--sub-task", "echo")
@@ -81,7 +89,7 @@ func TestLogFlagMayFollowTheTask(t *testing.T) {
 
 func TestWrongUsageExitsWithTwo(t *testing.T) {
 	home, _ := newHome(t)
-	for _, args := range [][]string{{}, {"unknown"}, {"board", "extra"}, {"task"}, {"task", "show"}, {"results"}} {
+	for _, args := range [][]string{{}, {"unknown"}, {"board", "extra"}, {"task"}, {"task", "show"}, {"results"}, {"trace"}} {
 		if code, _, stderr := clarity(t, home.Root, args...); code != 2 || !strings.Contains(stderr, "Usage:") {
 			t.Fatalf("%v: code %d, %s", args, code, stderr)
 		}
