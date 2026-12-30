@@ -161,6 +161,7 @@ func (r *Runner) launchSubTask(taskDir string, task doc.Doc, subTaskID string) e
 		if err := store.UpdateSubTask(taskDir, subTaskID, doc.Doc{"state": "in_progress", "branch": branch, "worktree": worktree, "note": nil}); err != nil {
 			return err
 		}
+		r.recordChanges(taskDir)
 		if instruction == "" && doc.Truthy(worker["sessionId"]) {
 			instruction = "Continue the sub-task. Its description may have changed and now reads:\n\n" + jsText(subTask["description"]) +
 				"\n\nCheck the worktree first."

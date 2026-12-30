@@ -233,6 +233,7 @@ func TestSubTasksWithoutPrioritySortAfterOthersByID(t *testing.T) {
 func TestReadsTheRemovedStateWaitingAsTodo(t *testing.T) {
 	_, taskDir := newTask(t, nil)
 	fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "waiting", "dependsOn": []any{"b"}})
+	fixture.WriteSubTask(t, taskDir, "b", doc.Doc{"state": "todo"})
 	task := readTask(t, taskDir)
 	if store.TaskSubTasks(task)[0]["state"] != "todo" || len(store.TaskProblems(task)) != 0 {
 		t.Fatal("waiting")

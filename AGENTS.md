@@ -78,13 +78,16 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   the error in `note`. `ReadTask` in the store turns them into `stopped`.
 - Deleted sub-tasks: `deletedSubTasks` in `state.json` holds their ids for good. `buildMessage` names them in each message to
   a resumed session, `orchestrator.md` says what that means. `RemoveSubTask` in the store relies on the worktree path
-  `worktrees/<slug>`, never on the `worktree` field.
+  `worktrees/<slug>`, never on the `worktree` field. It also removes the worker log and `workers.<id>`, and the id from
+  `dependsOn` and `exclusiveWith` of the others.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `DescribeSubTask` in the store must allow it for the same
   sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
 - Sub-task popup: each refresh runs `renderSubTask` in `renderer/app.js` on the open popup. While `hasUnsavedInput` is
   true it updates only the state and the dates. Render new parts there, with `sub-task-` keys, which `openSubTask` clears.
+- Task problems: `ReadTask` adds missing dependencies and dependency cycles of sub-tasks that are not done, from
+  `schedule.Problems`, to `problems`. The renderer shows them with the other errors of the task.
 - Sub-task file fields: `orchestrator.md` defines them, the store, `schedule`, `result` and `renderer/app.js` read them.
   `exclusiveWith` keeps two sub-tasks from running at the same time.
   `questions` holds IDs of spec questions, `parseQuestions` in the store looks them up with `FindQuestion` of `spec`
@@ -92,7 +95,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   its branch is gone by then.
 - Task events: `events` and the runner define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
-  sub-task events, including `stoppedSubTasks` of `run-started`.
+  sub-task events, including `stoppedSubTasks` of `run-started`. `worker-started` and `worker-finished` (`status`,
+  `outcome`, `error`) come from `worker.go`, `workerFinishedEntry` in the renderer skips stopped workers.
 - Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch
   `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
   app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done

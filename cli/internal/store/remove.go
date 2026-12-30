@@ -107,7 +107,11 @@ func dropDependency(subTask doc.Doc, subTaskID string) error {
 	if err != nil {
 		return err
 	}
-	content["dependsOn"] = without(doc.List(content, "dependsOn"), subTaskID)
+	for _, key := range []string{"dependsOn", "exclusiveWith"} {
+		if list, ok := content[key].([]any); ok && doc.Contains(list, subTaskID) {
+			content[key] = without(list, subTaskID)
+		}
+	}
 	if err := writeJSON(file, content); err != nil {
 		return err
 	}
@@ -115,7 +119,8 @@ func dropDependency(subTask doc.Doc, subTaskID string) error {
 	return os.Chtimes(file, modified, modified)
 }
 
-// RemoveSubTask relies on the worktree path worktrees/<id>, never on the worktree field of the agent.
+// RemoveSubTask relies on the worktree path worktrees/<id>, never on the worktree field of the sub-task. It also removes
+// the log and the record of its worker, and its id from dependsOn and exclusiveWith of the others.
 func RemoveSubTask(projectsDir, taskDir, subTaskID string) error {
 	subTask, err := DeletableSubTask(projectsDir, taskDir, subTaskID)
 	if err != nil {
@@ -131,7 +136,9 @@ func RemoveSubTask(projectsDir, taskDir, subTaskID string) error {
 		return err
 	}
 	for _, other := range TaskSubTasks(task) {
-		if dependsOn, ok := other["dependsOn"].([]any); ok && doc.Contains(dependsOn, subTaskID) {
+		dependsOn, _ := other["dependsOn"].([]any)
+		exclusiveWith, _ := other["exclusiveWith"].([]any)
+		if doc.Contains(dependsOn, subTaskID) || doc.Contains(exclusiveWith, subTaskID) {
 			if err := dropDependency(other, subTaskID); err != nil {
 				return err
 			}
@@ -139,13 +146,22 @@ func RemoveSubTask(projectsDir, taskDir, subTaskID string) error {
 	}
 	_, err = UpdateState(taskDir, func(state doc.Doc) doc.Doc {
 		deleted := doc.List(state, "deletedSubTasks")
-		return doc.Doc{
+		change := doc.Doc{
 			"replies":         withHandledReplies(doc.List(state, "replies"), []string{subTaskID}),
 			"stoppedSubTasks": without(stoppedSubTasks(state), subTaskID),
 			"deletedSubTasks": union(deleted, []string{subTaskID}),
 		}
+		if workers, ok := doc.Object(state["workers"]); ok {
+			kept := doc.Copy(workers)
+			delete(kept, subTaskID)
+			change["workers"] = kept
+		}
+		return change
 	})
 	if err != nil {
+		return err
+	}
+	if err := os.Remove(WorkerLogOf(taskDir, subTaskID)); err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	return os.Remove(doc.Str(subTask, "file"))

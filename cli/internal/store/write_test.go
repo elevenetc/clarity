@@ -936,6 +936,25 @@ func TestDeletesOnlyTheFileAndTheWorktreeOfTheSubTask(t *testing.T) {
 	equal(t, readState(t, taskDir)["deletedSubTasks"], list("a"))
 }
 
+func TestDeletingASubTaskRemovesItsWorkerAndItsExclusions(t *testing.T) {
+	home := fixture.NewHome(t)
+	taskDir := create(t, home, store.TaskInput{})
+	fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "in_progress"})
+	fixture.WriteSubTask(t, taskDir, "b", doc.Doc{"state": "todo", "exclusiveWith": list("a", "c")})
+	fixture.WriteSubTask(t, taskDir, "c", doc.Doc{"state": "todo"})
+	must(store.UpdateWorker(taskDir, "a", doc.Doc{"sessionId": "worker-a"}))
+	must(store.UpdateWorker(taskDir, "b", doc.Doc{"sessionId": "worker-b"}))
+	fixture.WriteFile(t, store.WorkerLogOf(taskDir, "a"), "{}\n")
+	fixture.WriteFile(t, store.WorkerLogOf(taskDir, "b"), "{}\n")
+
+	fixture.Must(t, store.RemoveSubTask(home.ProjectsDir, taskDir, "a"))
+
+	equal(t, exists(store.WorkerLogOf(taskDir, "a")), false)
+	equal(t, exists(store.WorkerLogOf(taskDir, "b")), true)
+	assertJSON(t, readState(t, taskDir)["workers"], `{"b": {"sessionId": "worker-b"}}`)
+	assertJSON(t, fixture.ReadJSON(t, subTaskFile(taskDir, "b")), `{"state": "todo", "exclusiveWith": ["c"]}`)
+}
+
 func TestDeletedSubTaskIsDroppedFromTheDependenciesOfTheOthersWhichStayAsTheyAreOtherwise(t *testing.T) {
 	home := fixture.NewHome(t)
 	taskDir := create(t, home, store.TaskInput{})
@@ -1081,4 +1100,19 @@ func TestDraftsKeepTheReviewAndFeatureBranchOptions(t *testing.T) {
 	task := readTask(t, taskDir)
 	equal(t, task["requireReview"], true)
 	equal(t, task["featureBranch"], true)
+}
+
+func TestSubTasksThatCanNeverStartAreProblemsOfTheTask(t *testing.T) {
+	home := fixture.NewHome(t)
+	taskDir := create(t, home, store.TaskInput{})
+	fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "todo", "dependsOn": list("gone")})
+	fixture.WriteSubTask(t, taskDir, "b", doc.Doc{"state": "todo", "dependsOn": list("c")})
+	fixture.WriteSubTask(t, taskDir, "c", doc.Doc{"state": "todo", "dependsOn": list("b")})
+	fixture.WriteSubTask(t, taskDir, "d", doc.Doc{"state": "done", "dependsOn": list("gone"), "exclusiveWith": list("gone")})
+	task := must(store.ReadTask(taskDir))
+	equal(t, store.TaskProblems(task), []string{
+		"Sub-task a depends on gone, which does not exist.",
+		"Sub-task b depends on itself through its dependencies.",
+		"Sub-task c depends on itself through its dependencies.",
+	})
 }

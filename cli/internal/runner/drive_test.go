@@ -81,13 +81,19 @@ func TestTaskRunsFromThePlanToMergedSubTasks(t *testing.T) {
 	jsonEqual(t, runEvents(e), `[{"kind": "run-started", "resumed": false, "stoppedSubTasks": []}, {"kind": "run-finished"}]`)
 	kinds := e.kinds()
 	equal(t, kinds[len(kinds)-2:], []any{"all-done", "run-finished"})
-	states := []any{}
+	api := []doc.Doc{}
 	for _, event := range e.taskEvents() {
 		if event["subTaskId"] == "api" {
-			states = append(states, event["to"])
+			api = append(api, event)
 		}
 	}
-	equal(t, states, []any{"todo", "in_progress", "done"})
+	jsonEqual(t, api, `[
+		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": null, "to": "todo"},
+		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": "todo", "to": "in_progress"},
+		{"kind": "worker-started", "subTaskId": "api", "title": "API", "resumed": false},
+		{"kind": "worker-finished", "subTaskId": "api", "title": "API", "status": "finished", "outcome": "committed"},
+		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": "in_progress", "to": "done"}
+	]`)
 }
 
 func TestIndependentSubTasksRunInParallelWithinTheLimit(t *testing.T) {
@@ -262,6 +268,11 @@ func TestFailedWorkerHoldsItsSubTaskUntilItIsResumed(t *testing.T) {
 	equal(t, e.subTask("api")["stopped"], true)
 	matches(t, e.subTask("api")["note"], `^The worker failed: boom`)
 	equal(t, e.state()["status"], "idle")
+	for _, event := range e.taskEvents() {
+		if event["kind"] == "worker-finished" {
+			jsonEqual(t, event, `{"kind": "worker-finished", "subTaskId": "api", "title": "API", "status": "failed", "error": "boom"}`)
+		}
+	}
 
 	e.commits("api")
 	e.reply("api", "resume", "")

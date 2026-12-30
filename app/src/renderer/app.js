@@ -56,15 +56,23 @@ const EVENT_ENTRIES = {
   'sub-task-stopped': (_, name) => ({ who: 'You', text: ['Stopped ', { name }] }),
   'sub-task': subTaskChangeEntry,
   'all-done': () => ({ who: 'Agent', text: ['All sub-tasks ', { state: 'done' }] }),
+  'worker-started': ({ resumed }, name) => ({ who: 'Agent', text: [resumed ? 'Resumed the worker of ' : 'Started a worker for ', { name }] }),
+  'worker-finished': workerFinishedEntry,
+}
+const WORKER_OUTCOMES = {
+  committed: 'committed its change',
+  'nothing-to-build': 'found nothing to build',
+  question: 'has a question',
+  waiting: 'waits for other sub-tasks',
 }
 const DELETE_TEXTS = {
   project: 'This deletes the tasks, specs, logs and worktrees of the project, including uncommitted changes in the worktrees. Running agents are stopped first. You cannot undo this.',
   task: 'This deletes the spec, sub-tasks, logs, attached files and worktrees of the task, including uncommitted changes in the worktrees. A running agent is stopped first. You cannot undo this.',
-  subTask: 'This deletes the sub-task and its worktree, including uncommitted changes in it. A running agent is interrupted and continues with the other sub-tasks. Merged commits and the branch stay. You cannot undo this.',
+  subTask: 'This deletes the sub-task and its worktree, including uncommitted changes in it. Its worker is stopped, the other sub-tasks continue. Merged commits and the branch stay. You cannot undo this.',
 }
 const LOG_TITLES = {
-  'sub-task': 'Agent log',
-  task: 'Main agent log: no subagent works on this sub-task yet',
+  'sub-task': 'Worker log',
+  task: 'Planner log: no worker has started on this sub-task yet',
 }
 
 const byId = (id) => document.getElementById(id)
@@ -734,6 +742,13 @@ function renderSpec(view) {
 }
 
 const columnName = (state) => COLUMN_NAMES[state] ?? state
+
+// A stopped worker needs no entry: the stop of the user or of the app has its own.
+function workerFinishedEntry({ status, outcome, error }, name) {
+  if (status === 'failed') return { who: 'Agent', text: ['The worker of ', { name }, ' failed'], detail: error, failed: true }
+  if (status !== 'finished') return null
+  return { who: 'Agent', text: ['The worker of ', { name }, ` ${WORKER_OUTCOMES[outcome] ?? 'finished'}`] }
+}
 
 // The agent moves sub-tasks, a removal is always a deletion by the user.
 function subTaskChangeEntry({ from, to }, name) {

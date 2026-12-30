@@ -2,7 +2,8 @@
 
 # ORCH: Move routine orchestration into the core
 
-**Status** — ORCH-3 done: the planner only plans, the core runs one worker per sub-task and merges them. Next: ORCH-4.
+**Status** — ORCH-4 done: worker events in the task log, cleanup of deleted sub-tasks, dependency problems on the
+board. Next: ORCH-5.
 
 Before ORCH-3, Claude decided which sub-tasks are ready, creates their worktrees, merges them and writes their state.
 Stopping one sub-task restarts the whole session. Move those routine decisions into a scheduler in the Go core and keep
@@ -101,9 +102,10 @@ Replies `start`, `resume`, `approve` and `changes` go to the core and the worker
    back to the worker up to 3 times, then to the user in review. Stopping or deleting a sub-task stops
    only its worker. A failed worker holds its sub-task as stopped with the error. `agentlog` shows the worker log of a
    sub-task and adds the workers to the cost.
-4. **ORCH-4 Worker events and cleanup.** Events `worker-started` and `worker-finished` with their outcome, shown by
-   `EVENT_ENTRIES` in the renderer. Remove the worker log and record of a deleted sub-task. Show `schedule.Problems`
-   (missing dependencies, cycles) on the board instead of leaving the sub-tasks blocked silently.
+4. **ORCH-4 Worker events and cleanup.** Done. Events `worker-started` and `worker-finished` with the outcome or the
+   error, shown in the task log. Deleting a sub-task removes its worker log, its `workers` record and its id from
+   `exclusiveWith` of the others. `ReadTask` reports missing dependencies and cycles as problems of the task, so the
+   board shows why sub-tasks never start.
 5. **ORCH-5 Recovery.** Stop one of three workers and verify that the other two keep their sessions. Kill the core after
    a commit and again after a merge but before the sub-task update. Reconcile persisted state with Git and verify that
    no commit, merge or user reply is applied twice. A sub-task in progress without a worker continues with `--resume`.

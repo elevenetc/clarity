@@ -62,6 +62,11 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 		r.releaseUnlessRunning(taskDir)
 		return err
 	}
+	event := doc.Doc{"kind": "worker-started", "subTaskId": subTaskID, "resumed": doc.Truthy(sessionID)}
+	if title, ok := subTask["title"]; ok {
+		event["title"] = title
+	}
+	r.recordEvent(taskDir, event)
 	current := &run{done: make(chan struct{})}
 	if r.workers[taskDir] == nil {
 		r.workers[taskDir] = map[string]*run{}
@@ -77,7 +82,7 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 			}
 		},
 		onClose: func(stopped bool, failure any, result doc.Doc) {
-			r.closeWorker(taskDir, subTaskID, stopped, failure, result)
+			r.closeWorker(taskDir, subTaskID, subTask["title"], stopped, failure, result)
 		},
 	}, func() {
 		delete(r.workers[taskDir], subTaskID)
@@ -138,16 +143,23 @@ func workerCall(taskDir string, task, subTask doc.Doc, sessionID any, instructio
 	return args, strings.Join(parts, "\n\n"), nil
 }
 
-func (r *Runner) closeWorker(taskDir, subTaskID string, stopped bool, failure any, event doc.Doc) {
+func (r *Runner) closeWorker(taskDir, subTaskID string, title any, stopped bool, failure any, event doc.Doc) {
 	change := doc.Doc{"status": store.WorkerStopped}
+	finished := doc.Doc{"kind": "worker-finished", "subTaskId": subTaskID, "status": store.WorkerStopped}
+	if title != nil {
+		finished["title"] = title
+	}
 	if !stopped {
 		result, err := workerResult(failure, event)
 		if err != nil {
 			change = doc.Doc{"status": store.WorkerFailed, "error": err.Error()}
+			finished["status"], finished["error"] = store.WorkerFailed, err.Error()
 		} else {
 			change = doc.Doc{"status": store.WorkerFinished, "result": result}
+			finished["status"], finished["outcome"] = store.WorkerFinished, result["outcome"]
 		}
 	}
+	r.recordEvent(taskDir, finished)
 	if _, err := store.UpdateWorker(taskDir, subTaskID, change); err != nil {
 		r.warnf("Cannot save the worker of %s in %s: %v", subTaskID, taskDir, err)
 	}

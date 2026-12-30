@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
+	"github.com/elevenetc/clarity/cli/internal/schedule"
 	"github.com/elevenetc/clarity/cli/internal/spec"
 )
 
@@ -346,5 +347,21 @@ func ReadTask(taskDir string) (doc.Doc, error) {
 		subTask["stopped"] = !replyPending && isStopped(state, subTask)
 	}
 	task["subTasks"] = subTasks
+	task["problems"] = append(problems, blockingProblems(task)...)
 	return task, nil
+}
+
+// blockingProblems are missing dependencies and cycles that keep a sub-task from ever starting.
+func blockingProblems(task doc.Doc) []string {
+	states := map[string]string{}
+	for _, subTask := range TaskSubTasks(task) {
+		states[doc.Str(subTask, "id")] = doc.Str(subTask, "state")
+	}
+	texts := []string{}
+	for _, problem := range schedule.Problems(schedule.SubTasksOf(task)) {
+		if problem.Kind != schedule.UnknownExclusive && states[problem.SubTask] != "done" {
+			texts = append(texts, "Sub-task "+problem.String()+".")
+		}
+	}
+	return texts
 }
