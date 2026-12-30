@@ -78,6 +78,7 @@ func Prepare(dir string) error {
 			return err
 		}
 		taskBranch["base"] = base
+		record(dir, "task-branch", doc.Doc{"branch": branch, "from": target, "commit": base})
 	}
 	_, err = store.SetState(dir, doc.Doc{"taskBranch": taskBranch})
 	return err
@@ -246,6 +247,7 @@ func finalize(task doc.Doc, current snapshot, approval *Approval) error {
 				if _, err := store.SetState(dir, doc.Doc{"queuedMergeTip": current.tip, "mergeError": nil}); err != nil {
 					return err
 				}
+				record(dir, "merge-queued", doc.Doc{"branch": name, "into": target})
 			}
 			return nil
 		}
@@ -292,8 +294,18 @@ func finalize(task doc.Doc, current snapshot, approval *Approval) error {
 	if _, err := store.SetState(dir, doc.Doc{"branchFinalized": true, "queuedMergeTip": nil, commitKey: commit, "mergeError": nil}); err != nil {
 		return err
 	}
+	switch {
+	case featureBranch:
+		record(dir, "feature-branch", doc.Doc{"branch": name, "commit": commit})
+	case pending:
+		record(dir, "merged", doc.Doc{"branch": name, "into": target, "commit": commit})
+	default:
+		record(dir, "no-changes", doc.Doc{"branch": name, "into": target})
+	}
 	if err := cleanUp(dir, current, name, featureBranch); err != nil {
-		_, stateErr := store.SetState(dir, doc.Doc{"mergeError": "Task finished, but cleanup failed. " + err.Error()})
+		message := "Task finished, but cleanup failed. " + err.Error()
+		record(dir, "merge-failed", doc.Doc{"error": message})
+		_, stateErr := store.SetState(dir, doc.Doc{"mergeError": message})
 		return stateErr
 	}
 	return nil
@@ -344,6 +356,9 @@ func nameFeatureBranch(task doc.Doc, tree string) error {
 	renamed["name"] = name
 	task["taskBranch"] = renamed
 	_, err := store.SetState(dir, doc.Doc{"taskBranch": renamed})
+	if err == nil {
+		record(dir, "branch-renamed", doc.Doc{"from": doc.Str(branch, "name"), "to": name})
+	}
 	return err
 }
 
@@ -363,6 +378,10 @@ func Finish(dir string) error {
 		return err
 	}
 	if err := finish(task); err != nil {
+		// The merge queue retries a failed merge: log each error once.
+		if err.Error() != task["mergeError"] {
+			record(dir, "merge-failed", doc.Doc{"error": err.Error()})
+		}
 		_, stateErr := store.SetState(dir, doc.Doc{"queuedMergeTip": nil, "mergeError": err.Error()})
 		return stateErr
 	}

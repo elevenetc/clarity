@@ -62,6 +62,28 @@ const EVENT_ENTRIES = {
   'planner-finished': ({ status }) => PLANNER_ENDS[status] && { who: 'Agent', text: PLANNER_ENDS[status] },
   'tool-failed': toolFailedEntry,
   decision: decisionEntry,
+  git: gitEntry,
+}
+const ref = (value) => ({ ref: value ?? '?' })
+const shortCommit = (commit) => (commit ? ` at ${commit.slice(0, 7)}` : '')
+const GIT_TEXTS = {
+  'task-branch': ({ branch, from }) => ['Created the task branch ', ref(branch), ' from ', ref(from)],
+  'sub-task-branch': ({ branch, from, reused }, name) => reused
+    ? ['Recreated the worktree of ', ref(branch), ' for ', { name }]
+    : ['Created ', ref(branch), ' from ', ref(from), ' for ', { name }],
+  'sub-task-merged': ({ into, commits }, name) => ['Merged ', { name }, ` (${commits} commit${commits === 1 ? '' : 's'}) into `, ref(into)],
+  'sub-task-conflict': ({ into, uncommitted }, name) => uncommitted
+    ? ['Cannot merge ', { name }, ': its worktree has uncommitted changes']
+    : ['Cannot merge ', { name }, ' into ', ref(into), ': conflicts'],
+  'sub-task-dropped': ({ branch }, name) => ['Removed ', ref(branch), ' of ', { name }, ': nothing to merge'],
+  'merge-queued': ({ branch, into }) => ['Waiting for a clean ', ref(into), ' to merge ', ref(branch)],
+  merged: ({ branch, into, commit }) => ['Merged ', ref(branch), ' into ', ref(into), shortCommit(commit)],
+  'feature-branch': ({ branch, commit }) => ['Kept the feature branch ', ref(branch), shortCommit(commit)],
+  'no-changes': ({ branch }) => ['Removed ', ref(branch), ': no changes'],
+  'branch-renamed': ({ from, to }) => ['Renamed ', ref(from), ' to ', ref(to)],
+  'merge-failed': () => 'Cannot finish the task branch',
+  'pull-request': () => 'Opened a pull request',
+  'pull-request-failed': () => 'Cannot open a pull request',
 }
 // A failed planner is shown by run-failed, with its error.
 const PLANNER_ENDS = { finished: 'The planner finished', stopped: 'The planner stopped' }
@@ -778,6 +800,11 @@ function toolFailedEntry({ tool, input, error, minor, subTaskId }, name) {
   return { who: 'Agent', text, detail: [input, error].filter(Boolean).join('\n'), failed: !minor }
 }
 
+function gitEntry(event, name) {
+  const text = GIT_TEXTS[event.action]?.(event, name)
+  return text && { who: 'Git', text, detail: event.error ?? event.url, failed: Boolean(event.error) }
+}
+
 function decisionEntry({ what, why, alternatives }, name) {
   if (!what) return null
   const instead = alternatives?.length ? `Instead of ${alternatives.join(', ')}` : ''
@@ -791,12 +818,12 @@ function subTaskChangeEntry({ from, to }, name) {
   return { who: 'Agent', text: [{ name }, ': ', { state: from }, ' → ', { state: to }] }
 }
 
-const partText = (part) => (typeof part === 'string' ? part : part.name ?? columnName(part.state))
+const partText = (part) => (typeof part === 'string' ? part : part.name ?? part.ref ?? columnName(part.state))
 const entryText = ({ text }) => [text].flat().map(partText).join('')
 
 function renderPart(part) {
   if (typeof part === 'string') return part
-  const className = part.name === undefined ? `state ${part.state}` : 'name'
+  const className = part.ref !== undefined ? 'ref' : part.name === undefined ? `state ${part.state}` : 'name'
   return element('span', { className, textContent: partText(part) })
 }
 

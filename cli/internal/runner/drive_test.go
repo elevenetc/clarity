@@ -90,9 +90,11 @@ func TestTaskRunsFromThePlanToMergedSubTasks(t *testing.T) {
 	}
 	jsonEqual(t, api, `[
 		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": null, "to": "todo"},
+		{"kind": "git", "action": "sub-task-branch", "subTaskId": "api", "branch": "clarity/`+e.state()["id"].(string)+`/api", "from": "`+e.taskBranch()+`", "reused": false},
 		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": "todo", "to": "in_progress"},
 		{"kind": "worker-started", "subTaskId": "api", "title": "API", "resumed": false},
 		{"kind": "worker-finished", "subTaskId": "api", "title": "API", "status": "finished", "outcome": "committed"},
+		{"kind": "git", "action": "sub-task-merged", "subTaskId": "api", "branch": "clarity/`+e.state()["id"].(string)+`/api", "into": "`+e.taskBranch()+`", "commits": 1},
 		{"kind": "sub-task", "subTaskId": "api", "title": "API", "from": "in_progress", "to": "done"}
 	]`)
 }

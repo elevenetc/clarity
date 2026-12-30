@@ -83,6 +83,15 @@ func TestAFailedPullRequestIsRetried(t *testing.T) {
 	e.finished()
 	equal(t, e.state()["pullRequestUrl"], fixture.PullRequestURL)
 	equal(t, e.state()["pullRequestError"], nil)
+	pullRequests := []doc.Doc{}
+	for _, event := range e.taskEvents() {
+		if action := doc.Str(event, "action"); action == "pull-request" || action == "pull-request-failed" {
+			pullRequests = append(pullRequests, event)
+		}
+	}
+	equal(t, len(pullRequests), 2)
+	matches(t, pullRequests[0]["error"], "Run gh auth login")
+	equal(t, pullRequests[1]["url"], fixture.PullRequestURL)
 
 	calls := len(github.Calls())
 	fixture.Must(t, e.runner.CreatePullRequest(e.taskDir))

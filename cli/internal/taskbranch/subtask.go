@@ -42,12 +42,15 @@ func PrepareSubTask(taskDir, subTaskID string) (branch, worktree string, err err
 		return current.branch, current.worktree, nil
 	}
 	args := []string{"worktree", "add", "-b", current.branch, current.worktree, current.taskBranch}
-	if _, err := head(current.tree, current.branch); err == nil {
+	_, err = head(current.tree, current.branch)
+	reused := err == nil
+	if reused {
 		args = []string{"worktree", "add", current.worktree, current.branch}
 	}
 	if _, err := git.Run(current.tree, args...); err != nil {
 		return "", "", err
 	}
+	record(taskDir, "sub-task-branch", doc.Doc{"subTaskId": subTaskID, "branch": current.branch, "from": current.taskBranch, "reused": reused})
 	return current.branch, current.worktree, nil
 }
 
@@ -73,10 +76,10 @@ func MergeSubTask(taskDir, subTaskID string, merged []string, save func([]string
 		if err != nil {
 			return nil, err
 		}
-		return nil, ErrConflict
+		return nil, conflict(taskDir, subTaskID, current, true)
 	}
 	if _, err := git.Run(current.tree, "merge-tree", "--write-tree", current.taskBranch, current.branch); err != nil {
-		return nil, ErrConflict
+		return nil, conflict(taskDir, subTaskID, current, false)
 	}
 	listed, err := git.Run(current.tree, "rev-list", "--reverse", "--no-merges", current.taskBranch+".."+current.branch)
 	if err != nil {
@@ -96,7 +99,13 @@ func MergeSubTask(taskDir, subTaskID string, merged []string, save func([]string
 	if _, err := git.Run(current.tree, "merge-base", "--is-ancestor", current.branch, "refs/heads/"+current.taskBranch); err != nil {
 		return nil, errors.New("The task branch is missing the commits of " + subTaskID)
 	}
+	record(taskDir, "sub-task-merged", doc.Doc{"subTaskId": subTaskID, "branch": current.branch, "into": current.taskBranch, "commits": len(commits)})
 	return commits, removeSubTaskBranch(current)
+}
+
+func conflict(taskDir, subTaskID string, current subTaskBranch, uncommitted bool) error {
+	record(taskDir, "sub-task-conflict", doc.Doc{"subTaskId": subTaskID, "branch": current.branch, "into": current.taskBranch, "uncommitted": uncommitted})
+	return ErrConflict
 }
 
 func contains(tree, branch string, commits []string) bool {
@@ -114,7 +123,11 @@ func DropSubTask(taskDir, subTaskID string) error {
 	if err != nil {
 		return err
 	}
-	return removeSubTaskBranch(current)
+	if err := removeSubTaskBranch(current); err != nil {
+		return err
+	}
+	record(taskDir, "sub-task-dropped", doc.Doc{"subTaskId": subTaskID, "branch": current.branch})
+	return nil
 }
 
 func removeSubTaskBranch(current subTaskBranch) error {

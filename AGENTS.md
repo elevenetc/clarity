@@ -100,7 +100,11 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   `outcome`, `error`) come from `worker.go`, `workerFinishedEntry` in the renderer skips stopped workers. `decision`
   (`what`, `why`, `alternatives`) follows `worker-finished` once per decision of the result. `planner-started` (`resumed`, `replies` the run handles) and
   `planner-finished` (`status`) come from `startPlanner` and `closePlanner`. `tool-failed` (`tool`, `input`, `error`,
-  `minor`, `subTaskId` for workers) is recorded live from the event stream by `FailedCalls` of `agentlog`.
+  `minor`, `subTaskId` for workers) is recorded live from the event stream by `FailedCalls` of `agentlog`. `git`
+  events (`action` and its fields) come from `record` in `taskbranch` right after each branch, worktree or merge
+  operation, and from `startPullRequest` in the runner for `pull-request` and `pull-request-failed`. `GIT_TEXTS` in the
+  renderer names the actions. `merge-failed` is recorded only when the error differs from `mergeError`, because the
+  merge queue retries.
 - Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch
   `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
   app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done

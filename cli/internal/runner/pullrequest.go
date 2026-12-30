@@ -126,8 +126,10 @@ func (r *Runner) startPullRequest(taskDir string) error {
 		switch {
 		case err == nil:
 			r.savePullRequest(taskDir, doc.Doc{"pullRequestUrl": url, "pullRequestError": nil})
+			r.recordEvent(taskDir, doc.Doc{"kind": "git", "action": "pull-request", "url": url})
 		case !errors.Is(ctx.Err(), context.Canceled):
 			r.savePullRequest(taskDir, doc.Doc{"pullRequestError": err.Error()})
+			r.recordEvent(taskDir, doc.Doc{"kind": "git", "action": "pull-request-failed", "error": err.Error()})
 		}
 		delete(r.pullRequests, taskDir)
 		r.releaseUnlessRunning(taskDir)

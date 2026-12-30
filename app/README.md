@@ -300,7 +300,7 @@ would need a prompt is denied. Use it on code you trust.
 | Root `state.json`      | app        | Settings: **Auto**, **Require review**, **Feature branch**, **Create PR**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
 | Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, createPullRequest, task branch and outcome, pull request URL or error, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
-| `events.jsonl`         | app        | Runs, sub-task state changes and spec changes, one event per line  |
+| `events.jsonl`         | app        | Runs, sub-task state changes, spec changes and git operations, one event per line |
 | `branch-name.txt`      | agent      | Suggested name for a completed feature branch                     |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
 | `attachments/`         | app        | Copies of the files attached to the task                           |

@@ -443,6 +443,8 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 #task-log b.you { color: var(--attention); }
 #task-log b.agent { color: var(--accent); }
 #task-log b.app { color: var(--muted); }
+#task-log b.git { color: var(--success); }
+#task-log .ref { font-family: var(--mono); font-size: 11px; color: var(--text); }
 #task-log .name { font-weight: 500; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 #task-log .state { color: var(--text); }
 #task-log .state.in_progress { color: var(--accent); }
