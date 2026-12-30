@@ -58,7 +58,13 @@ const EVENT_ENTRIES = {
   'all-done': () => ({ who: 'Agent', text: ['All sub-tasks ', { state: 'done' }] }),
   'worker-started': ({ resumed }, name) => ({ who: 'Agent', text: [resumed ? 'Resumed the worker of ' : 'Started a worker for ', { name }] }),
   'worker-finished': workerFinishedEntry,
+  'planner-started': ({ resumed }) => ({ who: 'Agent', text: resumed ? 'Resumed the planner' : 'Started the planner' }),
+  'planner-finished': ({ status }) => PLANNER_ENDS[status] && { who: 'Agent', text: PLANNER_ENDS[status] },
+  'tool-failed': toolFailedEntry,
+  decision: decisionEntry,
 }
+// A failed planner is shown by run-failed, with its error.
+const PLANNER_ENDS = { finished: 'The planner finished', stopped: 'The planner stopped' }
 const WORKER_OUTCOMES = {
   committed: 'committed its change',
   'nothing-to-build': 'found nothing to build',
@@ -755,6 +761,18 @@ function workerFinishedEntry({ status, outcome, error }, name) {
   if (status === 'failed') return { who: 'Agent', text: ['The worker of ', { name }, ' failed'], detail: error, failed: true }
   if (status !== 'finished') return null
   return { who: 'Agent', text: ['The worker of ', { name }, ` ${WORKER_OUTCOMES[outcome] ?? 'finished'}`] }
+}
+
+function toolFailedEntry({ tool, input, error, minor, subTaskId }, name) {
+  const what = `${tool} ${minor ? 'exited with 1' : 'failed'}`
+  const text = subTaskId ? [`${what} in the worker of `, { name }] : `${what} in the planner`
+  return { who: 'Agent', text, detail: [input, error].filter(Boolean).join('\n'), failed: !minor }
+}
+
+function decisionEntry({ what, why, alternatives }, name) {
+  if (!what) return null
+  const instead = alternatives?.length ? `Instead of ${alternatives.join(', ')}` : ''
+  return { who: 'Agent', text: ['The worker of ', { name }, ` decided: ${what}`], detail: [why, instead].filter(Boolean).join('\n') }
 }
 
 // The agent moves sub-tasks, a removal is always a deletion by the user.

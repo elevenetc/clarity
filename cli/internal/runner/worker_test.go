@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
@@ -95,6 +96,45 @@ func TestWorkerDecisionsReachTheTrace(t *testing.T) {
 		}
 	}
 	t.Fatal("no lane for the worker")
+}
+
+func toolUse(id, name string, input doc.Doc) step {
+	return step{"emit": doc.Doc{"type": "assistant", "message": doc.Doc{"content": []any{doc.Doc{"type": "tool_use", "id": id, "name": name, "input": input}}}}}
+}
+
+func toolError(id, text string) step {
+	return step{"emit": doc.Doc{"type": "user", "message": doc.Doc{"content": []any{doc.Doc{"type": "tool_result", "tool_use_id": id, "is_error": true, "content": text}}}}}
+}
+
+func (e *env) eventsOf(kinds ...string) []doc.Doc {
+	found := []doc.Doc{}
+	for _, event := range e.taskEvents() {
+		if slices.Contains(kinds, doc.Str(event, "kind")) {
+			found = append(found, event)
+		}
+	}
+	return found
+}
+
+func TestWorkerRecordsItsFailedToolCallsAndDecisions(t *testing.T) {
+	e := newEnv(t)
+	e.withWorktree("api")
+	result := doc.Copy(committed)
+	result["decisions"] = []any{doc.Doc{"what": "Plain net/http", "why": "No router in the project", "alternatives": []any{"chi"}}}
+	e.workerScript("api",
+		toolUse("t1", "Bash", doc.Doc{"command": "go test ./..."}), toolError("t1", "Exit code 1\n--- FAIL: TestEcho"),
+		toolUse("t2", "Bash", doc.Doc{"command": "grep -q x f"}), toolError("t2", "Exit code 1"),
+		toolUse("t3", "Read", doc.Doc{"file_path": "main.go"}), toolResult,
+		workerDone(result),
+	)
+
+	e.runWorker("api", "")
+
+	jsonEqual(t, e.eventsOf("tool-failed", "decision"), `[
+		{"kind": "tool-failed", "subTaskId": "api", "title": "API", "tool": "Bash", "input": "go test ./...", "error": "Exit code 1\n--- FAIL: TestEcho", "minor": false},
+		{"kind": "tool-failed", "subTaskId": "api", "title": "API", "tool": "Bash", "input": "grep -q x f", "error": "Exit code 1", "minor": true},
+		{"kind": "decision", "subTaskId": "api", "title": "API", "what": "Plain net/http", "why": "No router in the project", "alternatives": ["chi"]}
+	]`)
 }
 
 func TestWorkerResumesItsSession(t *testing.T) {

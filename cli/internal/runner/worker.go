@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/elevenetc/clarity/cli/internal/agentlog"
 	"github.com/elevenetc/clarity/cli/internal/doc"
 	"github.com/elevenetc/clarity/cli/internal/store"
 )
@@ -82,6 +83,14 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 				r.warnf("Cannot save the worker session of %s in %s: %v", subTaskID, taskDir, err)
 			}
 		},
+		onToolFailed: func(call agentlog.ToolCall) {
+			event := toolFailedEvent(call)
+			event["subTaskId"] = subTaskID
+			if title, ok := subTask["title"]; ok {
+				event["title"] = title
+			}
+			r.recordEvent(taskDir, event)
+		},
 		onClose: func(stopped bool, failure any, result doc.Doc) {
 			r.closeWorker(taskDir, subTaskID, subTask["title"], stopped, failure, result)
 		},
@@ -152,6 +161,7 @@ func workerCall(taskDir string, task, subTask doc.Doc, sessionID any, instructio
 func (r *Runner) closeWorker(taskDir, subTaskID string, title any, stopped bool, failure any, event doc.Doc) {
 	change := doc.Doc{"status": store.WorkerStopped}
 	finished := doc.Doc{"kind": "worker-finished", "subTaskId": subTaskID, "status": store.WorkerStopped}
+	var decisions []doc.Doc
 	if title != nil {
 		finished["title"] = title
 	}
@@ -163,9 +173,17 @@ func (r *Runner) closeWorker(taskDir, subTaskID string, title any, stopped bool,
 		} else {
 			change = doc.Doc{"status": store.WorkerFinished, "result": result}
 			finished["status"], finished["outcome"] = store.WorkerFinished, result["outcome"]
+			decisions = doc.Objects(doc.List(result, "decisions"))
 		}
 	}
 	r.recordEvent(taskDir, finished)
+	for _, decision := range decisions {
+		event := doc.Doc{"kind": "decision", "subTaskId": subTaskID, "what": decision["what"], "why": decision["why"], "alternatives": decision["alternatives"]}
+		if title != nil {
+			event["title"] = title
+		}
+		r.recordEvent(taskDir, event)
+	}
 	if _, err := store.UpdateWorker(taskDir, subTaskID, change); err != nil {
 		r.warnf("Cannot save the worker of %s in %s: %v", subTaskID, taskDir, err)
 	}

@@ -255,10 +255,12 @@ func TestRunRecordsItsStartTheChangesBehindEachToolResultAndItsEnd(t *testing.T)
 		{"kind": "created"},
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
 		{"kind": "spec", "change": "writing"},
+		{"kind": "planner-started", "resumed": false},
 		{"kind": "spec", "change": "written"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": null, "to": "todo"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": "todo", "to": "done"},
 		{"kind": "all-done"},
+		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"}
 	]`)
 }
@@ -312,9 +314,13 @@ func TestRunRecordsSpecWritingOnlyInTheSpecPhase(t *testing.T) {
 	jsonEqual(t, e.taskEvents()[1:], `[
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
 		{"kind": "spec", "change": "writing"},
+		{"kind": "planner-started", "resumed": false},
+		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"},
 		{"kind": "sub-task", "subTaskId": "a", "from": null, "to": "todo"},
 		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
+		{"kind": "planner-started", "resumed": true},
+		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"}
 	]`)
 }
@@ -324,7 +330,7 @@ func TestChangesMadeBetweenRunsAreRecordedBeforeTheNextStart(t *testing.T) {
 	e.script(success)
 	fixture.WriteSubTask(t, e.taskDir, "a", doc.Doc{"state": "todo"})
 	e.start()
-	equal(t, e.kinds(), []any{"created", "sub-task", "run-started"})
+	equal(t, e.kinds(), []any{"created", "sub-task", "run-started", "planner-started"})
 	e.finished()
 }
 
@@ -359,6 +365,13 @@ func TestFailedRunRecordsTheError(t *testing.T) {
 	jsonEqual(t, e.last(1), `[{"kind": "run-failed", "error": "boom"}]`)
 }
 
+func TestPlannerRecordsItsFailedToolCalls(t *testing.T) {
+	e := newEnv(t)
+	e.script(toolUse("t1", "Read", doc.Doc{"file_path": "missing.go"}), toolError("t1", "<tool_use_error>File does not exist.</tool_use_error>"), success)
+	e.run()
+	jsonEqual(t, e.eventsOf("tool-failed"), `[{"kind": "tool-failed", "tool": "Read", "input": "missing.go", "error": "File does not exist.", "minor": false}]`)
+}
+
 func TestStoppedRunRecordsTheReasonOnceBeforeTheAgentExits(t *testing.T) {
 	e := newEnv(t)
 	e.script(hang)
@@ -375,7 +388,9 @@ func TestStoppedRunRecordsTheReasonOnceBeforeTheAgentExits(t *testing.T) {
 		jsonEqual(t, e.last(1), `[{"kind": "run-stopped", "reason": "`+stop.reason+`"}]`)
 		stop.stop()
 		e.finished()
-		equal(t, []any{e.last(3)[0]["kind"], e.last(3)[1]["change"], e.last(3)[2]["kind"]}, []any{"run-started", "writing", "run-stopped"})
+		last := e.last(5)
+		equal(t, []any{last[0]["kind"], last[1]["change"], last[2]["kind"], last[3]["kind"]}, []any{"run-started", "writing", "planner-started", "run-stopped"})
+		jsonEqual(t, last[4], `{"kind": "planner-finished", "status": "stopped"}`)
 	}
 }
 
@@ -390,6 +405,8 @@ func TestCrashIsRecordedWhenTheTaskIsResumed(t *testing.T) {
 		{"kind": "run-stopped", "reason": "crash"},
 		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
 		{"kind": "spec", "change": "writing"},
+		{"kind": "planner-started", "resumed": true},
+		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"}
 	]`)
 }
@@ -612,9 +629,10 @@ func TestDeletingASubTaskInterruptsTheAgentRemovesTheFilesAfterItsExitAndContinu
 	matches(t, second.Input, `deleted these sub-tasks: a\. .* Do not create them again`)
 	equal(t, len(store.TaskSubTasks(e.task())), 1)
 	equal(t, e.subTask("b")["dependsOn"], []any{})
-	jsonEqual(t, e.last(2), `[
+	jsonEqual(t, e.last(3), `[
 		{"kind": "sub-task", "subTaskId": "a", "title": "A", "from": "todo", "to": null},
-		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []}
+		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
+		{"kind": "planner-started", "resumed": true}
 	]`)
 	e.stopRun()
 }

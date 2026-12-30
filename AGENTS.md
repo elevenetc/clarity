@@ -97,7 +97,10 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - Task events: `events` and the runner define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`. `worker-started` and `worker-finished` (`status`,
-  `outcome`, `error`) come from `worker.go`, `workerFinishedEntry` in the renderer skips stopped workers.
+  `outcome`, `error`) come from `worker.go`, `workerFinishedEntry` in the renderer skips stopped workers. `decision`
+  (`what`, `why`, `alternatives`) follows `worker-finished` once per decision of the result. `planner-started` and
+  `planner-finished` (`status`) come from `startPlanner` and `closePlanner`. `tool-failed` (`tool`, `input`, `error`,
+  `minor`, `subTaskId` for workers) is recorded live from the event stream by `FailedCalls` of `agentlog`.
 - Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch
   `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
   app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done

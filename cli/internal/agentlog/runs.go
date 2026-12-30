@@ -106,7 +106,9 @@ func (t *toolCalls) use(event doc.Doc) {
 	}
 }
 
-func (t *toolCalls) result(event doc.Doc) {
+// result returns the calls whose results in the event failed.
+func (t *toolCalls) result(event doc.Doc) []ToolCall {
+	var failed []ToolCall
 	for _, block := range contentOf(event) {
 		index, ok := t.index[keyOf(block["tool_use_id"])]
 		if block["type"] != "tool_result" || !ok {
@@ -117,8 +119,24 @@ func (t *toolCalls) result(event doc.Doc) {
 		call.Failed = doc.Truthy(block["is_error"])
 		if call.Failed {
 			call.Error, call.Minor = failureOf(call.Name, resultText(block))
+			failed = append(failed, *call)
 		}
 	}
+	return failed
+}
+
+// FailedCalls follows the tool calls of a running agent, event by event.
+type FailedCalls struct{ calls toolCalls }
+
+// Add returns the calls whose results in the event failed.
+func (f *FailedCalls) Add(event doc.Doc) []ToolCall {
+	switch event["type"] {
+	case "assistant":
+		f.calls.use(event)
+	case "user":
+		return f.calls.result(event)
+	}
+	return nil
 }
 
 // parseRuns skips the events of the subagents in skip, with their tool calls.

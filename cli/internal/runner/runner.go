@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/elevenetc/clarity/cli/internal/agentlog"
 	"github.com/elevenetc/clarity/cli/internal/doc"
 	"github.com/elevenetc/clarity/cli/internal/events"
 	"github.com/elevenetc/clarity/cli/internal/git"
@@ -180,6 +181,10 @@ func (r *Runner) recordEvent(taskDir string, event doc.Doc) {
 	}
 }
 
+func toolFailedEvent(call agentlog.ToolCall) doc.Doc {
+	return doc.Doc{"kind": "tool-failed", "tool": call.Name, "input": call.Input, "error": call.Error, "minor": call.Minor}
+}
+
 func (r *Runner) recordSpecWriting(taskDir string) {
 	task, err := store.ReadTask(taskDir)
 	if err != nil {
@@ -291,6 +296,7 @@ func (r *Runner) startPlanner(taskDir string) error {
 		return err
 	}
 	r.recordSpecWriting(taskDir)
+	r.recordEvent(taskDir, doc.Doc{"kind": "planner-started", "resumed": doc.Truthy(state["sessionId"])})
 	args, err := buildArguments(taskDir, state)
 	if err != nil {
 		return err
@@ -316,8 +322,9 @@ func (r *Runner) startPlanner(taskDir string) error {
 			r.tryRecordNewSubTasks(taskDir, knownIDs)
 			r.recordChanges(taskDir)
 		},
-		onStop:  func(reason string) { r.recordStop(taskDir, reason) },
-		onClose: func(stopped bool, failure any, _ doc.Doc) { r.closePlanner(taskDir, knownIDs, stopped, failure) },
+		onToolFailed: func(call agentlog.ToolCall) { r.recordEvent(taskDir, toolFailedEvent(call)) },
+		onStop:       func(reason string) { r.recordStop(taskDir, reason) },
+		onClose:      func(stopped bool, failure any, _ doc.Doc) { r.closePlanner(taskDir, knownIDs, stopped, failure) },
 	})
 	return nil
 }
@@ -339,6 +346,14 @@ func (r *Runner) closePlanner(taskDir string, knownIDs []string, stopped bool, f
 	if err != nil {
 		r.warnf("Cannot save the end of the planner of %s: %v", taskDir, err)
 	}
+	status := "finished"
+	switch {
+	case stopped:
+		status = "stopped"
+	case failure != nil:
+		status = "failed"
+	}
+	r.recordEvent(taskDir, doc.Doc{"kind": "planner-finished", "status": status})
 	if failure != nil && !stopped {
 		r.recordEvent(taskDir, doc.Doc{"kind": "run-failed", "error": failure})
 	}

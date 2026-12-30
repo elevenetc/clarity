@@ -12,6 +12,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/elevenetc/clarity/cli/internal/agentlog"
 	"github.com/elevenetc/clarity/cli/internal/doc"
 	"github.com/elevenetc/clarity/cli/internal/git"
 )
@@ -22,6 +23,7 @@ type spawnOptions struct {
 	message      string
 	onSession    func(sessionID any)
 	onToolResult func()
+	onToolFailed func(call agentlog.ToolCall)
 	onStop       func(reason string)
 	// onClose gets the result event, nil if claude ended without one.
 	onClose func(stopped bool, failure any, result doc.Doc)
@@ -140,12 +142,13 @@ func (r *Runner) launch(current *run, dir, logPath string, options spawnOptions,
 			collected := make(chan string)
 			go func() { collected <- collectStderr(stderrPipe, log) }()
 			reader := bufio.NewReader(stdout)
+			var failedCalls agentlog.FailedCalls
 			for {
 				line, err := reader.ReadString('\n')
 				if line != "" {
 					line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
 					log.Write([]byte(line + "\n"))
-					result = r.handleEvent(parseEvent(line), options, result)
+					result = r.handleEvent(parseEvent(line), options, result, &failedCalls)
 				}
 				if err != nil {
 					break
@@ -192,9 +195,16 @@ func collectStderr(pipe io.Reader, log *lockedWriter) string {
 	}
 }
 
-func (r *Runner) handleEvent(event doc.Doc, options spawnOptions, result doc.Doc) doc.Doc {
+func (r *Runner) handleEvent(event doc.Doc, options spawnOptions, result doc.Doc, failedCalls *agentlog.FailedCalls) doc.Doc {
 	if event == nil {
 		return result
+	}
+	if failed := failedCalls.Add(event); len(failed) > 0 && options.onToolFailed != nil {
+		r.mu.Lock()
+		for _, call := range failed {
+			options.onToolFailed(call)
+		}
+		r.mu.Unlock()
 	}
 	switch {
 	case event["type"] == "system" && event["subtype"] == "init" && options.onSession != nil:
