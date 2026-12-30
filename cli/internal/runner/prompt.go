@@ -13,6 +13,9 @@ import (
 //go:embed orchestrator.md
 var orchestratorPrompt string
 
+//go:embed limits.md
+var subagentLimits string
+
 var placeholder = regexp.MustCompile(`{{(\w+)}}`)
 
 // jsText writes a value the way a JavaScript template literal does.
@@ -77,20 +80,25 @@ func systemPrompt(taskDir string, state doc.Doc) (string, error) {
 	values := map[string]string{
 		"TASK_BRANCH": "Legacy task: the base branch and task worktree are the current source branch and source directory. " +
 			"Initialize Git there if needed.",
-		"SOURCE_DIR": sourceDir,
-		"TASK_DIR":   taskDir,
-		"TASK_ID":    jsText(state["id"]),
-		"SPEC":       spec,
+		"SOURCE_DIR":      sourceDir,
+		"TASK_DIR":        taskDir,
+		"TASK_ID":         jsText(state["id"]),
+		"SPEC":            spec,
+		"SUBAGENT_LIMITS": strings.TrimSuffix(subagentLimits, "\n"),
 	}
 	if doc.Truthy(state["taskBranch"]) {
 		values["TASK_BRANCH"] = taskBranchInstructions(taskDir, state)
 	}
-	return placeholder.ReplaceAllStringFunc(orchestratorPrompt, func(match string) string {
+	return fill(orchestratorPrompt, values), nil
+}
+
+func fill(template string, values map[string]string) string {
+	return placeholder.ReplaceAllStringFunc(template, func(match string) string {
 		if value, ok := values[placeholder.FindStringSubmatch(match)[1]]; ok {
 			return value
 		}
 		return "undefined"
-	}), nil
+	})
 }
 
 type decision struct {

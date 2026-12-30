@@ -39,6 +39,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 | `cli/internal/rpc`            | Line-delimited JSON requests of the app, one method per IPC channel               |
 | `cli/internal/runner`         | Starts, resumes and stops `claude`, parses its event stream                       |
 | `cli/internal/runner/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `prompt.go` |
+| `cli/internal/runner/worker.md` | System prompt of the worker of one sub-task, filled in `worker.go`           |
+| `cli/internal/runner/limits.md` | Rules for subagents and workers, `{{SUBAGENT_LIMITS}}` in both prompts       |
 | `cli/internal/store`          | All reads and writes of state files and attachments, validation of user input     |
 | `cli/internal/events`         | Records the events of a task in `events.jsonl` and reads them                     |
 | `cli/internal/agentlog`       | Reads `agent.log` and picks the entries of the subagent of a sub-task             |
@@ -113,7 +115,10 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers
   only the channels that need Electron: dialogs, the clipboard and opening files. Pasted files cross as base64.
 - Log format: the runner writes the `claude` event stream to `agent.log`, `agentlog` parses it. Subagents are matched to
-  sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks.
+  sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks. A worker logs to `workers/<id>.log`.
+- Workers: `StartWorker` in the runner runs one `claude` per sub-task in its worktree and records `sessionId`, `status`,
+  `result` and `error` in `workers.<id>` of `state.json`. `worker-result.schema.json` defines the result,
+  `validateWorkerResult` checks the fields each `outcome` needs, `worker.md` tells the worker how to fill them.
 - `run.lock` and `requests/` in task and project directories: the process that runs the agent, the app or
   `clarity run`, holds the lock and follows the requests of the others. The app sends a request instead of acting
   itself when another process holds the lock.

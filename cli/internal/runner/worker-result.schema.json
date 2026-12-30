@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "summary", "commits", "checks", "needsReview"],
+  "properties": {
+    "outcome": {"enum": ["committed", "nothing-to-build", "question", "waiting"]},
+    "summary": {"type": "string"},
+    "commits": {"type": "array", "items": {"type": "string"}},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "passed"],
+        "properties": {"command": {"type": "string"}, "passed": {"type": "boolean"}}
+      }
+    },
+    "needsReview": {"type": "boolean"},
+    "reviewReason": {"type": "string"},
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "options"],
+      "properties": {"text": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}}
+    },
+    "waitsFor": {"type": "array", "items": {"type": "string"}}
+  }
+}

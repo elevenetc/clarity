@@ -10,6 +10,7 @@ func (r *Runner) DeleteProject(projectDir string) error {
 	}
 	isAffected := func(dir string) bool { return dir == directory || store.ProjectDirOf(dir) == directory }
 	r.stopAgentsAndWait(isAffected, "user")
+	r.stopWorkersAndWait(func(dir, _ string) bool { return isAffected(dir) })
 	r.cancelPullRequestsAndWait(isAffected)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -23,6 +24,7 @@ func (r *Runner) DeleteTask(taskDir string) error {
 	}
 	isAffected := func(dir string) bool { return dir == directory }
 	r.stopAgentsAndWait(isAffected, "user")
+	r.stopWorkersAndWait(func(dir, _ string) bool { return isAffected(dir) })
 	r.cancelPullRequestsAndWait(isAffected)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -39,6 +41,7 @@ func (r *Runner) DeleteSubTask(taskDir, subTaskID string) error {
 	}); err != nil {
 		return err
 	}
+	r.stopWorkersAndWait(func(dir, id string) bool { return dir == directory && id == subTaskID })
 	r.stopAgentsAndWait(func(dir string) bool { return dir == directory }, "sub-task-deletion")
 	r.mu.Lock()
 	defer r.mu.Unlock()

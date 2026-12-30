@@ -23,7 +23,8 @@ type spawnOptions struct {
 	onSession    func(sessionID any)
 	onToolResult func()
 	onStop       func(reason string)
-	onClose      func(stopped bool, failure any)
+	// onClose gets the result event, nil if claude ended without one.
+	onClose func(stopped bool, failure any, result doc.Doc)
 }
 
 type run struct {
@@ -109,7 +110,14 @@ func parseEvent(line string) doc.Doc {
 func (r *Runner) spawn(dir string, options spawnOptions) {
 	current := &run{onStop: options.onStop, done: make(chan struct{})}
 	r.runs[dir] = current
-	logFile, _ := os.OpenFile(filepath.Join(dir, "agent.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o666)
+	r.launch(current, dir, filepath.Join(dir, "agent.log"), options, func() { delete(r.runs, dir) })
+}
+
+// launch runs claude for a registered run, logs to logPath and calls forget with the runner locked once it exits, before
+// onClose. dir is the directory whose lock the run holds.
+func (r *Runner) launch(current *run, dir, logPath string, options spawnOptions, forget func()) {
+	os.MkdirAll(filepath.Dir(logPath), 0o777)
+	logFile, _ := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o666)
 	log := &lockedWriter{file: logFile}
 
 	cmd := exec.Command(r.claude(), options.args...)
@@ -148,7 +156,7 @@ func (r *Runner) spawn(dir string, options spawnOptions) {
 			state = cmd.ProcessState
 		}
 		r.mu.Lock()
-		delete(r.runs, dir)
+		forget()
 		log.mu.Lock()
 		if log.file != nil {
 			log.file.Close()
@@ -159,7 +167,7 @@ func (r *Runner) spawn(dir string, options spawnOptions) {
 		if !current.stopped {
 			failure = failureReason(startErr, state, result, stderr)
 		}
-		options.onClose(current.stopped, failure)
+		options.onClose(current.stopped, failure, result)
 		r.releaseUnlessRunning(dir)
 		r.mu.Unlock()
 		close(current.done)

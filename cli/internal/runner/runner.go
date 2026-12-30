@@ -29,6 +29,7 @@ type Runner struct {
 
 	mu           sync.Mutex
 	runs         map[string]*run
+	workers      map[string]map[string]*run
 	pullRequests map[string]*pullRequest
 	locks        map[string]*lock.Lock
 	stop         chan struct{}
@@ -40,6 +41,7 @@ func New(projectsDir string) *Runner {
 		projectsDir:  projectsDir,
 		Warn:         func(message string) { fmt.Fprintln(os.Stderr, message) },
 		runs:         map[string]*run{},
+		workers:      map[string]map[string]*run{},
 		pullRequests: map[string]*pullRequest{},
 		locks:        map[string]*lock.Lock{},
 		stop:         make(chan struct{}),
@@ -69,7 +71,7 @@ func key(dir string) string {
 func (r *Runner) IsRunning(dir string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.runs[key(dir)] != nil
+	return r.runs[key(dir)] != nil || len(r.workers[key(dir)]) > 0
 }
 
 // Running lists the directories with a running agent.
@@ -79,6 +81,11 @@ func (r *Runner) Running() []string {
 	dirs := []string{}
 	for dir := range r.runs {
 		dirs = append(dirs, dir)
+	}
+	for dir := range r.workers {
+		if r.runs[dir] == nil {
+			dirs = append(dirs, dir)
+		}
 	}
 	slices.Sort(dirs)
 	return dirs
@@ -97,7 +104,7 @@ func (r *Runner) acquire(dir string) error {
 }
 
 func (r *Runner) releaseUnlessRunning(dir string) {
-	if held := r.locks[dir]; held != nil && r.runs[dir] == nil && r.pullRequests[dir] == nil {
+	if held := r.locks[dir]; held != nil && r.runs[dir] == nil && len(r.workers[dir]) == 0 && r.pullRequests[dir] == nil {
 		held.Release()
 		delete(r.locks, dir)
 	}
@@ -124,6 +131,13 @@ func (r *Runner) waitFor(isAffected func(string) bool) {
 		for dir, current := range r.pullRequests {
 			if isAffected(dir) {
 				waiting = append(waiting, current.done)
+			}
+		}
+		for dir, workers := range r.workers {
+			for _, current := range workers {
+				if isAffected(dir) {
+					waiting = append(waiting, current.done)
+				}
 			}
 		}
 		r.mu.Unlock()
@@ -293,7 +307,7 @@ func (r *Runner) prepareRun(taskDir string) error {
 			r.recordChanges(taskDir)
 		},
 		onStop:  func(reason string) { r.recordStop(taskDir, reason) },
-		onClose: func(stopped bool, failure any) { r.closeTask(taskDir, knownIDs, stopped, failure) },
+		onClose: func(stopped bool, failure any, _ doc.Doc) { r.closeTask(taskDir, knownIDs, stopped, failure) },
 	})
 	return nil
 }
@@ -372,7 +386,7 @@ func (r *Runner) clarifyProject(projectDir string) error {
 		args:    baseArguments(projectDir),
 		cwd:     sourceDir,
 		message: message,
-		onClose: func(stopped bool, failure any) { r.closeProject(projectDir, tasksToFold, stopped, failure) },
+		onClose: func(stopped bool, failure any, _ doc.Doc) { r.closeProject(projectDir, tasksToFold, stopped, failure) },
 	})
 	return nil
 }
@@ -517,6 +531,11 @@ func (r *Runner) StopAll() {
 	defer r.mu.Unlock()
 	for dir := range r.runs {
 		r.stopAgent(dir, "app-quit")
+	}
+	for dir, workers := range r.workers {
+		for id := range workers {
+			r.stopWorker(dir, id)
+		}
 	}
 	r.cancelPullRequests(func(string) bool { return true })
 }

@@ -1,7 +1,9 @@
 // Command fakeclaude stands in for the claude CLI in tests. It records each call to calls.jsonl and follows script.json,
-// both in $FAKE_CLAUDE_DIR. The script is read at each start, so tests change it between runs.
+// both in $FAKE_CLAUDE_DIR. The script is read at each start, so tests change it between runs. A worker, started in the
+// worktree of a sub-task, follows script-<name of the worktree>.json instead if it exists.
 //
-//	{"steps": [{"emit": {...}}, {"sh": "..."}, {"sleepMs": 300}, {"waitFile": "..."}, {"stderr": "boom"}, {"exit": 3},
+//	{"sessionId": "session-1",
+//	 "steps": [{"emit": {...}}, {"sh": "..."}, {"sleepMs": 300}, {"waitFile": "..."}, {"stderr": "boom"}, {"exit": 3},
 //	           {"hang": true}],
 //	 "onTerm": {"delayMs": 400, "sh": "..."}}
 //
@@ -31,8 +33,9 @@ type step struct {
 }
 
 type script struct {
-	Steps  []step `json:"steps"`
-	OnTerm *struct {
+	SessionID string `json:"sessionId"`
+	Steps     []step `json:"steps"`
+	OnTerm    *struct {
 		DelayMs int    `json:"delayMs"`
 		Sh      string `json:"sh"`
 	} `json:"onTerm"`
@@ -67,7 +70,11 @@ func record(dir string, input []byte) {
 
 func main() {
 	dir := os.Getenv("FAKE_CLAUDE_DIR")
-	data, err := os.ReadFile(filepath.Join(dir, "script.json"))
+	cwd, _ := os.Getwd()
+	data, err := os.ReadFile(filepath.Join(dir, "script-"+filepath.Base(cwd)+".json"))
+	if os.IsNotExist(err) {
+		data, err = os.ReadFile(filepath.Join(dir, "script.json"))
+	}
 	if err != nil {
 		fail(err)
 	}
@@ -93,7 +100,11 @@ func main() {
 		fail(err)
 	}
 	record(dir, input)
-	fmt.Println(`{"type":"system","subtype":"init","session_id":"session-1"}`)
+	if plan.SessionID == "" {
+		plan.SessionID = "session-1"
+	}
+	initEvent, _ := json.Marshal(map[string]any{"type": "system", "subtype": "init", "session_id": plan.SessionID})
+	fmt.Println(string(initEvent))
 	for _, current := range plan.Steps {
 		switch {
 		case current.Emit != nil:

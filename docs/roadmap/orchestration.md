@@ -2,7 +2,7 @@
 
 # ORCH: Move routine orchestration into the core
 
-**Status** — ORCH-1 done: `schedule.Ready` picks sub-tasks, nothing calls it yet. Next: ORCH-2.
+**Status** — ORCH-2 done: `StartWorker` and `StopWorker` run one worker per sub-task, nothing calls them yet. Next: ORCH-3.
 
 Claude decides today which sub-tasks are ready, creates their worktrees, merges them and writes their state. Stopping
 one sub-task restarts the whole session. Move those routine decisions into a scheduler in the Go core and keep Claude
@@ -86,10 +86,12 @@ Replies `start`, `resume`, `approve` and `changes` go to the core and the worker
    that get a worker, sub-tasks in progress first, then by priority, within the free slots. It respects the mode,
    stopped sub-tasks, dependencies and `exclusiveWith`. `Problems` reports missing dependencies and cycles, which block
    a sub-task.
-2. **ORCH-2 Worker process.** The runner spawns one `claude` per sub-task in its worktree, logs to `workers/<slug>.log`
-   and keeps the worker session in `state.json`. A new prompt `worker.md` takes over "Subagent limits" of
-   `orchestrator.md`. The worker returns its commit, checks, question and `needsReview` through `--json-schema`.
-   `fakeclaude` follows one script per worker.
+2. **ORCH-2 Worker process.** Done. [worker.go](../../cli/internal/runner/worker.go): `StartWorker` runs one `claude`
+   per sub-task in its worktree, logs to `workers/<id>.log` and records the session, status and result in
+   `workers.<id>` of `state.json`. A worker that ran before resumes its session. [worker.md](../../cli/internal/runner/worker.md)
+   is its prompt, the subagent limits moved to `limits.md`, shared with `orchestrator.md`. The result comes through
+   `--json-schema` (`structured_output` of the `result` event): `committed`, `nothing-to-build`, `question` or `waiting`,
+   with commits, checks and `needsReview`. `fakeclaude` follows `script-<worktree>.json` for a worker.
 3. **ORCH-3 Core phase 2.** The planner session ends after phase 1 and writes `exclusiveWith`. The core runs the loop:
    schedule, create branch and worktree, spawn workers, apply results. On a result it merges the task branch into the
    sub-task branch, resumes the worker on a conflict, then merges into the task branch, checks that its commits are
