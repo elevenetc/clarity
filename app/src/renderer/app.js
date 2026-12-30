@@ -998,9 +998,9 @@ function formatDuration(ms) {
 const durationLabel = (ms, title) => element('span', { className: 'spent', title }, symbolIcon('clock'), formatDuration(ms))
 
 const lineCounts = ({ added, removed }) => [
-  element('code', { className: 'added', textContent: `+${added}` }),
-  element('code', { className: 'removed', textContent: `−${removed}` }),
-]
+  added && element('code', { className: 'added', textContent: `+${added}` }),
+  removed && element('code', { className: 'removed', textContent: `−${removed}` }),
+].filter(Boolean)
 
 const shortHash = ({ hash }) => hash.slice(0, 7)
 
@@ -1025,7 +1025,7 @@ function renderCommits(commits) {
 
 function resultLine({ title, commits = [], lines, cost, duration, durationTitle, tokens, onOpen }) {
   const numbers = element('div', { className: 'numbers' })
-  if (lines) numbers.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
+  if (lines?.added || lines?.removed) numbers.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
   if (duration != null) numbers.append(durationLabel(duration, durationTitle))
   if (tokenCount(tokens) !== null) numbers.append(element('span', { className: 'spent', title: tokensTitle(tokens) }, symbolIcon('coins'), formatTokens(tokenCount(tokens))))
   if (cost != null) numbers.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2), title: 'Cost' }))
