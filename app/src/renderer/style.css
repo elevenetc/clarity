@@ -436,7 +436,7 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 #task-log[open] #log-last { visibility: hidden; }
 #task-log .chevron { color: var(--muted); transform: rotate(180deg); }
 #task-log[open] .chevron { transform: none; }
-#task-log ol { display: grid; grid-template-columns: max-content 72px minmax(0, 1fr); align-content: start; column-gap: 8px; margin: 0; padding: 0 0 8px; overflow-y: auto; list-style: none; }
+#task-log ol { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-content: start; column-gap: 8px; margin: 0; padding: 0 0 8px; overflow-y: auto; list-style: none; }
 #task-log li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 2px 0; color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
 #task-log time { color: var(--muted); line-height: 1.6; white-space: nowrap; }
 #task-log b { font-weight: 500; color: var(--text); }
