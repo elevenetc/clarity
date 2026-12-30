@@ -2,8 +2,8 @@
 
 # CLI: Move the orchestration core into a Go CLI
 
-**Status** — Phase 4 done: the app runs `clarity serve --stdio` as its core, the JS core is gone. Next: a container
-image (phase 5) and the benchmark (phase 6).
+**Status** — CLI-4 done: the app runs `clarity serve --stdio` as its core, the JS core is gone. Next: a container
+image (CLI-5). The benchmark, formerly CLI-6, is part of [BENCH](benchmarks.md).
 
 Testing orchestration today means testing the Electron app. Performance runs (create a task, let it work, merge it,
 measure, compare with a baseline) would need a UI testing framework as well. Running Clarity in a container without a
@@ -99,9 +99,6 @@ Each phase ships with green tests.
    real binary.
 5. **CLI-5 Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the
    environment or a mounted configuration.
-6. **CLI-6 Bench.** A fixture repository and briefs (one card, a dependency chain, parallel cards, a stop during parallel
-   work). A script runs each brief several times with `run --until merged`, collects `results`, and writes
-   `baseline.json`. Compare medians and ranges, see [orchestration](orchestration.md#establish-a-baseline).
 
 ## Risks
 
