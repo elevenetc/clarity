@@ -98,7 +98,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`. `worker-started` and `worker-finished` (`status`,
   `outcome`, `error`) come from `worker.go`, `workerFinishedEntry` in the renderer skips stopped workers. `decision`
-  (`what`, `why`, `alternatives`) follows `worker-finished` once per decision of the result. `planner-started` and
+  (`what`, `why`, `alternatives`) follows `worker-finished` once per decision of the result. `planner-started` (`resumed`, `replies` the run handles) and
   `planner-finished` (`status`) come from `startPlanner` and `closePlanner`. `tool-failed` (`tool`, `input`, `error`,
   `minor`, `subTaskId` for workers) is recorded live from the event stream by `FailedCalls` of `agentlog`.
 - Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch

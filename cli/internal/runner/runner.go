@@ -295,7 +295,7 @@ func (r *Runner) startPlanner(taskDir string) error {
 	if err != nil {
 		return err
 	}
-	r.recordEvent(taskDir, doc.Doc{"kind": "planner-started", "resumed": doc.Truthy(state["sessionId"])})
+	r.recordEvent(taskDir, plannerStartedEvent(state))
 	r.recordSpecWriting(taskDir)
 	args, err := buildArguments(taskDir, state)
 	if err != nil {
@@ -327,6 +327,26 @@ func (r *Runner) startPlanner(taskDir string) error {
 		onClose:      func(stopped bool, failure any, _ doc.Doc) { r.closePlanner(taskDir, knownIDs, stopped, failure) },
 	})
 	return nil
+}
+
+// plannerStartedEvent names the replies the planner handles in this run.
+func plannerStartedEvent(state doc.Doc) doc.Doc {
+	event := doc.Doc{"kind": "planner-started", "resumed": doc.Truthy(state["sessionId"])}
+	replies := []any{}
+	for _, reply := range doc.Objects(doc.List(state, "replies")) {
+		if reply["status"] != "sent" || !slices.Contains(store.PlannerReplyKinds, doc.Str(reply, "kind")) {
+			continue
+		}
+		sent := doc.Doc{"kind": reply["kind"]}
+		if subTaskID, ok := reply["subTaskId"]; ok {
+			sent["subTaskId"] = subTaskID
+		}
+		replies = append(replies, sent)
+	}
+	if len(replies) > 0 {
+		event["replies"] = replies
+	}
+	return event
 }
 
 func (r *Runner) closePlanner(taskDir string, knownIDs []string, stopped bool, failure any) {

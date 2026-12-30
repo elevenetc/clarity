@@ -3,6 +3,7 @@ package runner_test
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -170,6 +171,8 @@ func TestWorkerQuestionGoesToTheUserAndTheAnswerToThePlanner(t *testing.T) {
 	e.run()
 	planner := e.callIn(e.home.SourceDir)[1]
 	matches(t, planner.Input, `<reply sub-task="api" kind="answer">Q1: 8080</reply>`)
+	starts := slices.DeleteFunc(e.taskEvents(), func(event doc.Doc) bool { return event["kind"] != "planner-started" })
+	jsonEqual(t, starts[len(starts)-1], `{"kind": "planner-started", "resumed": true, "replies": [{"kind": "answer", "subTaskId": "api"}]}`)
 	equal(t, e.subTask("api")["state"], "todo")
 	equal(t, len(e.workerCalls("api")), 1)
 

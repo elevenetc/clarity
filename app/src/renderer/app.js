@@ -58,7 +58,7 @@ const EVENT_ENTRIES = {
   'all-done': () => ({ who: 'Agent', text: ['All sub-tasks ', { state: 'done' }] }),
   'worker-started': ({ resumed }, name) => ({ who: 'Agent', text: [resumed ? 'Resumed the worker of ' : 'Started a worker for ', { name }] }),
   'worker-finished': workerFinishedEntry,
-  'planner-started': ({ resumed }) => ({ who: 'Agent', text: resumed ? 'Resumed the planner' : 'Started the planner' }),
+  'planner-started': plannerStartedEntry,
   'planner-finished': ({ status }) => PLANNER_ENDS[status] && { who: 'Agent', text: PLANNER_ENDS[status] },
   'tool-failed': toolFailedEntry,
   decision: decisionEntry,
@@ -754,6 +754,15 @@ function renderSpec(view) {
   renderIfChanged('spec-scroll', view.dir, () => { article.scrollTop = 0 })
 }
 
+// `replies` are those the planner handles in this run.
+function plannerStartedEntry({ resumed, replies = [] }, _, nameOf) {
+  const text = [resumed ? 'Resumed the planner' : 'Started the planner']
+  replies.forEach((reply, index) => {
+    text.push(index ? ', ' : ' for ', reply.kind === 'clarify-again' ? 'clarifying again' : { name: nameOf(reply) })
+  })
+  return { who: 'Agent', text }
+}
+
 const columnName = (state) => COLUMN_NAMES[state] ?? state
 
 // A stopped worker needs no entry: the stop of the user or of the app has its own.
@@ -815,10 +824,11 @@ function renderTaskLog(view, task) {
   taskLog.hidden = !task
   const events = taskEvents?.events ?? []
   const titles = Object.fromEntries(view.tasks.flatMap(({ subTasks }) => subTasks.map(({ id, title }) => [id, title])))
+  const nameOf = ({ title, subTaskId }) => title ?? titles[subTaskId] ?? subTaskId
   renderIfChanged('task-log', [view.dir, new Date().toDateString(), events, titles], () => {
     const follow = logDir !== view.dir || isScrolledToBottom(logList)
     const entries = events
-      .map((event) => [event, EVENT_ENTRIES[event.kind]?.(event, event.title ?? titles[event.subTaskId] ?? event.subTaskId)])
+      .map((event) => [event, EVENT_ENTRIES[event.kind]?.(event, nameOf(event), nameOf)])
       .filter(([, entry]) => entry?.text)
     logList.replaceChildren(...entries.map(([event, entry]) => renderTaskEvent(event, entry)))
     const last = entries.at(-1)?.[1]
