@@ -74,7 +74,7 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    and the sub-task moves to `Clarify` with what was tried. A worker that fails stops its sub-task with the error. Apps started for checks stay hidden and never take focus.
    With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Implement** in its details, implements that sub-task once its dependencies are done.
-   **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
+   **Implement** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
    The details of a `To do` card show its brief in a text field until a worker picks the sub-task up or a reply is in
    flight. **Save and close** stores your changes without starting anything, **Implement** stores them and starts the
    sub-task, **Close** and `Esc` discard them. The agent implements the edited brief, even if it differs from the spec.
