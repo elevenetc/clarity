@@ -33,6 +33,12 @@ func (s *setup) commit(dir, name, text string) string {
 	return s.git(dir, "rev-parse", "HEAD")
 }
 
+// stage adds a file to the index of the source directory: a change that blocks a merge, unlike an untracked file.
+func (s *setup) stage(name, text string) {
+	fixture.WriteFile(s.t, filepath.Join(s.source, name), text)
+	s.git(s.source, "add", name)
+}
+
 func (s *setup) task() doc.Doc {
 	task, err := store.ReadTask(s.dir)
 	fixture.Must(s.t, err)
@@ -153,7 +159,7 @@ func TestSwitchedDirtyAndChangedBranchesCannotSilentlyReceiveAMerge(t *testing.T
 	matches(t, s.task()["mergeError"], "Check out feature")
 	approval := s.review()
 	s.git(s.source, "switch", "-q", doc.Str(s.branch(), "target"))
-	fixture.WriteFile(t, filepath.Join(s.source, "other"), "working")
+	s.stage("other", "working")
 	matches(t, s.approve(approval), "uncommitted")
 	s.commit(s.source, "other", "updated")
 	matches(t, s.approve(approval), "Branches changed")
@@ -367,7 +373,7 @@ func TestDirtyTargetQueuesOneAutomaticMergeForAllDoneCardsAndResumesAfterRestart
 	s.implement("one")
 	s.implement("two")
 	other := filepath.Join(s.source, "other")
-	fixture.WriteFile(t, other, "local")
+	s.stage("other", "local")
 	s.finish()
 	equal(t, s.task()["waitingForTarget"], true)
 	equal(t, s.task()["awaitingReview"], false)
@@ -403,10 +409,10 @@ func TestMergeRetriesALegacyDirtyTargetWithoutBypassingMergeConflicts(t *testing
 func TestAQueuedTaskWithAChangedTipRequiresReview(t *testing.T) {
 	s := newSetup(t)
 	s.implement("one")
-	fixture.WriteFile(t, filepath.Join(s.source, "local"), "local")
+	s.stage("local", "local")
 	s.finish()
 	s.commit(s.tree, "two", "not in the queued task")
-	fixture.Must(t, os.Remove(filepath.Join(s.source, "local")))
+	s.git(s.source, "rm", "-qf", "local")
 	s.mergeQueue()
 	s.waitForMerge()
 	equal(t, s.task()["awaitingReview"], true)
@@ -418,7 +424,7 @@ func TestManualReviewAndDirtyTaskWorktreesNeverEnterTheAutomaticMergeQueue(t *te
 	s := newSetup(t)
 	s.implement("one")
 	s.update(doc.Doc{"requireReview": true})
-	fixture.WriteFile(t, filepath.Join(s.source, "local"), "local")
+	s.stage("local", "local")
 	s.finish()
 	equal(t, s.task()["waitingForTarget"], false)
 	equal(t, s.task()["awaitingReview"], true)
@@ -426,7 +432,7 @@ func TestManualReviewAndDirtyTaskWorktreesNeverEnterTheAutomaticMergeQueue(t *te
 	fixture.Must(t, queue.Retry(s.dir))
 	equal(t, queue.Waiting(), 0)
 	matches(t, s.approve(s.review()), "uncommitted")
-	fixture.Must(t, os.Remove(filepath.Join(s.source, "local")))
+	s.git(s.source, "rm", "-qf", "local")
 	s.update(doc.Doc{"requireReview": false})
 	fixture.WriteFile(t, filepath.Join(s.tree, "local"), "local")
 	s.finish()
@@ -466,11 +472,11 @@ func TestACommitInTheTargetMergesTheQueuedTaskAtOnce(t *testing.T) {
 	s := newSetup(t)
 	s.implement("one")
 	local := filepath.Join(s.source, "src", "local.go")
-	fixture.WriteFile(t, local, "local")
+	s.stage(filepath.Join("src", "local.go"), "local")
 	s.finish()
 	equal(t, s.task()["waitingForTarget"], true)
 	queue := s.mergeQueue()
-	s.waitForWatch(queue, filepath.Dir(local))
+	s.waitForWatch(queue, local)
 	s.git(s.source, "add", ".")
 	s.git(s.source, "commit", "-qm", "Add local")
 	s.waitForQuickMerge()

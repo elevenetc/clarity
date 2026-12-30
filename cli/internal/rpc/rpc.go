@@ -226,6 +226,17 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			merged, err := s.queue.Trigger(dir)
 			return doc.Doc{"merged": merged}, err
 		},
+		"merge-blockers": func(p params) (any, error) {
+			dir, err := p.text(0)
+			if err != nil {
+				return nil, err
+			}
+			checked, err := store.CheckedTaskDir(s.projectsDir, dir)
+			if err != nil {
+				return nil, err
+			}
+			return taskbranch.MergeBlockers(checked)
+		},
 		"settings": func(params) (any, error) { return store.ReadSettings(s.home) },
 		"update-settings": func(p params) (any, error) {
 			var change doc.Doc

@@ -598,3 +598,6 @@ label.switch:has(:disabled) { opacity: 0.5; }
   h1 { font-size: 17px; }
   #task-title { margin-top: -1px; }
 }
+#merge-paths { margin: -6px 0 0; padding-left: 18px; font-size: 12px; line-height: 20px; max-height: 240px; overflow: auto; }
+#merge-paths:empty { display: none; }
+#merge-paths code { overflow-wrap: anywhere; }

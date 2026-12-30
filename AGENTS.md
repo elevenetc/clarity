@@ -110,8 +110,11 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
   app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done
   sub-tasks in Review.
-  `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done sub-tasks in
-  Review with one shared task merge, without enabling manual review or changing sub-task files.
+  `queuedMergeTip` pins the automatic merge while the target is dirty. `blockingPaths` in `taskbranch` decides what
+  makes the target dirty: tracked changes and untracked or ignored files where the merge adds a file. The merge queue
+  waits on tracked changes itself and leaves untracked files to `finalize`. `MergeBlockers` (`merge-blockers`) lists them
+  for the merge popup. `waitingForTarget` displays all done sub-tasks in
+  Review as one group, `renderBranchGroup` in `renderer/app.js`, with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
   branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
   either field predate task branches. For feature branches, the planner writes `branch-name.txt`. The app applies the

@@ -226,19 +226,21 @@ func (q *Queue) check() {
 			q.warn(fmt.Sprintf("Cannot check queued merges for %s: %v", source, err))
 			continue
 		}
-		if status != "" {
-			q.watch(source, q.pathsToWatch(source, DirtyPaths(status)))
+		dirty := taskbranch.DirtyPaths(status)
+		if taskbranch.HasTrackedChanges(status) {
+			q.watch(source, q.pathsToWatch(source, dirty))
 			continue
 		}
-		// Finalization rechecks the checkout before each merge.
+		// Finalization rechecks the checkout before each merge, and which untracked files are in the way of each task.
 		for _, dir := range dirs {
 			if !q.finish(dir) {
 				q.remove(source, dir)
 			}
 		}
-		// A busy repository, such as one in the middle of a merge, is clean but waits for its git directory.
+		// A busy repository, such as one in the middle of a merge, waits for its git directory, untracked files in the
+		// way of a merge for their paths.
 		if q.hasTarget(source) {
-			q.watch(source, q.pathsToWatch(source, nil))
+			q.watch(source, q.pathsToWatch(source, dirty))
 		} else {
 			q.watch(source, nil)
 		}
@@ -253,23 +255,6 @@ func (q *Queue) snapshotWatched() map[string][]string {
 		copied[source] = paths
 	}
 	return copied
-}
-
-// DirtyPaths reads `git status --porcelain -z`: the path of each entry, without the original path of a rename.
-func DirtyPaths(status string) []string {
-	var paths []string
-	fields := strings.Split(strings.TrimSuffix(status, "\x00"), "\x00")
-	for i := 0; i < len(fields); i++ {
-		entry := fields[i]
-		if len(entry) < 4 {
-			continue
-		}
-		paths = append(paths, entry[3:])
-		if strings.ContainsAny(entry[:2], "RC") {
-			i++
-		}
-	}
-	return paths
 }
 
 // existing is the path itself, or the closest directory above it that exists, for a deleted file.

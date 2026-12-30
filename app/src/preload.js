@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('clarity', {
   pathOfFile: (file) => webUtils.getPathForFile(file),
   createTask: (input) => call('create-task', input),
   retryMerge: (dir) => call('retry-merge', dir),
+  mergeBlockers: (dir) => call('merge-blockers', dir),
   taskDiff: (dir) => call('task-diff', dir),
   approveTask: (dir, approval) => call('approve-task', dir, approval),
   createPullRequest: (dir) => call('create-pull-request', dir),

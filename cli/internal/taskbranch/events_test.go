@@ -106,7 +106,7 @@ func TestLogsEachMergeErrorOnce(t *testing.T) {
 func TestLogsAQueuedMergeOnce(t *testing.T) {
 	s := newSetup(t)
 	s.implement("one")
-	fixture.WriteFile(t, filepath.Join(s.source, "other"), "local")
+	s.stage("other", "local")
 	s.finish()
 	s.finish()
 
@@ -117,7 +117,7 @@ func TestLogsAQueuedMergeOnce(t *testing.T) {
 func TestTriggeredMergeLogsTheUserAndATargetThatIsStillDirty(t *testing.T) {
 	s := newSetup(t)
 	s.implement("one")
-	fixture.WriteFile(t, filepath.Join(s.source, "other"), "local")
+	s.stage("other", "local")
 	s.finish()
 	queue := s.mergeQueue()
 

@@ -56,14 +56,18 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    - With **Require review** on, the task and its cards enter **Review** together. Open **Review task**
      in the header to inspect the combined diff, then **Approve and merge**, **Approve and keep branch** or
      **Approve and create PR**.
-     Closing the dialog leaves the task in review. Cards marked **Awaiting task review** need no individual approval.
+     Closing the dialog leaves the task in review. The sub-tasks of a task in final review form one group with a
+     **Review** button and need no individual approval.
      Cards marked **Review changes** still need an individual decision. Approving one merges only into the task branch.
 
    Once all sub-tasks finish, the board shows them as **In progress** while Clarity finishes the task branch.
-   If the target checkout has uncommitted changes, each card in **Review** says **Awaiting clean target branch**.
-   Clarity queues one merge for the whole task. Commit or stash your changes and leave the target branch checked out.
-   Clarity watches the git directory and the changed files of the checkout while open, checks every 5 seconds in case
-   it missed a change, and resumes the queue after a restart. **Merge** on any card requests an immediate check for the same task. It never forces a merge.
+   If the target checkout has uncommitted changes of tracked files, or untracked or ignored files where the merge adds
+   a file, the sub-tasks form one group in **Review** titled **Awaiting clean target branch**. Other untracked files
+   never block a merge. Clarity queues one merge for the whole task. Commit or stash your changes and leave the target
+   branch checked out. Clarity watches the git directory and the changed files of the checkout while open, checks every
+   5 seconds in case it missed a change, and resumes the queue after a restart. **Merge** in the group tries the merge
+   at once, logs the attempt and shakes when the target is still not ready. It never forces a merge. Clicking the group
+   opens a popup with the source and target branches and the paths that block the merge.
    A conflict or a change to the queued task branch requires review. Cards count as **Done** once the branch is finalized.
 
    Local merges require the initial branch to be checked out and clean. Resolve conflicts in the task worktree.

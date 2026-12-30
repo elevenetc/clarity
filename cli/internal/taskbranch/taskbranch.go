@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
@@ -200,6 +199,15 @@ func isDirty(directory string) (bool, error) {
 	return status != "", err
 }
 
+// isBlocked checks the source directory only for what is in the way of the merge, the task worktree for any change.
+func isBlocked(directory string, current snapshot) (bool, error) {
+	if directory != current.source {
+		return isDirty(directory)
+	}
+	paths, err := blockingPaths(directory, current.initial, current.tip)
+	return len(paths) > 0, err
+}
+
 var busyFiles = []string{"index.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"}
 
 func finalize(task doc.Doc, current snapshot, approval *Approval) error {
@@ -236,7 +244,7 @@ func finalize(task doc.Doc, current snapshot, approval *Approval) error {
 		directories = []string{current.source, current.tree}
 	}
 	for _, directory := range directories {
-		dirty, err := isDirty(directory)
+		dirty, err := isBlocked(directory, current)
 		if err != nil {
 			return err
 		}
@@ -256,12 +264,8 @@ func finalize(task doc.Doc, current snapshot, approval *Approval) error {
 	}
 	if pending {
 		if waiting {
-			gitDir, err := git.Run(current.source, "rev-parse", "--absolute-git-dir")
-			if err != nil {
+			if busy, err := isBusy(current.source); err != nil || busy {
 				return err
-			}
-			if slices.ContainsFunc(busyFiles, func(file string) bool { return exists(filepath.Join(gitDir, file)) }) {
-				return nil
 			}
 		}
 		if _, err := git.Run(current.source, "merge-tree", "--write-tree", current.initial, current.tip); err != nil {

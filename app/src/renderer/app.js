@@ -1379,7 +1379,7 @@ async function refresh() {
   trace = taskTrace ? { dir, value: taskTrace } : null
   sourceBranch = branch && { dir, name: branch }
   render()
-  refreshMergeDialog()
+  await refreshMergeDialog()
   await refreshSubTask()
 }
 
@@ -1731,24 +1731,47 @@ document.addEventListener('paste', (event) => {
 const mergeDialog = byId('merge-dialog')
 let mergeTaskDir = null
 
+const MAX_BLOCKING_PATHS = 20
+
 function openMergeDialog(task) {
   mergeTaskDir = task.dir
   mergeDialog.querySelector('.error').textContent = ''
+  delete rendered['merge-blockers']
+  byId('merge-status').textContent = 'Checking the target…'
+  byId('merge-paths').replaceChildren()
   renderMergeDialog(task)
   mergeDialog.showModal()
+  refreshMergeDialog().catch((error) => { mergeDialog.querySelector('.error').textContent = error.message })
 }
 
 function renderMergeDialog(task) {
   const { name, target } = task.taskBranch
-  byId('merge-status').textContent = `Waiting for a clean ${target}: commit, stash or discard its changes, then merge.`
   byId('merge-details').replaceChildren(...detailRow('Source', name), ...detailRow('Target', target))
 }
 
-function refreshMergeDialog() {
+function mergeBlockerText(target, { paths, branch, busy }) {
+  if (branch) return `${branch} is checked out in the project directory. Check out ${target} to merge.`
+  if (busy) return 'A merge, rebase or other git operation is in progress in the project directory. Finish or abort it.'
+  if (paths?.length) return `Commit, stash or remove ${paths.length === 1 ? 'this change' : 'these changes'} in ${target}:`
+  return `${target} is ready. Merge to continue.`
+}
+
+function renderMergeBlockers(target, blockers) {
+  byId('merge-status').textContent = mergeBlockerText(target, blockers)
+  const paths = blockers.paths ?? []
+  const items = paths.slice(0, MAX_BLOCKING_PATHS).map((path) => element('li', {}, element('code', { textContent: path })))
+  if (paths.length > MAX_BLOCKING_PATHS) items.push(element('li', { className: 'muted', textContent: `and ${paths.length - MAX_BLOCKING_PATHS} more` }))
+  byId('merge-paths').replaceChildren(...items)
+}
+
+async function refreshMergeDialog() {
   if (!mergeDialog.open) return
   const task = projects.flatMap(({ tasks }) => tasks).find(({ dir }) => dir === mergeTaskDir)
-  if (task?.waitingForTarget) renderMergeDialog(task)
-  else mergeDialog.close()
+  if (!task?.waitingForTarget) return mergeDialog.close()
+  renderMergeDialog(task)
+  const blockers = await window.clarity.mergeBlockers(task.dir)
+  if (!mergeDialog.open || mergeTaskDir !== task.dir) return
+  renderIfChanged('merge-blockers', [task.dir, blockers], () => renderMergeBlockers(task.taskBranch.target, blockers))
 }
 
 mergeDialog.querySelector('form').addEventListener('submit', (event) => {
