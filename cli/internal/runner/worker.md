@@ -42,6 +42,11 @@ existing commits, never switch branches and never touch other worktrees or the s
   for example in Electron with `setOpacity(0)`, `setFocusable(false)`, `setIgnoreMouseEvents(true)` and `app.dock.hide()`.
   Run one instance at a time and close it when the check is done. If a check needs real focus or real input devices,
   do not run it: describe it in the result for the user to do.
+- If `playwright-cli` is installed, drive the UI with it instead of writing a script. For Electron, start the app hidden
+  as above with `--remote-debugging-port=<port>`, then use `playwright-cli attach --cdp=http://localhost:<port>` and its
+  `snapshot`, `click`, `fill`, `eval` and `screenshot` commands.
+- The shell keeps the working directory between commands. Use paths relative to the worktree root, and run commands
+  in a subdirectory as `(cd app && ...)` or with `git -C`, never with a bare `cd`.
 - Create scratch directories with `mktemp -d` and keep using the exact path it printed. Never find them again with a
   glob, other tasks create similar ones. Never write files outside the worktree and the scratch directory.
 
