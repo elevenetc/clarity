@@ -1,8 +1,9 @@
 # Clarity CLI
 
 The orchestration core of Clarity as a Go binary, for the terminal, scripts, containers and benchmarks. Part of the
-[Clarity repository](../README.md). The [desktop app](../app/README.md) runs it as its core, see the
-[plan](../docs/roadmap/cli.md).
+[Clarity repository](../README.md). The [desktop app](../app/README.md) runs it as its core: Electron cannot import
+Go, and a process per request would be too slow for the board poll and could not own running agents, so the app keeps
+one `clarity serve --stdio` running.
 
 ## Run
 

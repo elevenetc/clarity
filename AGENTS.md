@@ -4,8 +4,7 @@ Three parts in one repository:
 
 - `skill/`: the `clarify` Claude Code skill. Markdown only, no build.
 - `cli/`: `clarity`, the orchestration core in Go: state files, agents, task branches and merges. Usable from the
-  terminal, and the sidecar of the app. The only runtime dependency is `fsnotify`, for the merge queue. See
-  [the plan](docs/roadmap/cli.md).
+  terminal, and the sidecar of the app. The only runtime dependency is `fsnotify`, for the merge queue.
 - `app/`: Electron app that shows the core as a board. Plain CommonJS JavaScript, no bundler. It starts
   `clarity serve --stdio` and forwards its IPC channels to it. The only runtime dependency is `marked`, loaded by the
   renderer from `node_modules`.

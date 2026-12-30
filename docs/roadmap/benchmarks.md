@@ -8,8 +8,9 @@ Measure how changes to Clarity, prompts or models affect the outcome, time and c
 
 ## Main points
 
-- Run headless in a container on CI with the [Go CLI](cli.md) (CLI-5): a fixed project revision, a fixed task, then
-  store the [trace](trace.md) of the run.
+- Run headless on CI with [`clarity run`](../../cli/README.md): a fixed project revision, a fixed task, then store
+  the [trace](trace.md) of the run. Add a container image with `git`, `claude` and `clarity` when the first CI run
+  needs it.
 - Start with a fixture repository and briefs for one card, a dependency chain, parallel cards and a stop during
   parallel work. A script runs each brief several times with `clarity run --until merged --json`, collects
   `clarity results` and writes `baseline.json`. This is also the baseline of [ORCH-1](orchestration.md#establish-a-baseline).
