@@ -170,7 +170,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - Do not comment self-explanatory code.
 - Do not add more runtime dependencies without a strong reason.
 - Render user and agent text with `textContent`, never as HTML. The only exceptions are the Markdown fields of `spec.json`
-  (`goal`, `body` of flows), the `spec.md` of older tasks and the note in the sub-task popup, rendered with `marked`
-  with raw HTML escaped.
+  (`goal`, `body` of flows), the `spec.md` of older tasks, the read-only brief and the note in the sub-task popup,
+  rendered with `marked` with raw HTML escaped.
 - Cover changes in `cli/` with Go tests, and changes of the IPC proxy with `app/test`.
 - Use neutral examples such as `my-service` and `PROJ-123`: no personal paths, internal project names or real tickets.

@@ -532,10 +532,10 @@ label.switch:has(:disabled) { opacity: 0.5; }
 #sub-task-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; font-size: 12px; line-height: 24px; }
 #sub-task-details dt { color: var(--muted); }
 #sub-task-details dd { margin: 0; color: var(--sub); }
-#sub-task-note { min-width: 0; overflow-wrap: anywhere; }
-#sub-task-note:empty { display: none; }
-#sub-task-note > :last-child { margin-bottom: 0; }
-#sub-task-note :is(pre, code) { background: var(--background); }
+:is(#sub-task-description, #sub-task-note) { min-width: 0; overflow-wrap: anywhere; }
+:is(#sub-task-description, #sub-task-note):empty { display: none; }
+:is(#sub-task-description, #sub-task-note) > :last-child { margin-bottom: 0; }
+:is(#sub-task-description, #sub-task-note) :is(pre, code) { background: var(--background); }
 #sub-task-brief { min-height: 80px; max-height: 50vh; resize: none; field-sizing: content; }
 #sub-task-log { display: grid; gap: 6px; }
 #sub-task-questions { display: grid; gap: 14px; }
