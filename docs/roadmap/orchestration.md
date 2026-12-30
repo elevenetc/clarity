@@ -1,6 +1,6 @@
 [Roadmap](roadmap.md)
 
-# Move routine orchestration into the app
+# ORCH: Move routine orchestration into the app
 
 **Status** — Proposed. Cost and time savings are unmeasured.
 
@@ -82,18 +82,18 @@ the plan before continuing.
 
 ## Incremental rollout
 
-1. **Measure existing runs.** Capture the baseline above and identify the most expensive repeated operations.
-2. **Test scheduling without changing execution.** Write a pure function that selects eligible cards from
+1. **ORCH-1 Measure existing runs.** Capture the baseline above and identify the most expensive repeated operations.
+2. **ORCH-2 Test scheduling without changing execution.** Write a pure function that selects eligible cards from
    persisted state. Compare its choices with recorded runs. Cover manual mode, pending answers, stopped
    dependencies, deletions and invalid graphs with the existing fake CLI and Node test suite.
-3. **Pilot independent workers on new tasks.** Keep existing tasks on their original execution path.
+3. **ORCH-3 Pilot independent workers on new tasks.** Keep existing tasks on their original execution path.
    Give the pilot exclusive ownership of scheduling, card writes and worktree operations. Reuse the CLI
    adapter and [task branch logic](../../cli/internal/taskbranch/taskbranch.go). Keep the planner available for questions
    and replanning. Preserve the existing review gates.
-4. **Exercise recovery.** Stop one of three workers and verify that the other two keep their sessions.
+4. **ORCH-4 Exercise recovery.** Stop one of three workers and verify that the other two keep their sessions.
    Restart the app after a commit and again after a merge but before the card update. Reconcile persisted
    state with Git and verify that no commit, merge or user reply is applied twice.
-5. **Compare results before expanding.** Look for lower total cost and shorter active runs on multi-card
+5. **ORCH-5 Compare results before expanding.** Look for lower total cost and shorter active runs on multi-card
    tasks without a material single-card regression. Require equivalent verification, preserved user edits
    and no skipped approvals. Keep the existing path if the added coordination costs outweigh the savings.
 

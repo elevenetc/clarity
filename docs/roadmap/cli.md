@@ -1,6 +1,6 @@
 [Roadmap](roadmap.md)
 
-# Move the orchestration core into a Go CLI
+# CLI: Move the orchestration core into a Go CLI
 
 **Status** — Phase 4 done: the app runs `clarity serve --stdio` as its core, the JS core is gone. Next: a container
 image (phase 5) and the benchmark (phase 6).
@@ -84,22 +84,22 @@ homes, projects and tasks for tests.
 
 Each phase ships with green tests.
 
-1. **Skeleton and read-only core.** `store` reads, `spec`, `events`, `agentlog`, `result`, `git`, and the read
+1. **CLI-1 Skeleton and read-only core.** `store` reads, `spec`, `events`, `agentlog`, `result`, `git`, and the read
    commands. A temporary parity script compares `listProjects` of the JS core with `clarity board` on the same
    `CLARITY_HOME`.
-2. **Writes.** Task and project creation, drafts, replies, settings, deletions. Port the rest of `store.test.js` and
+2. **CLI-2 Writes.** Task and project creation, drafts, replies, settings, deletions. Port the rest of `store.test.js` and
    `events.test.js`. The parity script also runs one write scenario through both cores.
-3. **Runner.** `runner`, `taskbranch`, `mergequeue`, `run`, lock, signals. Port `agent.test.js` and
+3. **CLI-3 Runner.** `runner`, `taskbranch`, `mergequeue`, `run`, lock, signals. Port `agent.test.js` and
    `task-branch.test.js` case by case. The fake `claude` becomes a small Go program built by the tests, `internal/fakeclaude`,
    which follows a JSON script. The app does not lock its tasks yet: the CLI refuses tasks with the status `running`
    that no clarity process owns.
-4. **Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core
+4. **CLI-4 Sidecar.** `serve --stdio`, `main.js` becomes a proxy, `npm start` builds the binary first. Delete the JS core
    and its tests, update `AGENTS.md` and `app/README.md`. The app holds the lock of the agents it runs, and forwards
    actions on tasks that a `clarity run` in a terminal owns to that process. `app/test` checks the proxy against the
    real binary.
-5. **Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the
+5. **CLI-5 Headless.** Dockerfile with `git`, `claude` and `clarity`, `CLARITY_HOME=/data`, authentication from the
    environment or a mounted configuration.
-6. **Bench.** A fixture repository and briefs (one card, a dependency chain, parallel cards, a stop during parallel
+6. **CLI-6 Bench.** A fixture repository and briefs (one card, a dependency chain, parallel cards, a stop during parallel
    work). A script runs each brief several times with `run --until merged`, collects `results`, and writes
    `baseline.json`. Compare medians and ranges, see [orchestration](orchestration.md#establish-a-baseline).
 

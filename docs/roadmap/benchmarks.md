@@ -1,6 +1,6 @@
 [Roadmap](roadmap.md)
 
-# Benchmarks
+# BENCH: Benchmarks
 
 **Status** — Proposed. Depends on the [trace](trace.md).
 

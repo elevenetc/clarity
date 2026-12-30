@@ -1,6 +1,6 @@
 [Roadmap](roadmap.md)
 
-# Trace of a task
+# TRACE: Trace of a task
 
 **Status** — Proposed.
 
@@ -54,8 +54,8 @@ The **Result** tab of a task shows the trace:
 
 ## Steps
 
-1. A `trace` package and `clarity trace <task>` that prints the JSON. Go tests on `fakeclaude` logs.
-2. The `decisions` field in the sub-task file and `orchestrator.md`.
-3. The timeline in the **Result** tab.
+1. **TRACE-1** A `trace` package and `clarity trace <task>` that prints the JSON. Go tests on `fakeclaude` logs.
+2. **TRACE-2** The `decisions` field in the sub-task file and `orchestrator.md`.
+3. **TRACE-3** The timeline in the **Result** tab.
 
 The trace is also the input of [benchmarks](benchmarks.md).
