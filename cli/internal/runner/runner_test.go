@@ -254,8 +254,8 @@ func TestRunRecordsItsStartTheChangesBehindEachToolResultAndItsEnd(t *testing.T)
 	jsonEqual(t, e.taskEvents(), `[
 		{"kind": "created"},
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
-		{"kind": "spec", "change": "writing"},
 		{"kind": "planner-started", "resumed": false},
+		{"kind": "spec", "change": "writing"},
 		{"kind": "spec", "change": "written"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": null, "to": "todo"},
 		{"kind": "sub-task", "subTaskId": "echo", "title": "Add echo", "from": "todo", "to": "done"},
@@ -313,8 +313,8 @@ func TestRunRecordsSpecWritingOnlyInTheSpecPhase(t *testing.T) {
 	e.again()
 	jsonEqual(t, e.taskEvents()[1:], `[
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
-		{"kind": "spec", "change": "writing"},
 		{"kind": "planner-started", "resumed": false},
+		{"kind": "spec", "change": "writing"},
 		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"},
 		{"kind": "sub-task", "subTaskId": "a", "from": null, "to": "todo"},
@@ -389,7 +389,7 @@ func TestStoppedRunRecordsTheReasonOnceBeforeTheAgentExits(t *testing.T) {
 		stop.stop()
 		e.finished()
 		last := e.last(5)
-		equal(t, []any{last[0]["kind"], last[1]["change"], last[2]["kind"], last[3]["kind"]}, []any{"run-started", "writing", "planner-started", "run-stopped"})
+		equal(t, []any{last[0]["kind"], last[1]["kind"], last[2]["change"], last[3]["kind"]}, []any{"run-started", "planner-started", "writing", "run-stopped"})
 		jsonEqual(t, last[4], `{"kind": "planner-finished", "status": "stopped"}`)
 	}
 }
@@ -404,8 +404,8 @@ func TestCrashIsRecordedWhenTheTaskIsResumed(t *testing.T) {
 	jsonEqual(t, e.taskEvents()[1:], `[
 		{"kind": "run-stopped", "reason": "crash"},
 		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
-		{"kind": "spec", "change": "writing"},
 		{"kind": "planner-started", "resumed": true},
+		{"kind": "spec", "change": "writing"},
 		{"kind": "planner-finished", "status": "finished"},
 		{"kind": "run-finished"}
 	]`)

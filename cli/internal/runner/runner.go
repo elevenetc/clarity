@@ -295,8 +295,8 @@ func (r *Runner) startPlanner(taskDir string) error {
 	if err != nil {
 		return err
 	}
-	r.recordSpecWriting(taskDir)
 	r.recordEvent(taskDir, doc.Doc{"kind": "planner-started", "resumed": doc.Truthy(state["sessionId"])})
+	r.recordSpecWriting(taskDir)
 	args, err := buildArguments(taskDir, state)
 	if err != nil {
 		return err
