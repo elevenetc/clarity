@@ -125,7 +125,7 @@
         <h3 class="muted"></h3>
         <ol class="log"></ol>
       </section>
-      <p id="sub-task-note" class="text note"></p>
+      <div id="sub-task-note" class="markdown"></div>
       <div id="sub-task-questions"></div>
       <textarea name="text" rows="4"></textarea>
       <p class="error"></p>
@@ -136,7 +136,7 @@
         <button value="start" class="primary">Implement</button>
         <button value="changes" data-needs-text="text">Request changes</button>
         <button value="answer" class="primary">Clarify</button>
-        <button value="approve" class="primary">Approve and merge</button>
+        <button value="approve" class="primary" data-needs-no-text="text">Approve and merge</button>
       </div>
     </form>
   </dialog>

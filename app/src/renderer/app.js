@@ -396,6 +396,12 @@ function approvalLabel({ featureBranch, createPullRequest }) {
   return createPullRequest ? 'Approve and create PR' : 'Approve and keep branch'
 }
 
+function subTaskApprovalLabel(task, subTask) {
+  if (!task.taskBranch) return 'Approve and merge'
+  const isLast = task.subTasks.every(({ id, state }) => id === subTask.id || state === 'done')
+  return isLast && !task.requireReview && !task.featureBranch ? 'Approve and merge' : 'Approve and continue'
+}
+
 function taskBranchLabel(task) {
   const { name: branch, target } = task.taskBranch
   if (task.waitingForTarget) return 'Merge queued · ' + branch + ' → ' + target
@@ -1328,7 +1334,7 @@ const OTHER_OPTION = 'other'
 const questionName = (index) => `question-${index}`
 
 function textPlaceholder(awaited) {
-  if (awaited === 'review') return 'Describe what should change, required to request changes'
+  if (awaited === 'review') return 'Required changes'
   return openQuestions.length ? 'Comment, optional' : 'Your answer'
 }
 
@@ -1394,7 +1400,10 @@ function openSubTask(task, subTask) {
   byId('sub-task-actions').replaceChildren()
   renderSubTask(task, subTask)
   subTaskDialog.showModal()
-  if (showsLog(subTask)) form.querySelector('.actions [data-close]').focus()
+  // Otherwise a link in the note or the scrollable log takes the initial focus.
+  const firstField = form.querySelector('textarea:not([hidden]), #sub-task-questions input')
+  const initialFocus = firstField ?? form.querySelector('.actions [data-close]')
+  initialFocus.focus()
   subTaskDialog.scrollTop = 0
   refreshSubTask().catch((error) => { form.querySelector('.error').textContent = error.message })
 }
@@ -1409,7 +1418,7 @@ function renderSubTask(task, subTask) {
   const merge = byId('sub-task-merge')
   merge.hidden = !task.waitingForTarget
   if (task.waitingForTarget) merge.title = mergeTitle(task)
-  form.querySelector('[value=approve]').textContent = task.taskBranch ? 'Approve into task branch' : 'Approve and merge'
+  form.querySelector('[value=approve]').textContent = subTaskApprovalLabel(task, subTask)
   const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
   renderIfChanged('sub-task-content', [state, content, note, blockers.length], () =>
@@ -1431,10 +1440,11 @@ function renderSubTaskContent(form, subTask, note, isBlocked) {
   const awaited = needsUser(subTask) ? subTask.state : null
   const isEditable = isBriefEditable(subTask)
   const withLog = showsLog(subTask)
+  const showsDescription = !withLog && !isEditable && subTask.state !== 'review'
   const description = subTask.description ?? ''
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
-  byId('sub-task-description').textContent = withLog || isEditable ? '' : description
-  byId('sub-task-note').textContent = note
+  byId('sub-task-description').textContent = showsDescription ? description : ''
+  byId('sub-task-note').innerHTML = markdown.parse(note, { breaks: true })
   renderIfChanged('sub-task-brief', [isEditable, description], () => renderBrief(form.elements.description, isEditable, description))
   renderIfChanged('sub-task-log', withLog, () => {
     byId('sub-task-log').hidden = !withLog
@@ -1492,6 +1502,9 @@ async function refreshSubTask() {
 function updateTextButtons(form) {
   form.querySelectorAll('[data-needs-text]').forEach((button) => {
     button.disabled = !form.elements[button.dataset.needsText].value.trim()
+  })
+  form.querySelectorAll('[data-needs-no-text]').forEach((button) => {
+    button.disabled = Boolean(form.elements[button.dataset.needsNoText].value.trim())
   })
 }
 

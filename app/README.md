@@ -89,7 +89,11 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    `Done`.
    A task is named after its description at first. Once the planner has split it, it gets a short name.
 4. When only `Clarify` and `Review` cards are left, the task stops. Click a card to reply. Clarity merges an approved
-   sub-task itself and sends a change request to the worker of the sub-task. An answer resumes the planner session. A card with a reply in flight stays in its column with a
+   sub-task itself and sends a change request to the worker of the sub-task. The details of a `Review` card show the
+   request of the agent and a field for the required changes. While the field is empty you can approve, text in it
+   switches from approving to **Request changes**. The approve button says **Approve and merge** if the approval
+   finishes the task and merges it into its target branch, and **Approve and continue** if other sub-tasks, a task
+   review or a feature branch follow. An answer resumes the planner session. A card with a reply in flight stays in its column with a
    spinner. A `Clarify` card lists its questions, taken by their IDs from the task spec. In its details each question
    has the agent's options, with its default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
    once, a question without an answer stays open. After **Clarify** the planner either moves the sub-task to `To do`, also in auto mode, where it waits for
