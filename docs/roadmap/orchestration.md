@@ -2,14 +2,14 @@
 
 # ORCH: Move routine orchestration into the core
 
-**Status** — Proposed. Nothing measured yet, no step started.
+**Status** — Proposed, no step started.
 
-Some tasks take longer and cost more than expected. One hypothesis is that Claude spends repeated turns reading card
-files, checking dependencies and reconstructing progress after interruptions. Measure that overhead first. If it is
-substantial, move those decisions into a scheduler in the Go core and keep Claude responsible for planning,
-implementation and review.
+Claude decides today which cards are ready, creates their worktrees, merges them and writes their state. Stopping one
+card restarts the whole session. Move those routine decisions into a scheduler in the Go core and keep Claude
+responsible for planning, implementation and review. The aim: stopping one card leaves the others running, and fewer
+turns are spent on bookkeeping and on reconstructing progress after interruptions.
 
-## Where work may repeat
+## Where work repeats
 
 [The runner](../../cli/internal/runner/runner.go) starts or resumes one Claude session per task.
 [The orchestrator prompt](../../cli/internal/runner/orchestrator.md) asks that session to plan the work, pick ready
@@ -20,10 +20,6 @@ Consider three independent cards running in parallel. When the user stops one, `
 `stoppedSubTasks` and stops the whole session with the reason `restart`. The runner starts it again, and the
 orchestrator launches new subagents for the other two cards, which first have to find out what they already did in
 their worktrees. Deleting a card interrupts the session the same way.
-
-There are other plausible causes of slow runs. Each worker may run a full test suite, parallel builds can compete for
-local resources, and a difficult change may need several attempts. Independent sessions also have a cost if every
-worker has to read the same context. Measure these separately before expanding the change.
 
 ## Already addressed in the prompt
 
@@ -36,23 +32,7 @@ worker has to read the same context. Measure these separately before expanding t
   attempts, short handoffs.
 - Stopped cards keep their branch and worktree, the restarted session starts new subagents in the existing worktrees.
 
-Any scheduler has to beat this baseline, not the state before these rules.
-
-## Establish a baseline
-
-Use the runs of [BENCH](benchmarks.md): one card, a dependency chain, independent cards and a stop during parallel
-work, repeated from the same revision with the same model, brief and verification. Record the resulting card count and
-any differences in scope.
-
-| Measure                      | Source                                                                                                                                                                             |
-|------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Total reported cost per task | [ReadCost](../../cli/internal/agentlog/agentlog.go) takes the latest reported total per session. Flag interrupted sessions with missing totals. Avoid counting nested usage twice. |
-| Active elapsed time          | Run intervals in [events.jsonl](../../cli/internal/events/events.go), `SpentMs` in [result](../../cli/internal/result/result.go). Report user wait time separately. Parallel cards overlap. |
-| Coordination work            | Orchestrator turns from the [TRACE](trace.md) spans, classified as planning, scheduling, recovery or review, with their tokens. Parent turns alone do not establish wasted time.    |
-| Repeated work                | Session restarts caused by stops and deletions, repeated checks on unchanged commits, delays between a dependency finishing and its successor starting, test durations.             |
-
-Compare median cost and active elapsed time, show the range, and include failed runs. If test execution dominates,
-investigate verification and concurrency before replacing the scheduler.
+A scheduler has to beat these rules, not the state before them.
 
 ## Proposed division of work
 
@@ -93,21 +73,18 @@ before continuing.
 
 ## Incremental rollout
 
-1. **ORCH-1 Measure existing runs.** Capture the baseline above from BENCH runs and their traces and identify the most
-   expensive repeated operations. Stop here if coordination is not significant.
-2. **ORCH-2 Test scheduling without changing execution.** Write a pure Go function in `runner` that selects eligible
+1. **ORCH-1 Test scheduling without changing execution.** Write a pure Go function in `runner` that selects eligible
    cards from persisted state. Compare its choices with recorded runs. Cover manual mode, pending answers, stopped
    dependencies, deletions and invalid graphs with Go tests on `fakeclaude`.
-3. **ORCH-3 Pilot independent workers on new tasks.** Keep existing tasks on their original execution path. Give the
+2. **ORCH-2 Pilot independent workers on new tasks.** Keep existing tasks on their original execution path. Give the
    pilot exclusive ownership of scheduling, card writes and worktree operations. Reuse the runner and
    [taskbranch](../../cli/internal/taskbranch/taskbranch.go). Keep the planner available for questions and replanning.
-   Preserve the existing review gates.
-4. **ORCH-4 Exercise recovery.** Stop one of three workers and verify that the other two keep their sessions. Kill the
+   Preserve the existing review gates. Expand beyond the pilot only if [BENCH](benchmarks.md) shows lower cost or
+   active time on multi-card tasks without a single-card regression, with equivalent verification and no skipped
+   approvals.
+3. **ORCH-3 Exercise recovery.** Stop one of three workers and verify that the other two keep their sessions. Kill the
    core after a commit and again after a merge but before the card update. Reconcile persisted state with Git and
    verify that no commit, merge or user reply is applied twice.
-5. **ORCH-5 Compare results before expanding.** Look for lower total cost and shorter active runs on multi-card tasks
-   without a material single-card regression. Require equivalent verification, preserved user edits and no skipped
-   approvals. Keep the existing path if the added coordination costs outweigh the savings.
 
 ## Tool choice
 

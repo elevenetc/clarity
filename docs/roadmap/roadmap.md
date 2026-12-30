@@ -3,8 +3,7 @@
 ## IDs
 
 Each proposal has an ID, each numbered step or phase in it `<ID>-<n>`, for example `ORCH-1`. Use them in docs, commits
-and tasks to refer to an item. IDs never change or get reused, even when an item is dropped or reordered. A finished
-proposal is removed from the roadmap, git history keeps it. Retired: `CLI`, the Go core.
+and tasks to refer to an item. A finished proposal is removed from the roadmap, git history keeps it.
 
 ## Proposed improvements
 

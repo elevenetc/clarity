@@ -13,7 +13,7 @@ Measure how changes to Clarity, prompts or models affect the outcome, time and c
   needs it.
 - Start with a fixture repository and briefs for one card, a dependency chain, parallel cards and a stop during
   parallel work. A script runs each brief several times with `clarity run --until merged --json`, collects
-  `clarity results` and writes `baseline.json`. This is also the baseline of [ORCH-1](orchestration.md#establish-a-baseline).
+  `clarity results` and writes `baseline.json`. Its results decide whether [ORCH-2](orchestration.md#incremental-rollout) expands beyond the pilot.
 - Each benchmark task has a pass or fail check, such as a test script. Without it, fewer tokens can simply mean
   less work done.
 - Runs are not deterministic. Run each case several times and compare medians and ranges, not single runs.
