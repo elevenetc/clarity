@@ -52,6 +52,7 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 	if err := r.acquire(taskDir); err != nil {
 		return err
 	}
+	stopOrphan(store.Worker(task, subTaskID), worktree)
 	sessionID := store.Worker(task, subTaskID)["sessionId"]
 	args, message, err := workerCall(taskDir, task, subTask, sessionID, instruction)
 	if err != nil {
@@ -90,6 +91,11 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 			delete(r.workers, taskDir)
 		}
 	})
+	if current.cmd.Process != nil {
+		if _, err := store.UpdateWorker(taskDir, subTaskID, doc.Doc{"pid": float64(current.cmd.Process.Pid)}); err != nil {
+			r.warnf("Cannot save the worker process of %s in %s: %v", subTaskID, taskDir, err)
+		}
+	}
 	return nil
 }
 

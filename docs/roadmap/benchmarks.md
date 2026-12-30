@@ -12,8 +12,8 @@ Measure how changes to Clarity, prompts or models affect the outcome, time and c
   [trace](trace.md) of the run. Add a container image with `git`, `claude` and `clarity` when the first CI run needs it.
 - Start with a fixture repository and briefs for one sub-task, a dependency chain, parallel sub-tasks and a stop during
   parallel work. A script runs each brief several times with `clarity run --until merged --json`, collects
-  `clarity results` and writes `baseline.json`. Runs before and after [ORCH-3](orchestration.md#incremental-rollout)
-  show whether it pays off.
+  `clarity results` and writes `baseline.json`. Runs before and after commit `8466ef3`, where the core
+  took over scheduling and merging sub-tasks from the planner, show whether it pays off.
 - Each benchmark task has a pass or fail check, such as a test script. Without it, fewer tokens can simply mean less
   work done.
 - Runs are not deterministic. Run each case several times and compare medians and ranges, not single runs.

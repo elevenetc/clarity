@@ -26,23 +26,34 @@ func UpdateSubTask(taskDir, subTaskID string, change doc.Doc) error {
 	return writeJSON(file, content)
 }
 
-// TakeReplies returns the queued replies of the kinds and marks them handled.
-func TakeReplies(taskDir string, kinds []string) ([]doc.Doc, error) {
-	var taken []doc.Doc
+// QueuedReplies lists the queued replies of the kinds, oldest first.
+func QueuedReplies(state doc.Doc, kinds []string) []doc.Doc {
+	queued := []doc.Doc{}
+	for _, reply := range replies(state) {
+		if reply["status"] == "queued" && slices.Contains(kinds, doc.Str(reply, "kind")) {
+			queued = append(queued, reply)
+		}
+	}
+	return queued
+}
+
+// HandleReply marks a reply handled once the core acted on it. Acting first keeps a reply that an interruption cut
+// short in the queue.
+func HandleReply(taskDir string, handled doc.Doc) error {
 	_, err := UpdateState(taskDir, func(state doc.Doc) doc.Doc {
 		result := []any{}
 		for _, value := range doc.List(state, "replies") {
-			if reply, ok := doc.Object(value); ok && reply["status"] == "queued" && slices.Contains(kinds, doc.Str(reply, "kind")) {
-				taken = append(taken, reply)
-				handled := doc.Copy(reply)
-				handled["status"] = "handled"
-				value = handled
+			if reply, ok := doc.Object(value); ok && reply["subTaskId"] == handled["subTaskId"] && reply["kind"] == handled["kind"] &&
+				reply["at"] == handled["at"] {
+				copied := doc.Copy(reply)
+				copied["status"] = "handled"
+				value = copied
 			}
 			result = append(result, value)
 		}
 		return doc.Doc{"replies": result}
 	})
-	return taken, err
+	return err
 }
 
 // MovePlannerReplies moves the replies of the planner from one status to another.
@@ -60,7 +71,7 @@ func MovePlannerReplies(replies []any, from, to string) []any {
 }
 
 // AddSpecQuestion adds an open blocking question to spec.json of the task and returns its ID. The first option is the
-// default.
+// default. An open question with the same text is reused, so that adding it again after an interruption is harmless.
 func AddSpecQuestion(taskDir, text string, options []string) (string, error) {
 	file := SpecOf(taskDir)
 	spec, err := readJSON(file)
@@ -69,6 +80,9 @@ func AddSpecQuestion(taskDir, text string, options []string) (string, error) {
 	}
 	highest := 0
 	for _, question := range doc.Objects(doc.List(spec, "questions")) {
+		if doc.Str(question, "text") == text && question["status"] == "open" {
+			return doc.Str(question, "id"), nil
+		}
 		if number, err := strconv.Atoi(strings.TrimPrefix(doc.Str(question, "id"), "Q")); err == nil && number > highest {
 			highest = number
 		}

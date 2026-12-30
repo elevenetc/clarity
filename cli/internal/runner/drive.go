@@ -183,27 +183,37 @@ func (r *Runner) stopWorkersOutOfProgress(taskDir string) error {
 	return nil
 }
 
+// applyReplies acts on the replies of the core, then marks each handled. Each action checks the state of its sub-task
+// first, so a reply that an interruption left in the queue never acts twice.
 func (r *Runner) applyReplies(taskDir string) error {
-	replies, err := store.TakeReplies(taskDir, coreReplyKinds)
+	state, err := store.ReadState(taskDir)
 	if err != nil {
 		return err
 	}
-	for _, reply := range replies {
+	for _, reply := range store.QueuedReplies(state, coreReplyKinds) {
+		task, err := store.ReadTask(taskDir)
+		if err != nil {
+			return err
+		}
 		id := doc.Str(reply, "subTaskId")
-		switch reply["kind"] {
-		case "approve":
+		inReview := findSubTask(task, id)["state"] == "review"
+		switch {
+		case reply["kind"] == "approve" && inReview:
 			if err := r.merge(taskDir, id, nil); err != nil {
 				return err
 			}
-		case "changes":
-			if err := store.UpdateSubTask(taskDir, id, doc.Doc{"state": "in_progress", "note": nil}); err != nil {
-				return err
-			}
+		case reply["kind"] == "changes" && inReview:
 			instruction := "The user reviewed your change and asks for changes:\n\n" + doc.Str(reply, "text") +
 				"\n\nMake them in a new commit and return the result again."
 			if _, err := store.UpdateWorker(taskDir, id, doc.Doc{"instruction": instruction}); err != nil {
 				return err
 			}
+			if err := store.UpdateSubTask(taskDir, id, doc.Doc{"state": "in_progress", "note": nil}); err != nil {
+				return err
+			}
+		}
+		if err := store.HandleReply(taskDir, reply); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -299,7 +309,15 @@ func (r *Runner) applyResult(taskDir, subTaskID string, result doc.Doc) error {
 // merge brings a sub-task into the task branch. A conflict goes back to its worker, at most maxConflicts times, other
 // problems to the user in review. A nil note keeps the note of the sub-task.
 func (r *Runner) merge(taskDir, subTaskID string, note any) error {
-	commits, err := taskbranch.MergeSubTask(taskDir, subTaskID)
+	state, err := store.ReadState(taskDir)
+	if err != nil {
+		return err
+	}
+	merged := doc.Strings(doc.List(store.Worker(state, subTaskID), "mergedCommits"))
+	commits, err := taskbranch.MergeSubTask(taskDir, subTaskID, merged, func(commits []string) error {
+		_, err := store.UpdateWorker(taskDir, subTaskID, doc.Doc{"mergedCommits": commits})
+		return err
+	})
 	switch {
 	case errors.Is(err, taskbranch.ErrConflict):
 		state, stateErr := store.ReadState(taskDir)

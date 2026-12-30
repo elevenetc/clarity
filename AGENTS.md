@@ -124,12 +124,15 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   `workers/<id>.log`, `agentlog` parses them. Tasks from before workers have subagents in `agent.log`, matched to
   sub-tasks by the worktree path in their prompt.
 - Driving a task: `advance` in `runner/drive.go` runs after every change. It applies worker results and the replies
-  `start`, `resume`, `approve` and `changes`, starts the planner for new tasks and for `answer` and `clarify-again`
+  `start`, `resume`, `approve` and `changes`, each before marking it handled and only in the state it expects, so a
+  replay after an interruption does nothing, starts the planner for new tasks and for `answer` and `clarify-again`
   (`PlannerReplyKinds` in the store), and starts workers for the sub-tasks `schedule.Ready` picks, at most `maxWorkers`
   of the settings, default 3. While the planner runs, only sub-tasks in progress continue. `plannerPending` in
   `state.json` restarts a planner that did not end cleanly.
 - Workers: `StartWorker` in the runner runs one `claude` per sub-task in its worktree and records `sessionId`, `status`,
-  `result`, `error`, `instruction` for its next start and `conflicts` in `workers.<id>` of `state.json`. Results wait
+  `result`, `error`, `instruction` for its next start, `conflicts`, `pid` and `mergedCommits` in `workers.<id>` of
+  `state.json`. `stopOrphan` stops a worker left by a core that died, if its command line names the worktree.
+  `mergedCommits` lets `MergeSubTask` finish a merge that an interruption cut short. Results wait
   for the next start of a task that does not run, `applied` marks them used. `worker-result.schema.json` defines the
   result, `validateWorkerResult` checks the fields each `outcome` needs, `worker.md` tells the worker how to fill them.
 - `run.lock` and `requests/` in task and project directories: the process that runs the agent, the app or

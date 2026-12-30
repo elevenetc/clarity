@@ -53,11 +53,15 @@ func PrepareSubTask(taskDir, subTaskID string) (branch, worktree string, err err
 
 // MergeSubTask merges the branch of a sub-task into the task branch, checks that the task branch has its commits, and
 // removes the worktree and the branch. It returns the commits of the sub-task, oldest first, without merge commits, or
-// ErrConflict if the branches do not merge cleanly or the worktree has uncommitted changes.
-func MergeSubTask(taskDir, subTaskID string) ([]string, error) {
+// ErrConflict if the branches do not merge cleanly or the worktree has uncommitted changes. save keeps the commits
+// before the merge: passed back as merged after an interruption, they finish a merge that already happened.
+func MergeSubTask(taskDir, subTaskID string, merged []string, save func([]string) error) ([]string, error) {
 	current, err := subTaskBranchOf(taskDir, subTaskID)
 	if err != nil {
 		return nil, err
+	}
+	if len(merged) > 0 && contains(current.tree, current.taskBranch, merged) {
+		return merged, removeSubTaskBranch(current)
 	}
 	if dirty, err := isDirty(current.tree); err != nil || dirty {
 		if err != nil {
@@ -82,6 +86,9 @@ func MergeSubTask(taskDir, subTaskID string) ([]string, error) {
 	if listed != "" {
 		commits = strings.Split(listed, "\n")
 	}
+	if err := save(commits); err != nil {
+		return nil, err
+	}
 	if _, err := git.Run(current.tree, "merge", "--no-edit", "-m", "Merge sub-task "+subTaskID, current.branch); err != nil {
 		git.Run(current.tree, "merge", "--abort")
 		return nil, err
@@ -90,6 +97,15 @@ func MergeSubTask(taskDir, subTaskID string) ([]string, error) {
 		return nil, errors.New("The task branch is missing the commits of " + subTaskID)
 	}
 	return commits, removeSubTaskBranch(current)
+}
+
+func contains(tree, branch string, commits []string) bool {
+	for _, commit := range commits {
+		if _, err := git.Run(tree, "merge-base", "--is-ancestor", commit, "refs/heads/"+branch); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // DropSubTask removes the worktree and the branch of a sub-task that has nothing to merge.

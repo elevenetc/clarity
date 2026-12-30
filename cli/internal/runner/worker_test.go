@@ -57,7 +57,8 @@ func TestWorkerRunsInItsWorktreeAndSavesItsResult(t *testing.T) {
 
 	e.runWorker("api", "")
 
-	jsonEqual(t, e.worker("api"), `{"sessionId": "worker-api", "status": "finished", "result": `+string(must(doc.MarshalLine(committed)))+`, "error": null, "instruction": null}`)
+	equal(t, e.worker("api")["pid"].(float64) > 0, true)
+	jsonEqual(t, withoutPid(e.worker("api")), `{"sessionId": "worker-api", "status": "finished", "result": `+string(must(doc.MarshalLine(committed)))+`, "error": null, "instruction": null}`)
 	calls := e.callIn(worktree)
 	equal(t, len(calls), 1)
 	worker := calls[0]
@@ -160,7 +161,7 @@ func TestStopWorkerKeepsItsSession(t *testing.T) {
 	e.runner.StopWorker(e.taskDir, "api")
 	e.finished()
 
-	jsonEqual(t, e.worker("api"), `{"sessionId": "worker-api", "status": "stopped", "result": null, "error": null, "instruction": null}`)
+	jsonEqual(t, withoutPid(e.worker("api")), `{"sessionId": "worker-api", "status": "stopped", "result": null, "error": null, "instruction": null}`)
 	equal(t, e.runner.IsRunning(e.taskDir), false)
 }
 
@@ -214,4 +215,10 @@ func must[T any](value T, err error) T {
 		panic(err)
 	}
 	return value
+}
+
+func withoutPid(worker doc.Doc) doc.Doc {
+	copied := doc.Copy(worker)
+	delete(copied, "pid")
+	return copied
 }

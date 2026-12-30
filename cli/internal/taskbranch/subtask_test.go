@@ -48,7 +48,7 @@ func TestMergeSubTaskBringsItsCommitsToTheTaskBranchAndRemovesItsBranch(t *testi
 	second := s.commit(worktree, "api", "two")
 	s.commit(s.tree, "other", "merged meanwhile")
 
-	commits, err := taskbranch.MergeSubTask(s.dir, "api")
+	commits, err := taskbranch.MergeSubTask(s.dir, "api", nil, ignore)
 
 	fixture.Must(t, err)
 	equalStrings(t, commits, []string{first, second})
@@ -76,7 +76,7 @@ func TestMergeSubTaskReportsAConflictAndLeavesTheWorktreeClean(t *testing.T) {
 	s.commit(worktree, "shared", "api")
 	s.commit(s.tree, "shared", "other")
 
-	_, err := taskbranch.MergeSubTask(s.dir, "api")
+	_, err := taskbranch.MergeSubTask(s.dir, "api", nil, ignore)
 
 	if !errors.Is(err, taskbranch.ErrConflict) {
 		t.Fatalf("got %v", err)
@@ -92,7 +92,7 @@ func TestMergeSubTaskWithUncommittedWorkIsAConflictForItsWorker(t *testing.T) {
 	worktree := s.prepareSubTask("api")
 	fixture.WriteFile(t, filepath.Join(worktree, "api"), "unsaved")
 
-	_, err := taskbranch.MergeSubTask(s.dir, "api")
+	_, err := taskbranch.MergeSubTask(s.dir, "api", nil, ignore)
 
 	if !errors.Is(err, taskbranch.ErrConflict) {
 		t.Fatalf("got %v", err)
@@ -106,7 +106,7 @@ func TestMergeSubTaskRefusesADirtyTaskWorktree(t *testing.T) {
 	s.commit(worktree, "api", "one")
 	fixture.WriteFile(t, filepath.Join(s.tree, "scratch"), "user")
 
-	_, err := taskbranch.MergeSubTask(s.dir, "api")
+	_, err := taskbranch.MergeSubTask(s.dir, "api", nil, ignore)
 
 	if err == nil || errors.Is(err, taskbranch.ErrConflict) {
 		t.Fatalf("got %v", err)
@@ -143,6 +143,42 @@ func equalStrings(t *testing.T, actual, expected []string) {
 	for i := range actual {
 		if actual[i] != expected[i] {
 			t.Fatalf("got %v, want %v", actual, expected)
+		}
+	}
+}
+
+func ignore([]string) error { return nil }
+
+func TestMergeSubTaskSavesItsCommitsFirstAndFinishesAnInterruptedMerge(t *testing.T) {
+	for _, branchRemoved := range []bool{false, true} {
+		s := newSetup(t)
+		s.startTask(store.TaskInput{Description: "Echo service"})
+		worktree := s.prepareSubTask("api")
+		commit := s.commit(worktree, "api", "one")
+		s.commit(s.tree, "other", "meanwhile")
+		var saved []string
+		_, err := taskbranch.MergeSubTask(s.dir, "api", nil, func(commits []string) error {
+			saved = commits
+			return errors.New("interrupted")
+		})
+		if err == nil || len(saved) != 1 || saved[0] != commit {
+			t.Fatalf("got %v, saved %v", err, saved)
+		}
+		s.git(s.tree, "merge", "--no-edit", "-m", "Merge sub-task api", "clarity/"+s.task()["id"].(string)+"/api")
+		if branchRemoved {
+			s.git(s.tree, "worktree", "remove", "--force", worktree)
+		}
+		tip := s.git(s.tree, "rev-parse", "HEAD")
+
+		commits, err := taskbranch.MergeSubTask(s.dir, "api", saved, func([]string) error {
+			t.Fatal("merged again")
+			return nil
+		})
+
+		fixture.Must(t, err)
+		equalStrings(t, commits, []string{commit})
+		if s.git(s.tree, "rev-parse", "HEAD") != tip || exists(worktree) || s.git(s.tree, "branch", "--list", "clarity/*") != "" {
+			t.Fatal("not finished cleanly")
 		}
 	}
 }
