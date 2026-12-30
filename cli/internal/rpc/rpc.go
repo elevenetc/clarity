@@ -432,7 +432,11 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			return doc.Doc{"entries": entries, "cost": cost}, nil
+			spent, err := result.ReadTaskSpentMs(dir)
+			if err != nil {
+				return nil, err
+			}
+			return doc.Doc{"entries": entries, "cost": cost, "spentMs": spent}, nil
 		},
 		"read-trace": func(p params) (any, error) {
 			dir, err := p.text(0)

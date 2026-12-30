@@ -45,6 +45,7 @@ type TaskResults struct {
 	Dir     string   `json:"dir"`
 	Entries []Entry  `json:"entries"`
 	Cost    *float64 `json:"cost"`
+	SpentMs any      `json:"spentMs"`
 }
 
 func commitHashes(subTask doc.Doc) []string {
@@ -154,6 +155,40 @@ func SpentMs(taskEvents []doc.Doc, subTaskID string, now *float64) any {
 	return *spent
 }
 
+// TaskSpentMs is the time the planner or a worker ran, nil before the first run. A run still open counts up to the
+// last event.
+func TaskSpentMs(taskEvents []doc.Doc) any {
+	var spent any
+	total, startedAt, running := 0.0, 0.0, false
+	for _, event := range taskEvents {
+		at, kind := doc.Num(event, "at"), doc.Str(event, "kind")
+		if running && (kind == "run-started" || slices.Contains(runEnds, kind)) {
+			running = false
+			if !endsUnknownInterval(event) {
+				total += at - startedAt
+			}
+		}
+		if kind == "run-started" {
+			running, startedAt, spent = true, at, total
+		}
+	}
+	if running {
+		total += doc.Num(taskEvents[len(taskEvents)-1], "at") - startedAt
+	}
+	if spent == nil {
+		return nil
+	}
+	return total
+}
+
+func ReadTaskSpentMs(taskDir string) (any, error) {
+	taskEvents, err := events.ReadTask(taskDir)
+	if err != nil {
+		return nil, err
+	}
+	return TaskSpentMs(taskEvents), nil
+}
+
 func ReadSubTaskDuration(taskDir, subTaskID string, now time.Time) (any, error) {
 	taskEvents, err := events.ReadTask(taskDir)
 	if err != nil {
@@ -240,7 +275,8 @@ func ReadTasks(taskDirs []string) []TaskResults {
 			entries = []Entry{}
 		}
 		cost, _ := agentlog.ReadCost(dir)
-		results = append(results, TaskResults{Dir: dir, Entries: entries, Cost: cost})
+		spent, _ := ReadTaskSpentMs(dir)
+		results = append(results, TaskResults{Dir: dir, Entries: entries, Cost: cost, SpentMs: spent})
 	}
 	return results
 }

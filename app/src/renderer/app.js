@@ -968,19 +968,23 @@ function renderCommits(commits) {
   return [commit]
 }
 
-function resultLine({ title, commits = [], lines, cost, duration, durationTitle }) {
+function resultLine({ title, commits = [], lines, cost, duration, durationTitle, tokens, onOpen }) {
   const numbers = element('div', { className: 'numbers' })
   if (lines) numbers.append(element('span', { className: 'lines', title: 'Changed lines of all commits' }, ...lineCounts(lines)))
-  if (cost != null) numbers.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2) }))
-  if (duration !== null) numbers.append(durationLabel(duration, durationTitle))
-  return [element('h4', { textContent: title, title }), ...renderCommits(uniqueCommits(commits)), numbers]
+  if (duration != null) numbers.append(durationLabel(duration, durationTitle))
+  if (tokenCount(tokens) !== null) numbers.append(element('span', { className: 'spent', title: tokensTitle(tokens) }, symbolIcon('coins'), formatTokens(tokenCount(tokens))))
+  if (cost != null) numbers.append(element('span', { className: 'spent', textContent: '$' + cost.toFixed(2), title: 'Cost' }))
+  const heading = onOpen
+    ? element('h4', {}, element('button', { type: 'button', textContent: title, title: `Open ${title} with its log`, onclick: onOpen }))
+    : element('h4', { textContent: title, title })
+  return [heading, ...renderCommits(uniqueCommits(commits)), numbers]
 }
 
-function renderResult(result) {
-  const { title, directories, onDelete } = result
-  const menu = actionsMenu({ label: `Actions of ${title}`, directories, directoryButton: headerButton, onDelete })
-  return element('li', { className: 'result' }, ...resultLine(result), ...menu)
+function resultMenu({ title, directories, onDelete }) {
+  return actionsMenu({ label: `Actions of ${title}`, directories, directoryButton: headerButton, onDelete })
 }
+
+const renderResult = (result) => element('li', { className: 'result' }, ...resultLine(result), ...resultMenu(result))
 
 const uniqueCommits = (commits) => [...new Map(commits.map((commit) => [commit.hash, commit])).values()]
 
@@ -1003,11 +1007,12 @@ function totalDuration(entries) {
   return starts.length && ends.length ? Math.max(...ends) - Math.min(...starts) : null
 }
 
-const taskTotals = ({ entries, cost }) => ({
+const taskTotals = ({ entries, cost, spentMs }) => ({
   lines: totalLines(entries),
   cost,
-  duration: totalDuration(entries),
-  durationTitle: 'Time from the first start to the last end',
+  ...(spentMs != null
+    ? { duration: spentMs, durationTitle: 'Time the planner and the workers ran' }
+    : { duration: totalDuration(entries), durationTitle: 'Time from the first start to the last end' }),
 })
 
 function renderSummary(totals) {
@@ -1030,7 +1035,7 @@ function taskResults(project, task) {
       onDelete: () => openSubTaskDeletion(task.dir, entry.id),
     }]
   })
-  return { summary: taskTotals({ entries, cost: results.cost }), entries }
+  return { summary: taskTotals({ entries, cost: results.cost, spentMs: results.spentMs }), entries }
 }
 
 function completedResults(projects, titleOf) {
@@ -1065,12 +1070,15 @@ function renderResults(view, project) {
   const shown = results && shownResults(project)
   const task = selectedTask(project)
   const shownTrace = task && trace?.value
-  renderIfChanged('results', [view.dir, shown, shownTrace, task?.subTasks], () =>
+  renderIfChanged('results', [view.dir, shown, shownTrace, task?.subTasks], () => {
+    const lanes = shownTrace ? renderTrace(task, shownTrace, shown?.entries ?? []) : null
+    const entries = (shown?.entries ?? []).filter(({ id }) => !lanes?.entryIds.has(id))
     byId('result').replaceChildren(
-      ...(shown ? [...renderSummary(shown.summary), element('ol', {}, ...shown.entries.map(renderResult))] : []),
-      ...(shownTrace ? renderTrace(task, shownTrace) : []),
-    ),
-  )
+      ...(shown ? renderSummary(shown.summary) : []),
+      ...(lanes?.elements ?? []),
+      ...(entries.length ? [element('ol', {}, ...entries.map(renderResult))] : []),
+    )
+  })
 }
 
 const TRACE_LANES = ['planner', 'worker']
@@ -1105,24 +1113,12 @@ function traceBar(span, root, className) {
   return element('span', { className, title: spanText(span), style })
 }
 
-function laneNumbers(attrs) {
-  const numbers = element('div', { className: 'numbers' })
-  const add = (text, title) => numbers.append(element('span', { textContent: text, title }))
-  add(formatDuration(attrs.agentMs), 'Time the agent worked')
-  const tokens = tokenCount(attrs.tokens)
-  if (tokens !== null) add(formatTokens(tokens), `Tokens: ${attrs.tokens.input} in, ${attrs.tokens.output} out, ${attrs.tokens.cacheRead} cache read, ${attrs.tokens.cacheCreation} cache write`)
-  if (attrs.cost != null) add('$' + attrs.cost.toFixed(2), 'Cost')
-  const failed = attrs.failedToolCalls ? ` (${failedText(attrs)})` : ''
-  const tools = Object.entries(attrs.toolCalls ?? {}).map(([name, count]) => `${name}: ${count}`).join('\n')
-  add(`${toolCallCount(attrs)} tools${failed}`, tools || 'No tool calls')
-  const checks = attrs.checks ?? []
-  if (checks.length) {
-    const passed = checks.filter((check) => check.passed).length
-    add(`${passed}/${checks.length} checks`, checks.map(({ command, passed }) => `${passed ? '✓' : '✗'} ${command}`).join('\n'))
-  }
-  if (attrs.restarts) add(`${attrs.restarts} restarts`, 'Times the worker was started again')
-  if (attrs.conflicts) add(`${attrs.conflicts} conflicts`, 'Merges into the task branch that conflicted')
-  return numbers
+const tokensTitle = ({ input, output, cacheRead, cacheCreation }) =>
+  `Tokens: ${input} in, ${output} out, ${cacheRead} cache read, ${cacheCreation} cache write`
+
+function laneNotes({ restarts, conflicts }) {
+  const notes = [restarts && `${restarts} restarts`, conflicts && `${conflicts} conflicts`].filter(Boolean)
+  return notes.length ? [element('div', { className: 'lane-notes', textContent: notes.join(' · ') })] : []
 }
 
 function renderDecisions(decisions) {
@@ -1158,36 +1154,38 @@ function renderFailedTools(failedTools) {
   return [element('details', { className: `failed-tools${real ? ' has-errors' : ''}` }, element('summary', { textContent: label }), element('ul', {}, ...items))]
 }
 
-function renderLane(task, lane, spans, root) {
-  const subTask = task.subTasks.find(({ id }) => id === lane.attrs.subTaskId)
-  const title = lane.name === 'planner' ? 'Planner' : lane.attrs.title ?? lane.attrs.subTaskId
-  const label = subTask
-    ? element('button', { type: 'button', className: 'lane-title', textContent: title, title: `Open ${title} with its log`, onclick: () => openSubTask(task, subTask) })
-    : element('span', { className: 'lane-title', textContent: title, title })
+function renderLane(task, lane, spans, root, entry) {
+  const { attrs } = lane
+  const subTask = task.subTasks.find(({ id }) => id === attrs.subTaskId)
+  const title = lane.name === 'planner' ? 'Planner' : entry?.title ?? attrs.title ?? attrs.subTaskId
+  const info = {
+    title,
+    onOpen: subTask && (() => openSubTask(task, subTask)),
+    duration: attrs.agentMs,
+    durationTitle: 'Time the agent worked',
+    tokens: attrs.tokens,
+    cost: attrs.cost,
+    ...(entry && { commits: entry.commits, lines: entry.lines, duration: entry.duration ?? attrs.agentMs, durationTitle: entry.durationTitle }),
+  }
+  const head = element('div', { className: 'lane-head' }, ...resultLine(info), ...(entry ? resultMenu({ ...entry, title }) : []))
   const runs = spans.filter(({ parentId, start, end }) => parentId === lane.id && start && end)
-  const waits = spans.filter(({ name, attrs, start, end }) =>
-    name === 'wait' && start && end && (attrs.subTaskId ?? null) === (lane.attrs.subTaskId ?? null))
+  const waits = spans.filter(({ name, attrs: waitAttrs, start, end }) =>
+    name === 'wait' && start && end && (waitAttrs.subTaskId ?? null) === (attrs.subTaskId ?? null))
   const track = element('div', { className: 'track' }, ...waits.map((wait) => traceBar(wait, root, 'wait')), ...runs.map((run) => traceBar(run, root, 'run')))
-  return element('li', { className: `lane ${lane.name}` }, label, track, laneNumbers(lane.attrs), ...renderFailedTools(lane.attrs.failedTools), ...renderDecisions(lane.attrs.decisions))
+  const body = element('div', { className: 'lane-body' }, track, ...laneNotes(attrs), ...renderFailedTools(attrs.failedTools), ...renderDecisions(attrs.decisions))
+  return element('li', { className: `lane ${lane.name}` }, head, body)
 }
 
-function traceSummary(root) {
-  const total = `${formatDuration(root.end - root.start)} in total`
-  return root.attrs.waitMs ? `${total}, ${formatDuration(root.attrs.waitMs)} waiting for you` : total
-}
-
-function renderTrace(task, { spans }) {
+// The lane of a sub-task with a result shows the result in its head, `entryIds` lists those results.
+function renderTrace(task, { spans }, entries) {
   const root = spans.find(({ id }) => id === 'task')
-  if (!root?.start || !root.end || root.end <= root.start) return []
+  if (!root?.start || !root.end || root.end <= root.start) return null
   const lanes = spans.filter((lane) =>
     lane.parentId === root.id && TRACE_LANES.includes(lane.name) && (lane.name === 'worker' || spans.some(({ parentId }) => parentId === lane.id)))
-  const heading = element(
-    'h3',
-    { className: 'trace-title' },
-    'Timeline',
-    element('small', { textContent: traceSummary(root) }),
-  )
-  return [element('section', { className: 'trace' }, heading, element('ol', {}, ...lanes.map((lane) => renderLane(task, lane, spans, root))))]
+  const entryOf = (lane) => lane.name === 'worker' ? entries.find(({ id }) => id === lane.attrs.subTaskId) : undefined
+  const items = lanes.map((lane) => renderLane(task, lane, spans, root, entryOf(lane)))
+  const entryIds = new Set(lanes.map(entryOf).filter(Boolean).map(({ id }) => id))
+  return { elements: [element('section', { className: 'trace' }, element('ol', {}, ...items))], entryIds }
 }
 
 // The agent logs of all completed tasks are too large to read them on every refresh.

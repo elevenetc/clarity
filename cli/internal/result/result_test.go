@@ -226,6 +226,27 @@ func TestSpentTime(t *testing.T) {
 	}
 }
 
+func TestTaskSpentTime(t *testing.T) {
+	cases := []struct {
+		name     string
+		events   []doc.Doc
+		expected any
+	}{
+		{"never started", list(moved(10, "todo")), nil},
+		{"one run with the planner before the sub-tasks", list(started(100), moved(150, "in_progress"), moved(180, "done"), finished(200)), 100.0},
+		{"idle time between runs", list(started(0), finished(20), started(100), failed(105), started(200), stopped(207, "user")), 32.0},
+		{"crash", list(started(0), stopped(1000, "crash"), started(1000), finished(1003)), 3.0},
+		{"open run counts up to the last event", list(started(0), finished(10), started(50), moved(80, "in_progress")), 40.0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := TaskSpentMs(c.events); got != c.expected {
+				t.Fatalf("got %v, want %v", got, c.expected)
+			}
+		})
+	}
+}
+
 func TestDurationUpToNow(t *testing.T) {
 	now := 1000.0
 	cases := []struct {
@@ -315,7 +336,7 @@ func TestResultsOfSeveralTasksHaveTheEntriesAndTheCostOfEachInTheGivenOrder(t *t
 	costOf := func(value float64) *float64 { return &value }
 	want := []TaskResults{
 		{Dir: otherDir, Entries: read(t, otherDir), Cost: costOf(0.25)},
-		{Dir: s.taskDir, Entries: read(t, s.taskDir), Cost: costOf(1.5)},
+		{Dir: s.taskDir, Entries: read(t, s.taskDir), Cost: costOf(1.5), SpentMs: 5500.0},
 	}
 	if got := ReadTasks([]string{otherDir, s.taskDir}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)
