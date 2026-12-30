@@ -2,14 +2,14 @@
 
 # ORCH: Move routine orchestration into the core
 
-**Status** — ORCH-2 done: `StartWorker` and `StopWorker` run one worker per sub-task, nothing calls them yet. Next: ORCH-3.
+**Status** — ORCH-3 done: the planner only plans, the core runs one worker per sub-task and merges them. Next: ORCH-4.
 
-Claude decides today which sub-tasks are ready, creates their worktrees, merges them and writes their state. Stopping
-one sub-task restarts the whole session. Move those routine decisions into a scheduler in the Go core and keep Claude
-responsible for planning, implementation and review. The aim: stopping one sub-task leaves the others running, and fewer
-turns are spent on bookkeeping and on reconstructing progress after interruptions.
+Before ORCH-3, Claude decided which sub-tasks are ready, creates their worktrees, merges them and writes their state.
+Stopping one sub-task restarts the whole session. Move those routine decisions into a scheduler in the Go core and keep
+Claude responsible for planning, implementation and review. The aim: stopping one sub-task leaves the others running,
+and fewer turns are spent on bookkeeping and on reconstructing progress after interruptions.
 
-## Where work repeats
+## Where work repeated before ORCH-3
 
 [The runner](../../cli/internal/runner/runner.go) starts or resumes one Claude session per task.
 [The orchestrator prompt](../../cli/internal/runner/orchestrator.md) asks that session to plan the work, pick ready
@@ -39,7 +39,7 @@ A scheduler has to beat these rules, not the state before them.
 
 Clarity means the Go core.
 
-| Responsibility                                                | Today                           | Proposed |
+| Responsibility                                                | Before                          | Now      |
 |---------------------------------------------------------------|---------------------------------|----------|
 | Understand requirements, produce the spec                     | Claude                          | Claude   |
 | Split the work into sub-tasks, identify dependencies, overlap | Claude                          | Claude   |
@@ -87,19 +87,23 @@ Replies `start`, `resume`, `approve` and `changes` go to the core and the worker
    stopped sub-tasks, dependencies and `exclusiveWith`. `Problems` reports missing dependencies and cycles, which block
    a sub-task.
 2. **ORCH-2 Worker process.** Done. [worker.go](../../cli/internal/runner/worker.go): `StartWorker` runs one `claude`
-   per sub-task in its worktree, logs to `workers/<id>.log` and records the session, status and result in
-   `workers.<id>` of `state.json`. A worker that ran before resumes its session. [worker.md](../../cli/internal/runner/worker.md)
-   is its prompt, the subagent limits moved to `limits.md`, shared with `orchestrator.md`. The result comes through
-   `--json-schema` (`structured_output` of the `result` event): `committed`, `nothing-to-build`, `question` or `waiting`,
-   with commits, checks and `needsReview`. `fakeclaude` follows `script-<worktree>.json` for a worker.
-3. **ORCH-3 Core phase 2.** The planner session ends after phase 1 and writes `exclusiveWith`. The core runs the loop:
-   schedule, create branch and worktree, spawn workers, apply results. On a result it merges the task branch into the
-   sub-task branch, resumes the worker on a conflict, then merges into the task branch, checks that its commits are
-   there and writes `done` and `commits`. The core writes `in_progress`, `review` and `done`, the planner the rest.
-   Replace the current phase 2 for all tasks.
-4. **ORCH-4 Replies, stop and delete per worker.** `start`, `resume`, `approve` and `changes` without the planner.
-   Stopping or deleting a sub-task kills only its worker. Events per worker, `agentlog`, `result` and the costs read the
-   worker logs, `EVENT_ENTRIES` in the renderer shows the new events.
+   per sub-task in its worktree, logs to `workers/<id>.log` and records the session, status and result in `workers.<id>`
+   of `state.json`. A worker that ran before resumes its session. [worker.md](../../cli/internal/runner/worker.md) is
+   its prompt, with the subagent limits of the old orchestrator. The result comes through `--json-schema`
+   (`structured_output` of the `result` event): `committed`, `nothing-to-build`, `question` or `waiting`, with commits,
+   checks and `needsReview`. `fakeclaude` follows `script-<worktree>.json` for a worker.
+3. **ORCH-3 Core phase 2.** Done. [drive.go](../../cli/internal/runner/drive.go): `advance` runs after every change. It
+   applies worker results, handles `start`, `resume`, `approve` and `changes` itself, starts the planner only for new
+   tasks, answers and Re-Spec, and starts workers for the sub-tasks `schedule.Ready` picks, at most `maxWorkers`
+   (default 3) per process. [orchestrator.md](../../cli/internal/runner/orchestrator.md) is a planner prompt now: phase
+   1, answers and Re-Spec, `exclusiveWith`, the task name at the end of phase 1. `taskbranch.PrepareSubTask` and
+   `MergeSubTask` create and merge sub-task branches: `git merge-tree` checks for conflicts first, a conflict goes
+   back to the worker up to 3 times, then to the user in review. Stopping or deleting a sub-task stops
+   only its worker. A failed worker holds its sub-task as stopped with the error. `agentlog` shows the worker log of a
+   sub-task and adds the workers to the cost.
+4. **ORCH-4 Worker events and cleanup.** Events `worker-started` and `worker-finished` with their outcome, shown by
+   `EVENT_ENTRIES` in the renderer. Remove the worker log and record of a deleted sub-task. Show `schedule.Problems`
+   (missing dependencies, cycles) on the board instead of leaving the sub-tasks blocked silently.
 5. **ORCH-5 Recovery.** Stop one of three workers and verify that the other two keep their sessions. Kill the core after
    a commit and again after a merge but before the sub-task update. Reconcile persisted state with Git and verify that
    no commit, merge or user reply is applied twice. A sub-task in progress without a worker continues with `--resume`.

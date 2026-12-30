@@ -31,8 +31,9 @@ func (r *Runner) DeleteTask(taskDir string) error {
 	return store.RemoveTask(r.projectsDir, directory)
 }
 
-// DeleteSubTask interrupts the agent, removes the files after its exit and continues with the other sub-tasks. The stop
-// reason changes if the user stops the task or quits meanwhile, then the agent must not continue.
+// DeleteSubTask stops the worker of the sub-task and interrupts the planner, removes the files after their exit and
+// continues with the other sub-tasks. The stop reason changes if the user stops the task or quits meanwhile, then the
+// planner must not continue.
 func (r *Runner) DeleteSubTask(taskDir, subTaskID string) error {
 	directory := key(taskDir)
 	if _, err := r.locked(func() (string, error) {
@@ -50,10 +51,13 @@ func (r *Runner) DeleteSubTask(taskDir, subTaskID string) error {
 	if stateErr != nil {
 		return stateErr
 	}
-	if state["stopReason"] == "sub-task-deletion" {
+	switch {
+	case state["stopReason"] == "sub-task-deletion":
 		if startErr := r.start(directory); err == nil {
 			err = startErr
 		}
+	case r.isDriving(directory):
+		r.advance(directory)
 	}
 	return err
 }

@@ -191,29 +191,16 @@ func (r *Runner) recordSpecWriting(taskDir string) {
 	}
 }
 
-// restartIfStopping: the stop reason `restart` starts the agent again as soon as the stopped process has exited,
-// `sub-task-deletion` once the files of the sub-task are removed after that.
-func (r *Runner) restartIfStopping(taskDir string) error {
-	state, err := store.ReadState(taskDir)
-	if err != nil {
-		return err
-	}
-	if state["stopReason"] == "user" {
-		_, err = store.SetState(taskDir, doc.Doc{"stopReason": "restart"})
-	}
-	return err
-}
-
 func (r *Runner) recordStop(taskDir, reason string) {
 	state, err := store.ReadState(taskDir)
 	if err != nil {
 		r.warnf("Cannot record the stop of %s: %v", taskDir, err)
 		return
 	}
-	if slices.Contains([]any{"user", "app-quit"}, state["stopReason"]) {
+	if isStopping(state) {
 		return
 	}
-	if reason != "restart" && reason != "sub-task-deletion" {
+	if reason != "sub-task-deletion" {
 		r.recordEvent(taskDir, doc.Doc{"kind": "run-stopped", "reason": reason})
 	}
 	if _, err := store.SetState(taskDir, doc.Doc{"stopReason": reason}); err != nil {
@@ -221,10 +208,14 @@ func (r *Runner) recordStop(taskDir, reason string) {
 	}
 }
 
+// isStopping is a task that the user or the app stops as a whole: nothing new starts until it is started again.
+func isStopping(state doc.Doc) bool {
+	return slices.Contains([]any{"user", "app-quit"}, state["stopReason"])
+}
+
+// start drives a task: the planner writes the spec and the sub-tasks, workers implement them. Starting a task that is
+// being stopped continues it, starting a running task picks up new replies.
 func (r *Runner) start(taskDir string) error {
-	if r.runs[taskDir] != nil {
-		return r.restartIfStopping(taskDir)
-	}
 	state, err := store.ReadState(taskDir)
 	if err != nil {
 		return err
@@ -235,47 +226,66 @@ func (r *Runner) start(taskDir string) error {
 	if err := r.acquire(taskDir); err != nil {
 		return err
 	}
-	if err := r.prepareRun(taskDir); err != nil {
+	started, err := r.begin(taskDir, state)
+	if err != nil || !started {
 		r.releaseUnlessRunning(taskDir)
 		return err
 	}
+	r.advance(taskDir)
 	return nil
 }
 
-func (r *Runner) prepareRun(taskDir string) error {
-	if err := taskbranch.Prepare(taskDir); err != nil {
-		_, stateErr := store.SetState(taskDir, doc.Doc{"status": "failed", "error": err.Error()})
-		return stateErr
+func (r *Runner) begin(taskDir string, state doc.Doc) (bool, error) {
+	driving := r.isDriving(taskDir)
+	if driving && state["status"] == "running" && state["stopReason"] == nil {
+		return true, nil
 	}
-	knownIDs, err := store.ListSubTaskIDs(taskDir)
-	if err != nil {
-		return err
+	if !driving {
+		if err := taskbranch.Prepare(taskDir); err != nil {
+			_, stateErr := store.SetState(taskDir, doc.Doc{"status": "failed", "error": err.Error()})
+			return false, stateErr
+		}
+		if state["stopReason"] == "crash" {
+			r.recordEvent(taskDir, doc.Doc{"kind": "run-stopped", "reason": "crash"})
+		}
+		r.recordChanges(taskDir)
 	}
-	state, err := store.ReadState(taskDir)
-	if err != nil {
-		return err
-	}
-	if state["stopReason"] == "crash" {
-		r.recordEvent(taskDir, doc.Doc{"kind": "run-stopped", "reason": "crash"})
-	}
-	r.recordChanges(taskDir)
 	stopped, err := store.StillStopped(taskDir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	stoppedIDs := []any{}
 	for _, id := range stopped {
 		stoppedIDs = append(stoppedIDs, id)
 	}
-	r.recordEvent(taskDir, doc.Doc{"kind": "run-started", "resumed": doc.Truthy(state["sessionId"]), "stoppedSubTasks": stoppedIDs})
-	state, err = store.UpdateState(taskDir, func(state doc.Doc) doc.Doc {
-		return doc.Doc{
-			"status":          "running",
-			"error":           nil,
-			"stopReason":      nil,
-			"replies":         store.MoveReplies(doc.List(state, "replies"), "queued", "sent"),
-			"stoppedSubTasks": stoppedIDs,
-		}
+	if !driving || isStopping(state) {
+		r.recordEvent(taskDir, doc.Doc{"kind": "run-started", "resumed": doc.Truthy(state["sessionId"]), "stoppedSubTasks": stoppedIDs})
+	}
+	_, err = store.SetState(taskDir, doc.Doc{"status": "running", "error": nil, "stopReason": nil, "stoppedSubTasks": stoppedIDs})
+	return err == nil, err
+}
+
+func (r *Runner) isDriving(taskDir string) bool {
+	return r.runs[taskDir] != nil || len(r.workers[taskDir]) > 0
+}
+
+// needsPlanner: a new task, a planner that did not end cleanly, or answers and requests to clarify again for it.
+func needsPlanner(state doc.Doc) bool {
+	if !doc.Truthy(state["sessionId"]) || state["plannerPending"] == true {
+		return true
+	}
+	return slices.ContainsFunc(doc.Objects(doc.List(state, "replies")), func(reply doc.Doc) bool {
+		return reply["status"] == "queued" && slices.Contains(store.PlannerReplyKinds, doc.Str(reply, "kind"))
+	})
+}
+
+func (r *Runner) startPlanner(taskDir string) error {
+	knownIDs, err := store.ListSubTaskIDs(taskDir)
+	if err != nil {
+		return err
+	}
+	state, err := store.UpdateState(taskDir, func(state doc.Doc) doc.Doc {
+		return doc.Doc{"plannerPending": true, "replies": store.MovePlannerReplies(doc.List(state, "replies"), "queued", "sent")}
 	})
 	if err != nil {
 		return err
@@ -307,49 +317,32 @@ func (r *Runner) prepareRun(taskDir string) error {
 			r.recordChanges(taskDir)
 		},
 		onStop:  func(reason string) { r.recordStop(taskDir, reason) },
-		onClose: func(stopped bool, failure any, _ doc.Doc) { r.closeTask(taskDir, knownIDs, stopped, failure) },
+		onClose: func(stopped bool, failure any, _ doc.Doc) { r.closePlanner(taskDir, knownIDs, stopped, failure) },
 	})
 	return nil
 }
 
-func (r *Runner) closeTask(taskDir string, knownIDs []string, stopped bool, failure any) {
+func (r *Runner) closePlanner(taskDir string, knownIDs []string, stopped bool, failure any) {
 	r.tryRecordNewSubTasks(taskDir, knownIDs)
 	r.recordChanges(taskDir)
-	if !stopped {
-		if failure != nil {
-			r.recordEvent(taskDir, doc.Doc{"kind": "run-failed", "error": failure})
-		} else {
-			r.recordEvent(taskDir, doc.Doc{"kind": "run-finished"})
+	_, err := store.UpdateState(taskDir, func(state doc.Doc) doc.Doc {
+		replies := doc.List(state, "replies")
+		switch {
+		case stopped:
+			return doc.Doc{"plannerPending": true, "replies": store.MovePlannerReplies(replies, "sent", "queued")}
+		case failure != nil:
+			return doc.Doc{"plannerPending": true, "replies": store.MovePlannerReplies(replies, "sent", "queued"), "status": "failed", "error": failure}
+		default:
+			return doc.Doc{"plannerPending": false, "replies": store.MovePlannerReplies(replies, "sent", "handled")}
 		}
-	}
-	clean := !stopped && failure == nil
-	status, repliesTo := "idle", "handled"
-	switch {
-	case stopped:
-		status, repliesTo = "interrupted", "queued"
-	case failure != nil:
-		status, repliesTo = "failed", "queued"
-	}
-	state, err := store.UpdateState(taskDir, func(state doc.Doc) doc.Doc {
-		return doc.Doc{"status": status, "error": failure, "replies": store.MoveReplies(doc.List(state, "replies"), "sent", repliesTo)}
 	})
 	if err != nil {
-		r.warnf("Cannot save the end of the run of %s: %v", taskDir, err)
-		return
+		r.warnf("Cannot save the end of the planner of %s: %v", taskDir, err)
 	}
-	hasNewReplies := slices.ContainsFunc(doc.Objects(doc.List(state, "replies")), func(reply doc.Doc) bool {
-		return reply["status"] == "queued"
-	})
-	switch {
-	case (clean && hasNewReplies) || state["stopReason"] == "restart":
-		if err := r.start(taskDir); err != nil {
-			r.warnf("Cannot restart %s: %v", taskDir, err)
-		}
-	case clean:
-		if err := r.finishTask(taskDir); err != nil {
-			r.warnf("Cannot finish the task branch of %s: %v", taskDir, err)
-		}
+	if failure != nil && !stopped {
+		r.recordEvent(taskDir, doc.Doc{"kind": "run-failed", "error": failure})
 	}
+	r.advance(taskDir)
 }
 
 // ClarifyProject writes the project spec, or refreshes it from the tasks finished since the last run. Tasks that finish
@@ -441,11 +434,21 @@ func (r *Runner) stopAgent(dir, reason string) {
 	}
 }
 
-// Stop interrupts the agent without marking its sub-tasks as stopped.
+// Stop interrupts the agent of a project or a task and the workers of a task without marking sub-tasks as stopped.
 func (r *Runner) Stop(dir, reason string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.stopAgent(key(dir), reason)
+	r.stopAll(key(dir), reason)
+}
+
+func (r *Runner) stopAll(dir, reason string) {
+	if len(r.workers[dir]) > 0 {
+		r.recordStop(dir, reason)
+		for id := range r.workers[dir] {
+			r.stopWorker(dir, id)
+		}
+	}
+	r.stopAgent(dir, reason)
 }
 
 func (r *Runner) StopTask(taskDir string) error {
@@ -455,17 +458,17 @@ func (r *Runner) StopTask(taskDir string) error {
 }
 
 func (r *Runner) stopTask(taskDir string) error {
-	if r.runs[taskDir] == nil {
+	if !r.isDriving(taskDir) {
 		return nil
 	}
 	if _, err := store.MarkAllStopped(taskDir); err != nil {
 		return err
 	}
-	r.stopAgent(taskDir, "user")
+	r.stopAll(taskDir, "user")
 	return nil
 }
 
-// StopSubTask holds one sub-task and resumes the session for the others, or stops the task if none can move.
+// StopSubTask stops the worker of one sub-task and holds it until the user resumes it. The others continue.
 func (r *Runner) StopSubTask(taskDir, subTaskID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -477,15 +480,10 @@ func (r *Runner) stopSubTask(taskDir, subTaskID string) error {
 	if err != nil {
 		return err
 	}
-	if r.runs[taskDir] == nil || task["status"] != "running" || doc.Truthy(task["stopReason"]) {
+	if !r.isDriving(taskDir) || task["status"] != "running" || doc.Truthy(task["stopReason"]) {
 		return errors.New("Task is not running")
 	}
-	var subTask doc.Doc
-	for _, other := range store.TaskSubTasks(task) {
-		if other["id"] == subTaskID {
-			subTask = other
-		}
-	}
+	subTask := findSubTask(task, subTaskID)
 	if subTask == nil {
 		return fmt.Errorf("Unknown sub-task: %s", subTaskID)
 	}
@@ -500,15 +498,7 @@ func (r *Runner) stopSubTask(taskDir, subTaskID string) error {
 		event["title"] = title
 	}
 	r.recordEvent(taskDir, event)
-	workLeft, err := store.HasWorkLeft(taskDir)
-	if err != nil {
-		return err
-	}
-	reason := "user"
-	if workLeft {
-		reason = "restart"
-	}
-	r.stopAgent(taskDir, reason)
+	r.stopWorker(taskDir, subTaskID)
 	return nil
 }
 
@@ -532,10 +522,8 @@ func (r *Runner) StopAll() {
 	for dir := range r.runs {
 		r.stopAgent(dir, "app-quit")
 	}
-	for dir, workers := range r.workers {
-		for id := range workers {
-			r.stopWorker(dir, id)
-		}
+	for dir := range r.workers {
+		r.stopAll(dir, "app-quit")
 	}
 	r.cancelPullRequests(func(string) bool { return true })
 }

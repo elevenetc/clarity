@@ -213,3 +213,33 @@ func TestUnreadableLogIsAnError(t *testing.T) {
 		t.Fatal("no error")
 	}
 }
+
+func writeWorkerLog(t *testing.T, taskDir, subTaskID string, lines ...doc.Doc) {
+	t.Helper()
+	var text strings.Builder
+	for _, line := range lines {
+		data, err := json.Marshal(line)
+		fixture.Must(t, err)
+		text.Write(append(data, '\n'))
+	}
+	fixture.WriteFile(t, WorkerFile(taskDir, subTaskID), text.String())
+}
+
+func TestTheLogOfASubTaskWithAWorkerIsTheWorkerLog(t *testing.T) {
+	taskDir := t.TempDir()
+	writeLog(t, taskDir, initEvent, assistant(nil, text("Planning")))
+	writeWorkerLog(t, taskDir, "api", initEvent, assistant(nil, text("Adding the route")), assistant("inner", text("Hidden")))
+
+	assertLog(t, readLog(t, taskDir, "api"), "sub-task", Entry{"text", "Adding the route"})
+	assertLog(t, readLog(t, taskDir, "docs"), "task", Entry{"text", "Planning"})
+}
+
+func TestTaskCostAddsTheWorkers(t *testing.T) {
+	taskDir := t.TempDir()
+	writeLog(t, taskDir, doc.Doc{"type": "result", "session_id": "planner", "total_cost_usd": 1})
+	writeWorkerLog(t, taskDir, "api", doc.Doc{"type": "result", "session_id": "worker-api", "total_cost_usd": 0.5})
+	writeWorkerLog(t, taskDir, "docs", doc.Doc{"type": "result", "session_id": "worker-docs", "total_cost_usd": 0.25})
+	if cost := readCost(t, taskDir); cost == nil || *cost != 1.75 {
+		t.Fatalf("cost %v", cost)
+	}
+}

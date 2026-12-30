@@ -182,38 +182,6 @@ func StillStopped(taskDir string) ([]string, error) {
 	return doc.Strings(without(stoppedSubTasks(task), moved...)), nil
 }
 
-func withDependents(subTasks []doc.Doc, ids []string) []string {
-	dependents := idsOf(subTasks, func(subTask doc.Doc) bool {
-		dependsOn, _ := subTask["dependsOn"].([]any)
-		return !slices.Contains(ids, doc.Str(subTask, "id")) &&
-			slices.ContainsFunc(ids, func(other string) bool { return doc.Contains(dependsOn, other) })
-	})
-	if len(dependents) == 0 {
-		return ids
-	}
-	return withDependents(subTasks, append(slices.Clone(ids), dependents...))
-}
-
-// HasWorkLeft is true if a sub-task can move without the stopped ones and without the user.
-func HasWorkLeft(taskDir string) (bool, error) {
-	task, err := ReadTask(taskDir)
-	if err != nil {
-		return false, err
-	}
-	subTasks := TaskSubTasks(task)
-	if task["rechecking"] == true || slices.ContainsFunc(subTasks, func(subTask doc.Doc) bool { return subTask["replyPending"] == true }) {
-		return true, nil
-	}
-	held := idsOf(subTasks, func(subTask doc.Doc) bool {
-		return subTask["stopped"] == true || slices.Contains([]any{"clarify", "review"}, subTask["state"])
-	})
-	blocked := withDependents(subTasks, held)
-	return slices.ContainsFunc(subTasks, func(subTask doc.Doc) bool {
-		return !slices.Contains(blocked, doc.Str(subTask, "id")) &&
-			(inProgress(subTask) || (subTask["state"] == "todo" && doc.Truthy(subTask["started"])))
-	}), nil
-}
-
 func StartAll(taskDir string) (doc.Doc, error) {
 	task, err := ReadTask(taskDir)
 	if err != nil {

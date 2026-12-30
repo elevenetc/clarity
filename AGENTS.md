@@ -37,15 +37,14 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 |-------------------------------|-----------------------------------------------------------------------------------|
 | `cli/cmd/clarity`             | Commands of the binary, `serve --stdio` for the app                                |
 | `cli/internal/rpc`            | Line-delimited JSON requests of the app, one method per IPC channel               |
-| `cli/internal/runner`         | Starts, resumes and stops `claude`, parses its event stream                       |
-| `cli/internal/runner/orchestrator.md` | System prompt of the agent. `{{NAME}}` placeholders are filled in `prompt.go` |
+| `cli/internal/runner`         | Starts, resumes and stops `claude`, drives a task in `drive.go`                   |
+| `cli/internal/runner/orchestrator.md` | System prompt of the planner. `{{NAME}}` placeholders are filled in `prompt.go` |
 | `cli/internal/runner/worker.md` | System prompt of the worker of one sub-task, filled in `worker.go`           |
-| `cli/internal/runner/limits.md` | Rules for subagents and workers, `{{SUBAGENT_LIMITS}}` in both prompts       |
 | `cli/internal/store`          | All reads and writes of state files and attachments, validation of user input     |
 | `cli/internal/events`         | Records the events of a task in `events.jsonl` and reads them                     |
-| `cli/internal/agentlog`       | Reads `agent.log` and picks the entries of the subagent of a sub-task             |
+| `cli/internal/agentlog`       | Reads `agent.log` of the planner and `workers/<id>.log` of the workers            |
 | `cli/internal/result`         | Commits from git and time from the events of done sub-tasks, costs, live duration |
-| `cli/internal/taskbranch`     | Prepares the task branch and worktree, reviews and merges the task                |
+| `cli/internal/taskbranch`     | Task branch and worktree, sub-task branches and their merges, the final merge     |
 | `cli/internal/mergequeue`     | Watches dirty target checkouts and retries queued task merges                     |
 | `cli/internal/schedule`      | Picks the sub-tasks that get a worker next: dependencies, mode, exclusive ones    |
 | `cli/internal/lock`           | `run.lock`: one process per running agent                                         |
@@ -72,11 +71,11 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   "Clarify again" in `orchestrator.md`.
 - Stop reasons: the runner writes `stopReason` to `state.json`, `STOP_REASONS` in `renderer/app.js` turns it into text,
   `ResumableStopReasons` in the store lists those that resume at the next start. A task with a `stopReason` that still
-  has the status `running` is being stopped. `restart` starts the agent again once the process has exited,
-  `sub-task-deletion` once the files of the deleted sub-task are removed after that.
-- Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. `buildMessage` in
-  `runner/prompt.go` names them in each message, `orchestrator.md` says what that means. `ReadTask` in the store turns
-  them into `stopped`.
+  has the status `running` is being stopped. `user` and `app-quit` stop the planner and all workers, `isStopping` in
+  `runner.go`. `sub-task-deletion` holds only the planner until the files of the deleted sub-task are removed.
+- Stopped sub-tasks: `stoppedSubTasks` in `state.json` holds their ids, their state stays `in_progress`. Stopping one
+  stops only its worker, `schedule` skips it until a `resume` reply. A worker that fails is stopped the same way, with
+  the error in `note`. `ReadTask` in the store turns them into `stopped`.
 - Deleted sub-tasks: `deletedSubTasks` in `state.json` holds their ids for good. `buildMessage` names them in each message to
   a resumed session, `orchestrator.md` says what that means. `RemoveSubTask` in the store relies on the worktree path
   `worktrees/<slug>`, never on the `worktree` field.
@@ -86,20 +85,23 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
 - Sub-task popup: each refresh runs `renderSubTask` in `renderer/app.js` on the open popup. While `hasUnsavedInput` is
   true it updates only the state and the dates. Render new parts there, with `sub-task-` keys, which `openSubTask` clears.
-- Sub-task file fields: `orchestrator.md` defines them, the store, `result` and `renderer/app.js` read them.
+- Sub-task file fields: `orchestrator.md` defines them, the store, `schedule`, `result` and `renderer/app.js` read them.
+  `exclusiveWith` keeps two sub-tasks from running at the same time.
   `questions` holds IDs of spec questions, `parseQuestions` in the store looks them up with `FindQuestion` of `spec`
   and still accepts the question objects of older tasks. `commits` is the only link from a done sub-task to its commits,
   its branch is gone by then.
 - Task events: `events` and the runner define the kinds and their fields, `EVENT_ENTRIES` in `renderer/app.js` turns
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
-- Task branch: `taskbranch` pins the initial branch at first start. The agent merges sub-tasks into the
-  task branch. The app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done sub-tasks in Review.
+- Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch
+  `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
+  app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done
+  sub-tasks in Review.
   `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done sub-tasks in
   Review with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
   branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
-  either field predate task branches. For feature branches, the agent writes `branch-name.txt`. The app applies the
+  either field predate task branches. For feature branches, the planner writes `branch-name.txt`. The app applies the
   name before final review and keeps the generated name if the suggestion is invalid or unavailable.
 - Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in
   `renderer/app.js` disable its switch. Only the core pushes and calls `gh`, after the branch is finalized. It writes
@@ -114,17 +116,26 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers
   only the channels that need Electron: dialogs, the clipboard and opening files. Pasted files cross as base64.
-- Log format: the runner writes the `claude` event stream to `agent.log`, `agentlog` parses it. Subagents are matched to
-  sub-tasks by the worktree path in their prompt, as `orchestrator.md` asks. A worker logs to `workers/<id>.log`.
+- Log format: the runner writes the `claude` event stream of the planner to `agent.log` and of each worker to
+  `workers/<id>.log`, `agentlog` parses them. Tasks from before workers have subagents in `agent.log`, matched to
+  sub-tasks by the worktree path in their prompt.
+- Driving a task: `advance` in `runner/drive.go` runs after every change. It applies worker results and the replies
+  `start`, `resume`, `approve` and `changes`, starts the planner for new tasks and for `answer` and `clarify-again`
+  (`PlannerReplyKinds` in the store), and starts workers for the sub-tasks `schedule.Ready` picks, at most `maxWorkers`
+  of the settings, default 3. While the planner runs, only sub-tasks in progress continue. `plannerPending` in
+  `state.json` restarts a planner that did not end cleanly.
 - Workers: `StartWorker` in the runner runs one `claude` per sub-task in its worktree and records `sessionId`, `status`,
-  `result` and `error` in `workers.<id>` of `state.json`. `worker-result.schema.json` defines the result,
-  `validateWorkerResult` checks the fields each `outcome` needs, `worker.md` tells the worker how to fill them.
+  `result`, `error`, `instruction` for its next start and `conflicts` in `workers.<id>` of `state.json`. Results wait
+  for the next start of a task that does not run, `applied` marks them used. `worker-result.schema.json` defines the
+  result, `validateWorkerResult` checks the fields each `outcome` needs, `worker.md` tells the worker how to fill them.
 - `run.lock` and `requests/` in task and project directories: the process that runs the agent, the app or
   `clarity run`, holds the lock and follows the requests of the others. The app sends a request instead of acting
   itself when another process holds the lock.
-- `state.json`, `events.jsonl` and `attachments/` are written only by the core, `sub-task-*.json`, `title.txt`, `branch-name.txt` and
-  `new-project.json` only by the agent. There are two exceptions: the core changes the `description` of a `todo` sub-task,
-  and it removes the file of a sub-task the user deletes and its id from `dependsOn` of the others.
+- `state.json`, `events.jsonl` and `attachments/` are written only by the core, `title.txt`, `branch-name.txt` and
+  `new-project.json` only by the planner. Sub-task files belong to the planner in `todo` and `clarify`, to the core in
+  `in_progress`, `review` and `done`, see the table in `orchestrator.md`. The planner may move any sub-task to
+  `clarify`, the core then stops its worker. The core also changes the `description` of a `todo` sub-task, and removes
+  the file of a sub-task the user deletes and its id from `dependsOn` of the others.
 - New project: `ClarifyProject` in the runner asks the agent to write `new-project.json` for a directory without code,
   `CreateNewProjectTask` in the store turns it into one manual task, once per project (`newProjectTask` in the project
   `state.json`).

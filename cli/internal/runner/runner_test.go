@@ -11,7 +11,6 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/doc"
 	"github.com/elevenetc/clarity/cli/internal/fixture"
 	"github.com/elevenetc/clarity/cli/internal/lock"
-	"github.com/elevenetc/clarity/cli/internal/runner"
 	"github.com/elevenetc/clarity/cli/internal/store"
 )
 
@@ -79,8 +78,9 @@ func TestCreationTimeOfASubTaskIsRecordedDuringTheRunAndSurvivesRewritesAndResum
 	file := filepath.Join(e.taskDir, "sub-task-a.json")
 	proceed := filepath.Join(e.home.Root, "continue")
 	fixture.WriteSubTask(t, e.taskDir, "old", doc.Doc{"state": "done"})
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
 	before := store.NowMs()
-	e.script(write(file, `{"state": "todo"}`), userEvent, step{"waitFile": proceed}, write(file, `{"state": "in_progress"}`), userEvent, success)
+	e.script(write(file, `{"state": "todo"}`), userEvent, step{"waitFile": proceed}, write(file, `{"state": "clarify"}`), userEvent, success)
 	e.start()
 	e.until(func() bool { return e.subTask("a") != nil && e.subTask("a")["createdAt"] != nil })
 	equal(t, e.runner.IsRunning(e.taskDir), true)
@@ -90,14 +90,14 @@ func TestCreationTimeOfASubTaskIsRecordedDuringTheRunAndSurvivesRewritesAndResum
 	}
 	fixture.WriteFile(t, proceed, "")
 	e.finished()
-	equal(t, e.subTask("a")["state"], "in_progress")
+	equal(t, e.subTask("a")["state"], "clarify")
 	equal(t, e.subTask("a")["createdAt"], createdAt)
 	if e.subTask("a")["updatedAt"].(float64) <= updatedAt {
 		t.Fatal("not updated")
 	}
 
 	e.script(write(file, `{"state": "done"}`), userEvent, success)
-	e.run()
+	e.again()
 	equal(t, e.subTask("a")["state"], "done")
 	equal(t, e.subTask("a")["createdAt"], createdAt)
 	equal(t, e.subTask("old")["createdAt"], nil)
@@ -155,6 +155,7 @@ func TestClarifyAgainIsDeliveredToTheResumedSessionAloneOrWithReplies(t *testing
 	matches(t, input, `<reply sub-task="a" kind="answer">Use port 8080</reply>`)
 	notMatches(t, input, "undefined")
 
+	e.addAnswer("Use port 9090")
 	notMatches(t, e.run().Input, "Clarify again")
 }
 
@@ -238,37 +239,6 @@ func TestAppQuitRecordsTheStopReasonBeforeTheAgentExits(t *testing.T) {
 	e.stopRun()
 }
 
-func TestEveryMessageStatesWhatMayBeImplemented(t *testing.T) {
-	e := newEnv(t)
-	e.script(success)
-	matches(t, e.run().Input, "Mode: auto")
-	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": nil})
-	matches(t, e.run().Input, "Mode: auto")
-	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
-	matches(t, e.run().Input, `Mode: manual. No sub-task is started`)
-
-	fixture.WriteSubTask(t, e.taskDir, "a", doc.Doc{"state": "todo"})
-	e.reply("a", "start", "")
-	matches(t, e.run().Input, `only the started sub-tasks: a\.`)
-	matches(t, e.run().Input, `only the started sub-tasks: a\.`)
-}
-
-func TestAnsweredSubTaskWaitsInTodoForAStart(t *testing.T) {
-	for _, auto := range []bool{false, true} {
-		e := newEnv(t)
-		e.script(success)
-		fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": auto})
-		fixture.WriteSubTask(t, e.taskDir, "a", doc.Doc{"state": "clarify"})
-		e.reply("a", "answer", "x")
-		input := e.run().Input
-		if auto {
-			matches(t, input, `Implement all sub-tasks except: a\. Leave these in todo\.`)
-		} else {
-			matches(t, input, `No sub-task is started: do not implement anything\.`)
-		}
-	}
-}
-
 func TestRunRecordsItsStartTheChangesBehindEachToolResultAndItsEnd(t *testing.T) {
 	e := newEnv(t)
 	file := filepath.Join(e.taskDir, "sub-task-echo.json")
@@ -326,7 +296,7 @@ func TestAgentGetsSpecJSONAsTheSpecOrTheSpecMDOfATaskFromBeforeIt(t *testing.T) 
 	e.script(success)
 	first := e.run().systemPrompt()
 	fixture.WriteFile(t, filepath.Join(e.taskDir, "spec.md"), "# Echo service")
-	second := e.run().systemPrompt()
+	second := e.again().systemPrompt()
 	equal(t, strings.Contains(first, "Spec: `"+store.SpecOf(e.taskDir)+"`"), true)
 	equal(t, strings.Contains(second, "Spec: `"+filepath.Join(e.taskDir, "spec.md")+"`"), true)
 	equal(t, strings.Contains(second, "{{SPEC}}"), false)
@@ -335,9 +305,10 @@ func TestAgentGetsSpecJSONAsTheSpecOrTheSpecMDOfATaskFromBeforeIt(t *testing.T) 
 func TestRunRecordsSpecWritingOnlyInTheSpecPhase(t *testing.T) {
 	e := newEnv(t)
 	e.script(success)
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
 	e.run()
 	fixture.WriteSubTask(t, e.taskDir, "a", doc.Doc{"state": "todo"})
-	e.run()
+	e.again()
 	jsonEqual(t, e.taskEvents()[1:], `[
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
 		{"kind": "spec", "change": "writing"},
@@ -367,17 +338,16 @@ func runEvents(e *env) []doc.Doc {
 	return result
 }
 
-func TestRunRestartedForAQueuedReplyFinishesInTheLogBeforeTheNextOneStarts(t *testing.T) {
+func TestReplyQueuedWhileThePlannerRunsStartsItAgainInTheSameRun(t *testing.T) {
 	e := newEnv(t)
 	e.script(sleep(300), success)
 	e.start()
 	e.addAnswer("Yes")
 	e.until(func() bool { return e.replies()[0]["status"] == "handled" })
 	e.finished()
+	equal(t, e.callCount(), 2)
 	jsonEqual(t, runEvents(e), `[
 		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
-		{"kind": "run-finished"},
-		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []},
 		{"kind": "run-finished"}
 	]`)
 }
@@ -412,7 +382,7 @@ func TestStoppedRunRecordsTheReasonOnceBeforeTheAgentExits(t *testing.T) {
 func TestCrashIsRecordedWhenTheTaskIsResumed(t *testing.T) {
 	e := newEnv(t)
 	e.script(success)
-	fixture.UpdateState(t, e.taskDir, doc.Doc{"status": "running", "sessionId": "session-1"})
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"status": "running", "sessionId": "session-1", "plannerPending": true})
 	_, err := store.RecoverInterrupted(e.home.ProjectsDir)
 	fixture.Must(t, err)
 	e.run()
@@ -424,131 +394,8 @@ func TestCrashIsRecordedWhenTheTaskIsResumed(t *testing.T) {
 	]`)
 }
 
-func TestStoppingASubTaskResumesTheSessionForTheOthersAndHoldsTheStoppedOne(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	equal(t, e.state()["stopReason"], "restart")
-	matches(t, e.runner.StopSubTask(e.taskDir, "b"), "not running")
-	e.until(func() bool { return e.callCount() == 2 })
-	equal(t, e.state()["status"], "running")
-	equal(t, e.state()["stopReason"], nil)
-	equal(t, []any{e.subTask("a")["stopped"], e.subTask("b")["stopped"]}, []any{true, false})
-	matches(t, e.runner.StopSubTask(e.taskDir, "a"), "not in progress")
-	second := e.calls()[1]
-	equal(t, second.arg("--resume"), "session-1")
-	matches(t, second.Input, `stopped these sub-tasks: a\. Do not work on them`)
-	e.stopRun()
-	jsonEqual(t, e.last(4), `[
-		{"kind": "run-started", "resumed": false, "stoppedSubTasks": []},
-		{"kind": "sub-task-stopped", "subTaskId": "a", "title": "A"},
-		{"kind": "run-started", "resumed": true, "stoppedSubTasks": ["a"]},
-		{"kind": "run-stopped", "reason": "user"}
-	]`)
-}
-
-func TestStoppingTheOnlySubTaskThatCanMoveStopsTheTask(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "todo", "dependsOn": []any{"a"}})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	e.finished()
-	pause(200)
-	equal(t, e.callCount(), 1)
-	equal(t, e.state()["status"], "interrupted")
-	equal(t, e.state()["stopReason"], "user")
-	kinds := e.kinds()
-	equal(t, kinds[len(kinds)-2:], []any{"sub-task-stopped", "run-stopped"})
-}
-
-func TestOnlyASubTaskInProgressOfARunningTaskCanBeStopped(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "todo"})
-	matches(t, e.runner.StopSubTask(e.taskDir, "a"), "not running")
-	e.startRun(slowToStop, hang)
-	matches(t, e.runner.StopSubTask(e.taskDir, "b"), "not in progress")
-	matches(t, e.runner.StopSubTask(e.taskDir, "c"), "Unknown")
-	equal(t, e.state()["stopReason"], nil)
-	e.stopRun()
-}
-
-func TestAfterStoppingAllSubTasksASingleOneCanBeResumedOrAllWithTheTask(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopTask(e.taskDir))
-	e.finished()
-	equal(t, e.state()["stoppedSubTasks"], []any{"a", "b"})
-	equal(t, e.state()["stopReason"], "user")
-	equal(t, e.callCount(), 1)
-
-	e.script(success)
-	e.reply("a", "resume", "")
-	e.run()
-	matches(t, e.calls()[1].Input, `stopped these sub-tasks: b\.`)
-	matches(t, e.calls()[1].Input, `<reply sub-task="a" kind="resume"></reply>`)
-
-	fixture.Must(t, e.runner.Resume(e.taskDir))
-	e.finished()
-	notMatches(t, e.calls()[2].Input, `stopped these sub-tasks|undefined`)
-}
-
-func TestSubTaskResumedWhileTheAgentWorksOnOthersIsContinuedAfterThatRun(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	_, err := store.MarkStopped(e.taskDir, []string{"a"})
-	fixture.Must(t, err)
-	e.startRun(nil, sleep(400), success)
-	e.reply("a", "resume", "")
-	e.start()
-	equal(t, e.state()["stopReason"], nil)
-	equal(t, e.subTask("a")["replyPending"], true)
-	e.until(func() bool { return e.callCount() == 2 })
-	matches(t, e.calls()[1].Input, `<reply sub-task="a" kind="resume">`)
-	e.finished()
-}
-
-func TestResumeWhileTheAgentIsBeingStoppedStartsItAgainAfterTheExit(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopTask(e.taskDir))
-	e.reply("a", "resume", "")
-	e.start()
-	equal(t, e.callCount(), 1)
-	e.until(func() bool { return e.callCount() == 2 })
-	equal(t, e.state()["stoppedSubTasks"], []any{})
-	e.stopRun()
-}
-
-func TestAppQuitCancelsARestartAndLetsTheTaskResumeAtTheNextStart(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	e.runner.StopAll()
-	e.start()
-	equal(t, e.state()["stopReason"], "app-quit")
-	e.finished()
-	pause(200)
-	equal(t, e.callCount(), 1)
-	equal(t, e.state()["status"], "interrupted")
-	resumed, err := store.RecoverInterrupted(e.home.ProjectsDir)
-	fixture.Must(t, err)
-	equal(t, resumed, []string{e.taskDir})
-	equal(t, e.state()["stoppedSubTasks"], []any{"a"})
-}
-
 func TestAppQuitRightAfterAStopByTheUserDoesNotResumeTheTaskAtTheNextStart(t *testing.T) {
 	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
 	e.startRun(slowToStop, hang)
 	fixture.Must(t, e.runner.StopTask(e.taskDir))
 	e.runner.StopAll()
@@ -594,7 +441,9 @@ printf '{"description": "Implement my-service"}' > "$target"`), success)
 	equal(t, e.callCount(), 2)
 	clarify, plan := e.calls()[0], e.calls()[1]
 	equal(t, strings.Contains(clarify.Input, store.NewProjectFileOf(e.projectDir())), true)
-	matches(t, plan.Input, `Mode: manual\. No sub-task is started`)
+	newState, err := store.ReadState(filepath.Join(e.projectDir(), "tasks", newTask))
+	fixture.Must(t, err)
+	equal(t, newState["auto"], false)
 	matches(t, plan.Input, "Implement my-service")
 
 	e.clarifyProject()
@@ -683,19 +532,6 @@ func TestDeletingAProjectStopsTheAgentsOfItsTaskAndItsSpecFirst(t *testing.T) {
 	equal(t, exists(e.projectDir()), false)
 }
 
-func TestDeletingAProjectCancelsAPendingRestartOfItsAgent(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	equal(t, e.state()["stopReason"], "restart")
-	fixture.Must(t, e.runner.DeleteProject(e.projectDir()))
-	pause(200)
-	equal(t, e.callCount(), 1)
-	equal(t, e.runner.IsRunning(e.taskDir) || exists(e.taskDir), false)
-}
-
 func TestAgentRestartedWhileItsTaskIsBeingDeletedIsStoppedToo(t *testing.T) {
 	for _, deleteProject := range []bool{false, true} {
 		e := newEnv(t)
@@ -708,7 +544,7 @@ func TestAgentRestartedWhileItsTaskIsBeingDeletedIsStoppedToo(t *testing.T) {
 		})
 		e.until(func() bool { return e.state()["stopReason"] == "user" })
 		e.start()
-		equal(t, e.state()["stopReason"], "restart")
+		equal(t, e.state()["stopReason"], nil)
 		fixture.Must(t, <-deletion)
 		pause(200)
 		equal(t, e.runner.IsRunning(e.taskDir) || exists(e.taskDir), false)
@@ -753,26 +589,15 @@ func TestDeletingATaskStopsOnlyItsAgentFirst(t *testing.T) {
 	equal(t, state["stopReason"], nil)
 }
 
-func TestDeletingATaskCancelsAPendingRestartOfItsAgent(t *testing.T) {
-	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	fixture.Must(t, e.runner.DeleteTask(e.taskDir))
-	pause(200)
-	equal(t, e.callCount(), 1)
-	equal(t, e.runner.IsRunning(e.taskDir) || exists(e.taskDir), false)
-}
-
 func TestDeletingASubTaskInterruptsTheAgentRemovesTheFilesAfterItsExitAndContinuesWithTheOthers(t *testing.T) {
 	e := newEnv(t)
 	file := filepath.Join(e.taskDir, "sub-task-a.json")
 	worktree := filepath.Join(e.taskDir, "worktrees", "a")
 	fixture.Must(t, os.MkdirAll(worktree, 0o755))
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
+	e.writeSubTask("a", doc.Doc{"state": "todo"})
 	e.writeSubTask("b", doc.Doc{"state": "todo", "dependsOn": []any{"a"}})
-	e.startRun(doc.Doc{"delayMs": 400, "sh": "printf '%s' " + quote(`{"title": "A", "state": "in_progress"}`) + " > " + quote(file)}, hang)
+	e.startRun(doc.Doc{"delayMs": 400, "sh": "printf '%s' " + quote(`{"title": "A", "state": "todo"}`) + " > " + quote(file)}, hang)
 	deletion := async(func() error { return e.runner.DeleteSubTask(e.taskDir, "a") })
 	e.until(func() bool { return e.state()["stopReason"] == "sub-task-deletion" })
 	equal(t, e.runner.IsRunning(e.taskDir) && exists(file) && exists(worktree), true)
@@ -788,7 +613,7 @@ func TestDeletingASubTaskInterruptsTheAgentRemovesTheFilesAfterItsExitAndContinu
 	equal(t, len(store.TaskSubTasks(e.task())), 1)
 	equal(t, e.subTask("b")["dependsOn"], []any{})
 	jsonEqual(t, e.last(2), `[
-		{"kind": "sub-task", "subTaskId": "a", "title": "A", "from": "in_progress", "to": null},
+		{"kind": "sub-task", "subTaskId": "a", "title": "A", "from": "todo", "to": null},
 		{"kind": "run-started", "resumed": true, "stoppedSubTasks": []}
 	]`)
 	e.stopRun()
@@ -800,7 +625,6 @@ func TestDeletingASubTaskOfATaskThatDoesNotRunOnlyRecordsIt(t *testing.T) {
 	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
 	for _, id := range []string{"a", "b"} {
 		e.writeSubTask(id, doc.Doc{"state": "todo"})
-		e.reply(id, "start", "")
 	}
 	e.run()
 	fixture.Must(t, e.runner.DeleteSubTask(e.taskDir, "a"))
@@ -808,8 +632,7 @@ func TestDeletingASubTaskOfATaskThatDoesNotRunOnlyRecordsIt(t *testing.T) {
 	equal(t, e.callCount(), 1)
 	jsonEqual(t, e.last(1), `[{"kind": "sub-task", "subTaskId": "a", "title": "A", "from": "todo", "to": null}]`)
 	for range 2 {
-		input := e.run().Input
-		matches(t, input, `only the started sub-tasks: b\.`)
+		input := e.again().Input
 		matches(t, input, `deleted these sub-tasks: a\.`)
 		notMatches(t, input, `<reply|undefined`)
 	}
@@ -830,45 +653,17 @@ func TestDeletedSubTaskThatWasNotInTheLogYetIsRecordedWithItsRemoval(t *testing.
 	equal(t, changes, [][]any{{nil, "todo"}, {"todo", nil}})
 }
 
-func TestDeletedSubTaskIsNotNamedAsPostponed(t *testing.T) {
-	e := newEnv(t)
-	e.script(success)
-	for _, id := range []string{"a", "b"} {
-		e.writeSubTask(id, doc.Doc{"state": "clarify"})
-	}
-	e.reply("a", "answer", "x")
-	e.run()
-	fixture.Must(t, e.runner.DeleteSubTask(e.taskDir, "a"))
-	matches(t, e.run().Input, `Mode: auto\. Implement all sub-tasks\.\n`)
-}
-
-func TestDeletingASubTaskWhileAnotherOneIsBeingStoppedStartsTheAgentOnce(t *testing.T) {
-	e := newEnv(t)
-	for _, id := range []string{"a", "b", "c"} {
-		e.writeSubTask(id, doc.Doc{"state": "in_progress"})
-	}
-	e.startRun(slowToStop, hang)
-	fixture.Must(t, e.runner.StopSubTask(e.taskDir, "a"))
-	equal(t, e.state()["stopReason"], "restart")
-	fixture.Must(t, e.runner.DeleteSubTask(e.taskDir, "b"))
-	e.until(func() bool { return e.callCount() == 2 })
-	matches(t, e.calls()[1].Input, `stopped these sub-tasks: a\.`)
-	matches(t, e.calls()[1].Input, `deleted these sub-tasks: b\.`)
-	e.stopRun()
-	equal(t, e.callCount(), 2)
-}
-
 func TestDeletingASubTaskDoesNotContinueATaskThatIsBeingStoppedByTheUserOrTheApp(t *testing.T) {
 	e := newEnv(t)
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
 	for _, id := range []string{"a", "b", "c"} {
-		e.writeSubTask(id, doc.Doc{"state": "in_progress"})
+		e.writeSubTask(id, doc.Doc{"state": "todo"})
 	}
 	e.startRun(slowToStop, hang)
 	fixture.Must(t, e.runner.StopTask(e.taskDir))
 	fixture.Must(t, e.runner.DeleteSubTask(e.taskDir, "a"))
 	equal(t, e.runner.IsRunning(e.taskDir), false)
 	equal(t, e.state()["stopReason"], "user")
-	equal(t, e.state()["stoppedSubTasks"], []any{"b", "c"})
 
 	e.startRun(slowToStop, hang)
 	deletion := async(func() error { return e.runner.DeleteSubTask(e.taskDir, "b") })
@@ -882,7 +677,8 @@ func TestDeletingASubTaskDoesNotContinueATaskThatIsBeingStoppedByTheUserOrTheApp
 
 func TestRefusedDeletionOfASubTaskDoesNotStopTheAgentAFailedOneContinuesIt(t *testing.T) {
 	e := newEnv(t)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
+	fixture.UpdateState(t, e.taskDir, doc.Doc{"auto": false})
+	e.writeSubTask("a", doc.Doc{"state": "todo"})
 	e.startRun(slowToStop, hang)
 	matches(t, e.runner.DeleteSubTask(e.taskDir, "a"), "only sub-task")
 	matches(t, e.runner.DeleteSubTask(e.taskDir, "b"), "Unknown sub-task")
@@ -897,40 +693,6 @@ func TestRefusedDeletionOfASubTaskDoesNotStopTheAgentAFailedOneContinuesIt(t *te
 	equal(t, e.runner.IsRunning(e.taskDir), true)
 	equal(t, e.state()["stopReason"], nil)
 	e.stopRun()
-}
-
-func TestTheAgentMergesSubTasksInTheTaskWorktreeAndLeavesTheFinalMergeToTheApp(t *testing.T) {
-	e := newEnv(t)
-	source := filepath.Join(e.home.Root, "service")
-	fixture.Must(t, os.MkdirAll(source, 0o755))
-	git := func(args ...string) string { return fixture.Git(t, source, args...) }
-	git("init", "-q", "-b", "trunk")
-	git("config", "user.name", "Test")
-	git("config", "user.email", "test@example.com")
-	git("config", "commit.gpgSign", "false")
-	git("commit", "-qm", "Initial", "--allow-empty")
-	initial := git("rev-parse", "HEAD")
-	e.taskDir = e.createTask(store.TaskInput{Description: "Add echo", SourceDir: source, RequireReview: true, FeatureBranch: true})
-	tree := filepath.Join(e.taskDir, "task-worktree")
-	e.script(
-		write(store.BranchNameFile(e.taskDir), "feature/add-echo"),
-		sh("cd "+quote(tree)+" && git commit -qm 'Add echo' --allow-empty && "+
-			`printf '{"state": "done", "commits": ["%s"]}' "$(git rev-parse HEAD)" > `+quote(filepath.Join(e.taskDir, "sub-task-echo.json"))),
-		success,
-	)
-	e.run()
-	task := e.task()
-	equal(t, task["awaitingReview"], true)
-	branch := task["taskBranch"].(doc.Doc)
-	equal(t, branch["target"], "trunk")
-	equal(t, git("rev-parse", "HEAD"), initial)
-	prompt := e.calls()[0].systemPrompt()
-	equal(t, strings.Contains(prompt, doc.Str(task, "taskWorktreeDir")), true)
-	equal(t, strings.Contains(prompt, "clarity-task/"+doc.Str(task, "id")), true)
-	equal(t, strings.Contains(prompt, store.BranchNameFile(e.taskDir)), true)
-	equal(t, branch["name"], "feature/add-echo")
-	equal(t, git("-C", doc.Str(task, "taskWorktreeDir"), "branch", "--show-current"), "feature/add-echo")
-	matches(t, prompt, "Never merge to trunk")
 }
 
 func TestOnlyOneRunnerDrivesATask(t *testing.T) {
@@ -948,22 +710,4 @@ func TestOnlyOneRunnerDrivesATask(t *testing.T) {
 	fixture.Must(t, other.Start(e.taskDir))
 	other.Wait(e.taskDir)
 	equal(t, e.callCount(), 2)
-}
-
-func TestTheOwnerFollowsRequestsOfOtherProcesses(t *testing.T) {
-	e := newEnv(t)
-	equal(t, runner.Send(e.taskDir, runner.Request{Action: "stop"}), runner.ErrNoOwner)
-	e.writeSubTask("a", doc.Doc{"state": "in_progress"})
-	e.writeSubTask("b", doc.Doc{"state": "in_progress"})
-	e.startRun(nil, hang)
-	fixture.Must(t, runner.Send(e.taskDir, runner.Request{Action: "stop-sub-task", SubTaskID: "a"}))
-	e.until(func() bool { return e.callCount() == 2 })
-	equal(t, e.subTask("a")["stopped"], true)
-	fixture.Must(t, runner.Send(e.taskDir, runner.Request{Action: "stop"}))
-	e.finished()
-	equal(t, e.state()["stopReason"], "user")
-	equal(t, e.state()["stoppedSubTasks"], []any{"a", "b"})
-	entries, err := os.ReadDir(runner.RequestsDir(e.taskDir))
-	fixture.Must(t, err)
-	equal(t, len(entries), 0)
 }

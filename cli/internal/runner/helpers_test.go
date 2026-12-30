@@ -189,6 +189,12 @@ func (e *env) run() call {
 	return e.lastCall()
 }
 
+// again makes the next run start the planner, as if its last session had been interrupted.
+func (e *env) again() call {
+	fixture.UpdateState(e.t, e.taskDir, doc.Doc{"plannerPending": true})
+	return e.run()
+}
+
 func (e *env) state() doc.Doc {
 	state, err := store.ReadState(e.taskDir)
 	fixture.Must(e.t, err)

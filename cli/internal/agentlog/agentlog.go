@@ -1,5 +1,6 @@
-// Package agentlog reads agent.log, the claude event stream of a task, and picks the entries of the subagent of a
-// sub-task. Subagents are matched to sub-tasks by the worktree path in their prompt, as orchestrator.md asks.
+// Package agentlog reads the claude event streams of a task: agent.log of the planner and workers/<id>.log of the worker
+// of each sub-task. Tasks from before workers have subagents in agent.log, matched to sub-tasks by the worktree path in
+// their prompt.
 package agentlog
 
 import (
@@ -30,8 +31,22 @@ type SubTaskLog struct {
 
 func File(taskDir string) string { return filepath.Join(taskDir, "agent.log") }
 
+func WorkerFile(taskDir, subTaskID string) string {
+	return filepath.Join(taskDir, "workers", subTaskID+".log")
+}
+
+// files lists agent.log and the logs of the workers.
+func files(taskDir string) []string {
+	workers, _ := filepath.Glob(filepath.Join(taskDir, "workers", "*.log"))
+	return append([]string{File(taskDir)}, workers...)
+}
+
 func readEvents(taskDir, contains string) ([]doc.Doc, error) {
-	data, err := os.ReadFile(File(taskDir))
+	return readFile(File(taskDir), contains)
+}
+
+func readFile(file, contains string) ([]doc.Doc, error) {
+	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return []doc.Doc{}, nil
 	}
@@ -193,6 +208,11 @@ func currentRun(events []doc.Doc) []doc.Doc {
 // ReadSubTask falls back to the main agent while no subagent worked on the sub-task since the last resume. Without a
 // sub-task it reads the main agent.
 func ReadSubTask(taskDir, subTaskID string) (SubTaskLog, error) {
+	if subTaskID != "" {
+		if _, err := os.Stat(WorkerFile(taskDir, subTaskID)); err == nil {
+			return readWorker(taskDir, subTaskID)
+		}
+	}
 	events, err := readEvents(taskDir, "")
 	if err != nil {
 		return SubTaskLog{}, err
@@ -218,12 +238,33 @@ func ReadSubTask(taskDir, subTaskID string) (SubTaskLog, error) {
 	return SubTaskLog{Source: source, Entries: entries}, nil
 }
 
-// ReadCost is nil without any report. Each result includes earlier runs of the same session, so only the last one
-// of each session counts.
-func ReadCost(taskDir string) (*float64, error) {
-	events, err := readEvents(taskDir, `"total_cost_usd"`)
+func readWorker(taskDir, subTaskID string) (SubTaskLog, error) {
+	events, err := readFile(WorkerFile(taskDir, subTaskID), "")
 	if err != nil {
-		return nil, err
+		return SubTaskLog{}, err
+	}
+	entries := []Entry{}
+	for _, event := range events {
+		if !doc.Truthy(event["parent_tool_use_id"]) {
+			entries = append(entries, entriesOf(event)...)
+		}
+	}
+	if len(entries) > maxEntries {
+		entries = entries[len(entries)-maxEntries:]
+	}
+	return SubTaskLog{Source: "sub-task", Entries: entries}, nil
+}
+
+// ReadCost sums the planner and the workers, nil without any report. Each result includes earlier runs of the same
+// session, so only the last one of each session counts.
+func ReadCost(taskDir string) (*float64, error) {
+	events := []doc.Doc{}
+	for _, file := range files(taskDir) {
+		read, err := readFile(file, `"total_cost_usd"`)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, read...)
 	}
 	var sessions []string
 	costs := map[string]float64{}

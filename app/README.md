@@ -27,15 +27,17 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    Drop files on the dialog or paste them, for example a screenshot, to attach them to the task. While you drag
    files, the dialog darkens and shows **Drop here**. Attached files are listed under the text field. Click a
    file to open it in its default app, the cross removes it. A pasted image that is not a file yet opens as a temporary
-   copy, changes to that copy do not reach the task. The files are copied to the task directory, and the session reads
+   copy, changes to that copy do not reach the task. The files are copied to the task directory, and the planner reads
    them before it clarifies the task. Folders cannot be attached. If the clipboard has both text and an image of it, the
    text is pasted.
    A directory is a project, and the task is stored under it in `~/.clarity/projects`. To implement the task, the app
    starts one headless `claude` session in the source directory, with [orchestrator.md](../cli/internal/runner/orchestrator.md) as its
    instructions.
-2. The session calls `/clarify`, splits the work into sub-tasks, and implements them with subagents, each on its own
-   branch and worktree. Each finished sub-task merges into a shared task branch in its
-   own worktree. Dependent sub-tasks can start as soon as their prerequisites land there. The agents push nothing.
+2. A planner session calls `/clarify` and splits the work into sub-tasks. Clarity then implements them: one worker
+   session per sub-task, each on its own branch and worktree, up to 3 at once across all tasks (`maxWorkers` in the
+   settings). Sub-tasks that change the same code run one after the other. Each finished sub-task merges into a
+   shared task branch in its own worktree. Dependent sub-tasks can start as soon as their prerequisites land there. A
+   conflict goes back to the worker of the sub-task, after 3 attempts to you in `Review`. The agents push nothing.
 
    **Require review**, **Feature branch** and **Create PR** default to off. Clarity remembers the switches for new tasks.
 
@@ -68,36 +70,36 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    Both modes require a clean task worktree. If either branch advances after you open the diff, review it again
    before approving. Tasks with nothing to merge can finish directly.
 
-   Subagents get at most 3 attempts to verify their work. A subagent that gets stuck, or whose checks stay flaky, stops
-   and the sub-task moves to `Clarify` with what was tried. Apps started for checks stay hidden and never take focus.
+   Workers get at most 3 attempts to verify their work. A worker that gets stuck, or whose checks stay flaky, stops
+   and the sub-task moves to `Clarify` with what was tried. A worker that fails stops its sub-task with the error. Apps started for checks stay hidden and never take focus.
    With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Implement** in its details, implements that sub-task once its dependencies are done.
    **Start ToDo** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
-   The details of a `To do` card show its brief in a text field until the agent picks the sub-task up or a reply is in
+   The details of a `To do` card show its brief in a text field until a worker picks the sub-task up or a reply is in
    flight. **Save and close** stores your changes without starting anything, **Implement** stores them and starts the
    sub-task, **Close** and `Esc` discard them. The agent implements the edited brief, even if it differs from the spec.
-3. The session writes sub-task state to files. The app reads them every second and shows them as cards.
-   Click an `In progress` card to follow its subagent: the details show its live log. Until a subagent works on the
-   sub-task in the current run, the log of the main agent is shown instead, for example after a resume.
+3. The planner and Clarity write sub-task state to files. The app reads them every second and shows them as cards.
+   Click an `In progress` card to follow its worker: the details show its live log. Until a worker starts on the
+   sub-task, the log of the planner is shown instead.
    The details show the state in the top left corner, a menu in the top right corner and, under the title, when the
    sub-task was created and last updated and its duration. Values that are not known are left out, for example the
    duration before the work starts.
    The duration is the time spent on the sub-task, counted as on the **Result** tab. It ticks while the agent works on
    the sub-task, stands still in any other state, continues when the sub-task is `In progress` again and is final in
    `Done`.
-   A task is named after its description at first. After the first commit the session replaces that with a short name.
-4. When only `Clarify` and `Review` cards are left, the session ends. Click a card to reply: the app resumes the same
-   session with your answer, approval or change request. A card with a reply in flight stays in its column with a
+   A task is named after its description at first. Once the planner has split it, it gets a short name.
+4. When only `Clarify` and `Review` cards are left, the task stops. Click a card to reply. Clarity merges an approved
+   sub-task itself and sends a change request to the worker of the sub-task. An answer resumes the planner session. A card with a reply in flight stays in its column with a
    spinner. A `Clarify` card lists its questions, taken by their IDs from the task spec. In its details each question
    has the agent's options, with its default picked, and a field for your own answer, followed by an optional comment. **Clarify** sends all answers at
-   once, a question without an answer stays open. After **Clarify** the session either moves the sub-task to `To do`, also in auto mode, where it waits for
+   once, a question without an answer stays open. After **Clarify** the planner either moves the sub-task to `To do`, also in auto mode, where it waits for
    **Start**, moves it to `Done` if nothing is left to build, or keeps it in `Clarify` with the remaining questions. It
    also updates the other cards the answer changes, and moves those it contradicts that are already in progress, in
-   review or done back to `Clarify` with the question whether to keep, redo or drop them. Replies and starts sent while the agent works are
-   delivered after its current run.
+   review or done back to `Clarify` with the question whether to keep, redo or drop them, and Clarity stops their
+   workers. Answers sent while the planner works reach it right after its current session.
 5. **Re-Spec** in the bottom right corner of the **Spec** tab rechecks the spec of a task that is not running and its
-   `To do` and `Clarify` cards against the current code, for example after a rebase. The session updates or removes
-   outdated cards, then continues as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in
+   `To do` and `Clarify` cards against the current code, for example after a rebase. The planner updates or removes
+   outdated cards, then Clarity continues as the mode allows. Removed sub-tasks and the reasons are listed under `Changes` in
    the task's spec.
 
 Each column has an icon, and the same icon marks that state in the sidebar and in the details of a sub-task. Until final review, a task shows
@@ -244,11 +246,10 @@ it. Turn off **Hide empty columns** to show all five columns.
 the board of a project it stops all running tasks that have cards. Both buttons are shown only while there is something to
 stop.
 
-The stop icon on an `In progress` card stops only that sub-task: the card stays in its column, marked **Stopped**, and keeps
-its branch and worktree. All sub-tasks of a task share one session, so the app interrupts it and resumes it at once if other
-work is left. Sub-tasks that ran in parallel continue from their worktrees. The play icon on a stopped card resumes it. If
-the agent works on other sub-tasks, that happens after its current run. **Stop All** stops every `In progress` card. They
-stay stopped until you resume them one by one, or all together with **Resume**.
+The stop icon on an `In progress` card stops only the worker of that sub-task: the card stays in its column, marked
+**Stopped**, and keeps its branch and worktree. The other workers continue undisturbed. The play icon on a stopped card
+resumes its worker in the same session. **Stop All** stops every `In progress` card. They stay stopped until you resume
+them one by one, or all together with **Resume**.
 
 Closing the app interrupts the agents too. The icon at the end of the sidebar row shows why a task stopped. **Resume** on
 the **Board** tab of a task, or on its **Spec** tab if the spec is not finished, continues from the saved state. Tasks

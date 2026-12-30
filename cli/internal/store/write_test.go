@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -713,62 +712,6 @@ func TestMarkOfAStoppedSubTaskExpiresWhenItLeavesInProgress(t *testing.T) {
 	fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "review"})
 	fixture.WriteSubTask(t, taskDir, "b", "{ broken")
 	equal(t, must(store.StillStopped(taskDir)), []string{"b", "c"})
-}
-
-func TestWorkIsLeftIfASubTaskCanMoveWithoutTheStoppedOnesAndTheUser(t *testing.T) {
-	home := fixture.NewHome(t)
-	number := 0
-	workLeft := func(others map[string]doc.Doc, change doc.Doc) bool {
-		number++
-		taskDir := create(t, home, store.TaskInput{Description: "x" + strings.Repeat("y", number)})
-		fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "in_progress"})
-		for id, content := range others {
-			fixture.WriteSubTask(t, taskDir, id, content)
-		}
-		state := doc.Doc{"status": "running", "stoppedSubTasks": list("a")}
-		for key, value := range change {
-			state[key] = value
-		}
-		must(store.SetState(taskDir, state))
-		return must(store.HasWorkLeft(taskDir))
-	}
-	later, earlier := nowMs()+1000, nowMs()-60000
-	answer := func(status string) doc.Doc {
-		return doc.Doc{"replies": list(doc.Doc{"subTaskId": "b", "at": later, "kind": "answer", "status": status})}
-	}
-	recheck := func(at float64) doc.Doc {
-		return doc.Doc{"replies": list(doc.Doc{"kind": "clarify-again", "at": at, "status": "sent"})}
-	}
-	state := func(value string, dependsOn ...any) doc.Doc {
-		content := doc.Doc{"state": value}
-		if len(dependsOn) > 0 {
-			content["dependsOn"] = dependsOn
-		}
-		return content
-	}
-	cases := []struct {
-		others   map[string]doc.Doc
-		change   doc.Doc
-		expected bool
-	}{
-		{nil, nil, false},
-		{map[string]doc.Doc{"b": state("done"), "c": state("review"), "d": state("clarify")}, nil, false},
-		{map[string]doc.Doc{"b": state("in_progress")}, nil, true},
-		{map[string]doc.Doc{"b": state("todo")}, nil, true},
-		{map[string]doc.Doc{"b": state("todo")}, doc.Doc{"auto": false}, false},
-		{map[string]doc.Doc{"b": state("todo", "a"), "c": state("todo", "b")}, nil, false},
-		{map[string]doc.Doc{"b": state("review"), "c": state("todo", "b")}, nil, false},
-		{map[string]doc.Doc{"b": state("todo", "a", "c"), "c": state("todo", "b")}, nil, false},
-		{map[string]doc.Doc{"b": state("clarify")}, answer("queued"), true},
-		{map[string]doc.Doc{"b": state("clarify")}, answer("handled"), false},
-		{nil, recheck(later), true},
-		{nil, recheck(earlier), false},
-	}
-	for i, c := range cases {
-		if actual := workLeft(c.others, c.change); actual != c.expected {
-			t.Fatalf("case %d: %v", i, actual)
-		}
-	}
 }
 
 func TestRecordsTheCreationTimeOfNewSubTasksOnceAlsoOfAFileThatIsNotValidYet(t *testing.T) {

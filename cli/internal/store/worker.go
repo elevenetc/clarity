@@ -12,6 +12,8 @@ const (
 	WorkerFinished = "finished"
 	WorkerFailed   = "failed"
 	WorkerStopped  = "stopped"
+	// WorkerApplied is a finished or failed worker whose outcome the core applied to its sub-task.
+	WorkerApplied = "applied"
 )
 
 func WorktreeOf(taskDir, subTaskID string) string { return worktreeOf(taskDir, subTaskID) }

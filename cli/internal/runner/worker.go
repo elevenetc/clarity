@@ -58,7 +58,7 @@ func (r *Runner) startWorker(taskDir, subTaskID, instruction string) error {
 		r.releaseUnlessRunning(taskDir)
 		return err
 	}
-	if _, err := store.UpdateWorker(taskDir, subTaskID, doc.Doc{"status": store.WorkerRunning, "result": nil, "error": nil}); err != nil {
+	if _, err := store.UpdateWorker(taskDir, subTaskID, doc.Doc{"status": store.WorkerRunning, "result": nil, "error": nil, "instruction": nil}); err != nil {
 		r.releaseUnlessRunning(taskDir)
 		return err
 	}
@@ -108,12 +108,11 @@ func workerCall(taskDir string, task, subTask doc.Doc, sessionID any, instructio
 		spec = store.SpecOf(taskDir)
 	}
 	prompt := fill(workerPrompt, map[string]string{
-		"WORKTREE":        store.WorktreeOf(taskDir, id),
-		"BRANCH":          jsText(subTask["branch"]),
-		"SPEC":            spec,
-		"SUB_TASK_FILE":   store.SubTaskFileOf(taskDir, id),
-		"TASK_DIR":        taskDir,
-		"SUBAGENT_LIMITS": strings.TrimSuffix(subagentLimits, "\n"),
+		"WORKTREE":      store.WorktreeOf(taskDir, id),
+		"BRANCH":        jsText(subTask["branch"]),
+		"SPEC":          spec,
+		"SUB_TASK_FILE": store.SubTaskFileOf(taskDir, id),
+		"TASK_DIR":      taskDir,
 	})
 	args := append(baseArguments(taskDir), "--append-system-prompt", prompt, "--json-schema", schema.String())
 	if doc.Truthy(sessionID) {
@@ -152,6 +151,8 @@ func (r *Runner) closeWorker(taskDir, subTaskID string, stopped bool, failure an
 	if _, err := store.UpdateWorker(taskDir, subTaskID, change); err != nil {
 		r.warnf("Cannot save the worker of %s in %s: %v", subTaskID, taskDir, err)
 	}
+	r.advance(taskDir)
+	r.advanceOthers(taskDir)
 }
 
 func workerResult(failure any, event doc.Doc) (doc.Doc, error) {
