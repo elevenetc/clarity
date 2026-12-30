@@ -23,6 +23,19 @@
       "required": ["text", "options"],
       "properties": {"text": {"type": "string"}, "options": {"type": "array", "items": {"type": "string"}}}
     },
-    "waitsFor": {"type": "array", "items": {"type": "string"}}
+    "waitsFor": {"type": "array", "items": {"type": "string"}},
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "why"],
+        "properties": {
+          "what": {"type": "string"},
+          "why": {"type": "string"},
+          "alternatives": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
   }
 }

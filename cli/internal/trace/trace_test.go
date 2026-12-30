@@ -152,9 +152,12 @@ func TestWorkersGetALaneWithTheirRunsAndToolCalls(t *testing.T) {
 		toolResultAt(29, nil, "w2", false),
 		toolUseAt(30, nil, "w4", "Bash", doc.Doc{"command": "go test ./..."}),
 		toolResultAt(33, nil, "w4", false),
-		resultAt(35, "worker", 0.25, doc.Doc{"outcome": "question"}),
+		resultAt(35, "worker", 0.25, doc.Doc{"outcome": "question", "decisions": []any{
+			doc.Doc{"what": "Plain net/http", "why": "No router in the project", "alternatives": []any{"chi"}},
+			doc.Doc{"what": " ", "why": "Blank choice"},
+		}}),
 		initAt(60, "worker"),
-		resultAt(70, "worker", 0.75, doc.Doc{"outcome": "committed"}),
+		resultAt(70, "worker", 0.75, doc.Doc{"outcome": "committed", "decisions": []any{doc.Doc{"what": "Port from env"}}}),
 	)
 	fixture.AppendEvents(t, taskDir,
 		event(1, "run-started", doc.Doc{"resumed": false, "stoppedSubTasks": []any{}}),
@@ -178,13 +181,19 @@ func TestWorkersGetALaneWithTheirRunsAndToolCalls(t *testing.T) {
 	assertPeriod(t, spanOf(t, trace, "worker:echo"), 20, 70)
 	assertPeriod(t, spanOf(t, trace, "worker:echo/run-1/tool:Bash"), 21, 33)
 	assertAttrs(t, spanOf(t, trace, "worker:echo/run-1/tool:Bash"), doc.Doc{"calls": 2.0, "failed": 1.0, "ms": 7000.0})
-	assertAttrs(t, spanOf(t, trace, "worker:echo/run-2"), doc.Doc{"cost": 0.5, "outcome": "committed", "sessionId": "worker"})
+	netHTTP := map[string]any{"what": "Plain net/http", "why": "No router in the project", "alternatives": []any{"chi"}}
+	portFromEnv := map[string]any{"what": "Port from env", "why": "", "alternatives": []any{}}
+	assertAttrs(t, spanOf(t, trace, "worker:echo/run-1"), doc.Doc{"decisions": []any{netHTTP}})
+	assertAttrs(t, spanOf(t, trace, "worker:echo/run-2"), doc.Doc{
+		"cost": 0.5, "outcome": "committed", "sessionId": "worker", "decisions": []any{portFromEnv},
+	})
 	assertAttrs(t, spanOf(t, trace, "worker:echo"), doc.Doc{
 		"subTaskId": "echo", "title": "Add echo", "state": "done", "outcome": "committed", "restarts": 1.0, "conflicts": 1.0,
 		"cost": 0.75, "agentMs": 25000.0, "turns": 6.0, "failedToolCalls": 1.0,
 		"toolCalls": map[string]any{"Bash": 2.0, "Agent": 1.0, "Grep": 1.0},
 		"tokens":    map[string]any{"input": 20.0, "output": 200.0, "cacheRead": 2000.0, "cacheCreation": 100.0},
 		"checks":    []any{map[string]any{"command": "go test ./...", "passed": true}},
+		"decisions": []any{netHTTP, portFromEnv},
 	})
 	assertAttrs(t, spanOf(t, trace, "planner"), doc.Doc{"cost": 0.5, "toolCalls": map[string]any{"Read": 1.0}})
 	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"cost": 1.25, "agentMs": 34000.0})

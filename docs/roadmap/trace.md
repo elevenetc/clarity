@@ -55,12 +55,14 @@ not one.
 Keep the span shape close to OpenTelemetry (`id`, `parentId`, `name`, `start`, `end`, `attrs`) so an export stays
 cheap. Because the trace is derived, it can be rebuilt for older tasks and after the builder changes.
 
-**Declared decisions.** Add an optional `decisions` field to
-[worker-result.schema.json](../../cli/internal/runner/worker-result.schema.json), a list of `what`, `why` and
-`alternatives`, and one paragraph to [worker.md](../../cli/internal/runner/worker.md). The worker never writes the
-sub-task file, so its decisions arrive with its result in `workers.<id>`. Each result replaces the last, so the trace
-reads the decisions of every session from the `structured_output` in the worker log. Do not ask the agent to write the
-whole trace as it works: that spends tokens and drifts from what actually happened.
+**Declared decisions.** The optional `decisions` field of
+[worker-result.schema.json](../../cli/internal/runner/worker-result.schema.json) is a list of `what`, `why` and
+`alternatives`, and [worker.md](../../cli/internal/runner/worker.md) says which choices belong there. The worker never
+writes the sub-task file, so its decisions arrive with its result in `workers.<id>`. Each result replaces the last, so
+the trace reads the decisions of every run from the `structured_output` in the worker log: each `run` span has those
+of its run, the worker lane all of them. The trace drops a decision without `what`; `validateWorkerResult` does not
+check them, so a broken decision never fails the work of a worker. Do not ask the agent to write the whole trace as it
+works: that spends tokens and drifts from what actually happened.
 
 ## UI
 
@@ -83,7 +85,7 @@ trace.
 
 1. **TRACE-1** Done: the `trace` package, `ReadPlannerRuns`, `ReadWorkerRuns` and `ReadSubagents` in `agentlog`, and
    `clarity trace <task>`.
-2. **TRACE-2** The `decisions` field in the worker result, `validateWorkerResult` and `worker.md`, read into the trace.
+2. **TRACE-2** Done: the `decisions` field in the worker result and `worker.md`, read into the trace.
 3. **TRACE-3** An IPC channel for the trace (`rpc`, `preload.js`, `CORE_CHANNELS`) and the timeline in the **Result**
    tab.
 

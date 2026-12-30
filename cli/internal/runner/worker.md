@@ -58,3 +58,7 @@ existing commits, never switch branches and never touch other worktrees or the s
 `summary` is one or two sentences for the user. `checks` lists the verification commands you ran last and whether they
 passed. Set `needsReview` if a human should decide before the change is merged: it is destructive, security sensitive,
 breaks an existing contract or has real trade-offs. Say why in `reviewReason`. Routine work does not need review.
+
+`decisions` lists the choices that shaped the change and that a reviewer could not tell from the diff alone: a library,
+a data format, where the code lives, a trade-off, a dead end you abandoned. Each has `what` you chose, `why`, and the
+`alternatives` you considered. Leave out routine steps, and leave the list out when there were no such choices.

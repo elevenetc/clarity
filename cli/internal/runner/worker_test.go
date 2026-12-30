@@ -9,6 +9,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/doc"
 	"github.com/elevenetc/clarity/cli/internal/fixture"
 	"github.com/elevenetc/clarity/cli/internal/store"
+	"github.com/elevenetc/clarity/cli/internal/trace"
 )
 
 var committed = doc.Doc{
@@ -72,6 +73,28 @@ func TestWorkerRunsInItsWorktreeAndSavesItsResult(t *testing.T) {
 	matches(t, string(must(os.ReadFile(store.WorkerLogOf(e.taskDir, "api")))), `structured_output`)
 	equal(t, exists(filepath.Join(e.taskDir, "agent.log")), false)
 	equal(t, e.runner.IsRunning(e.taskDir), false)
+}
+
+func TestWorkerDecisionsReachTheTrace(t *testing.T) {
+	e := newEnv(t)
+	e.withWorktree("api")
+	result := doc.Copy(committed)
+	result["decisions"] = []any{doc.Doc{"what": "Plain net/http", "why": "No router in the project", "alternatives": []any{"chi"}}}
+	e.workerScript("api", workerDone(result))
+
+	e.runWorker("api", "")
+
+	equal(t, e.worker("api")["status"], store.WorkerFinished)
+	matches(t, e.callIn(store.WorktreeOf(e.taskDir, "api"))[0].arg("--json-schema"), `"decisions"`)
+	built, err := trace.Build(e.taskDir)
+	fixture.Must(t, err)
+	for _, span := range built.Spans {
+		if span.ID == "worker:api" {
+			jsonEqual(t, span.Attrs["decisions"], `[{"what": "Plain net/http", "why": "No router in the project", "alternatives": ["chi"]}]`)
+			return
+		}
+	}
+	t.Fatal("no lane for the worker")
 }
 
 func TestWorkerResumesItsSession(t *testing.T) {

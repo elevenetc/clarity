@@ -21,7 +21,7 @@ import (
 )
 
 // Version changes with the builder, so that older traces are rebuilt.
-const Version = 1
+const Version = 2
 
 // Span follows the shape of OpenTelemetry. Times are milliseconds, nil when unknown.
 type Span struct {
@@ -237,8 +237,25 @@ func (b *builder) addTools(parentID string, tools []agentlog.ToolCall) {
 	}
 }
 
-func (b *builder) addRuns(laneID string, runs []agentlog.Run) totals {
+// decisionsOf keeps the decisions of a worker result that have a text for what was chosen.
+func decisionsOf(output doc.Doc) []any {
+	decisions := []any{}
+	for _, decision := range doc.Objects(doc.List(output, "decisions")) {
+		if !doc.IsText(decision["what"]) {
+			continue
+		}
+		alternatives := doc.Strings(doc.List(decision, "alternatives"))
+		if alternatives == nil {
+			alternatives = []string{}
+		}
+		decisions = append(decisions, doc.Doc{"what": decision["what"], "why": doc.Str(decision, "why"), "alternatives": alternatives})
+	}
+	return decisions
+}
+
+func (b *builder) addRuns(laneID string, runs []agentlog.Run) (totals, []any) {
 	var lane totals
+	decisions := []any{}
 	for i, run := range runs {
 		id := fmt.Sprintf("%s/run-%d", laneID, i+1)
 		var runTotals totals
@@ -247,12 +264,14 @@ func (b *builder) addRuns(laneID string, runs []agentlog.Run) totals {
 		attrs["sessionId"], attrs["failed"] = run.SessionID, run.Failed
 		if run.Output != nil {
 			attrs["outcome"], attrs["checks"] = run.Output["outcome"], run.Output["checks"]
+			attrs["decisions"] = decisionsOf(run.Output)
+			decisions = append(decisions, attrs["decisions"].([]any)...)
 		}
 		b.add(id, laneID, "run", run.Start, run.End, attrs)
 		b.addTools(id, run.Tools)
 		lane.add(runTotals)
 	}
-	return lane
+	return lane, decisions
 }
 
 // period is the earliest start and the latest end of the spans of a parent.
@@ -330,12 +349,13 @@ func (b *builder) addWorker(taskDir string, subTask, state doc.Doc, taskEvents [
 	laneID := "worker:" + id
 	b.add(laneID, "task", "worker", 0, 0, nil)
 	var lane totals
+	decisions := []any{}
 	if _, err := os.Stat(agentlog.WorkerFile(taskDir, id)); err == nil {
 		runs, err := agentlog.ReadWorkerRuns(taskDir, id)
 		if err != nil {
 			return totals{}, err
 		}
-		lane = b.addRuns(laneID, runs)
+		lane, decisions = b.addRuns(laneID, runs)
 	} else {
 		lane = b.addSubagents(laneID, legacy)
 	}
@@ -349,7 +369,7 @@ func (b *builder) addWorker(taskDir string, subTask, state doc.Doc, taskEvents [
 	if conflicts := doc.Num(worker, "conflicts"); doc.IsFinite(conflicts) {
 		attrs["conflicts"] = conflicts
 	}
-	attrs["outcome"], attrs["checks"] = workerResult["outcome"], workerResult["checks"]
+	attrs["outcome"], attrs["checks"], attrs["decisions"] = workerResult["outcome"], workerResult["checks"], decisions
 	b.spans[slices.IndexFunc(b.spans, func(span Span) bool { return span.ID == laneID })].Attrs = attrs
 	b.setPeriod(laneID)
 	return lane, nil
@@ -442,7 +462,7 @@ func Build(taskDir string) (Trace, error) {
 	b := &builder{}
 	b.add("task", "", "task", 0, 0, nil)
 	b.add("planner", "task", "planner", 0, 0, nil)
-	planner := b.addRuns("planner", plannerRuns)
+	planner, _ := b.addRuns("planner", plannerRuns)
 	b.spans[1].Attrs = planner.attrs()
 	b.setPeriod("planner")
 
