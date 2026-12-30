@@ -134,7 +134,7 @@ Repeat until no sub-task can move:
    - Unclear, or the subagent gave up after its attempts: set `clarify`. In `note` say what was tried and what was
      observed, add what you need from the user to the spec and its IDs to `questions`. Leave its uncommitted changes
      in the worktree.
-   - Needs a human decision before merging into the task branch: set `review`. Use it if the user requested per-card review or the change is
+   - Needs a human decision before merging into the task branch: set `review`. Use it if the user requested per-sub-task review or the change is
      destructive, security sensitive, breaks an existing contract, or has real trade-offs. Routine work does not need it.
    - Has to wait for another sub-task: add its slug to `dependsOn` and set `todo`. Keep the branch, the worktree and
      the uncommitted changes, say in `note` what is done and what it waits for. Step 1 picks it up again.

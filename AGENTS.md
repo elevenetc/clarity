@@ -45,6 +45,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 | `cli/internal/result`         | Commits from git and time from the events of done sub-tasks, costs, live duration |
 | `cli/internal/taskbranch`     | Prepares the task branch and worktree, reviews and merges the task                |
 | `cli/internal/mergequeue`     | Watches dirty target checkouts and retries queued task merges                     |
+| `cli/internal/schedule`      | Picks the sub-tasks that get a worker next: dependencies, mode, exclusive ones    |
 | `cli/internal/lock`           | `run.lock`: one process per running agent                                         |
 | `cli/internal/spec`           | Reads `spec.json`, drops broken items                                             |
 | `cli/internal/git`            | Runs git, environment of child processes with the `PATH` missing in Finder starts |
@@ -91,8 +92,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   them into text. The renderer skips unknown kinds. `SpentMs` in `result` computes the spent time from the run and
   sub-task events, including `stoppedSubTasks` of `run-started`.
 - Task branch: `taskbranch` pins the initial branch at first start. The agent merges sub-tasks into the
-  task branch. The app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done cards in Review.
-  `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done cards in
+  task branch. The app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done sub-tasks in Review.
+  `queuedMergeTip` pins the automatic merge while the target is dirty. `waitingForTarget` displays all done sub-tasks in
   Review with one shared task merge, without enabling manual review or changing sub-task files.
   Keep `tasksToFold` and `statusText` gated on `branchFinalized` for tasks with `taskBranch`. Exclude feature
   branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
