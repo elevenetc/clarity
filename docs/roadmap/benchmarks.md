@@ -2,14 +2,14 @@
 
 # BENCH: Benchmarks
 
-**Status** — Proposed. Depends on the [trace](trace.md).
+**Status** — Proposed. Builds on the [trace](../../cli/internal/trace/trace.go) of a task.
 
 Measure how changes to Clarity, prompts or models affect the outcome, time and cost of real tasks.
 
 ## Main points
 
 - Run headless on CI with [`clarity run`](../../cli/README.md): a fixed project revision, a fixed task, then store the
-  [trace](trace.md) of the run. Add a container image with `git`, `claude` and `clarity` when the first CI run needs it.
+  [trace](../../cli/internal/trace/trace.go) of the run, `clarity trace <task>`. Add a container image with `git`, `claude` and `clarity` when the first CI run needs it.
 - Start with a fixture repository and briefs for one sub-task, a dependency chain, parallel sub-tasks and a stop during
   parallel work. A script runs each brief several times with `clarity run --until merged --json`, collects
   `clarity results` and writes `baseline.json`. Runs before and after commit `8466ef3`, where the core

@@ -10,7 +10,7 @@ interface between the core and the agent so the backend becomes a setting.
 ## Main points
 
 - One interface in the runner: start, resume and stop a session, and a stream of normalized events (turns, tool
-  calls, subagents, usage, cost). [agentlog](../../cli/internal/agentlog/agentlog.go) and the [trace](trace.md)
+  calls, subagents, usage, cost). [agentlog](../../cli/internal/agentlog/agentlog.go) and the [trace](../../cli/internal/trace/trace.go)
   read only normalized events.
 - One adapter per backend. Claude is the first, then Codex and others.
 - Agents differ in subagents, skills and session resume. The adapter declares what it supports, and the
