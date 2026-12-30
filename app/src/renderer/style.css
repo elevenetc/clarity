@@ -295,6 +295,27 @@ main > header :is(#review-task, #create-pull-request, #pull-request, .error, #he
 .card .control { position: absolute; top: 6px; right: 6px; }
 .card .control svg { width: 14px; height: 14px; }
 .card:has(.control) .top { padding-right: 22px; }
+.error-shake { animation: error-shake 0.4s ease-in-out; }
+@keyframes error-shake {
+  20%, 60% { translate: -4px 0; }
+  40%, 80% { translate: 4px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .error-shake { animation: none; } }
+
+.branch-group {
+  margin-bottom: 8px;
+  padding: 0 6px 6px;
+  border: 1px dashed var(--status);
+  border-radius: 10px;
+}
+.branch-group .card { margin-bottom: 4px; }
+.branch-group .card .open { padding: 6px 9px; }
+.branch-group header { display: grid; gap: 2px; padding: 8px 4px 6px; color: var(--status); font-size: 12px; }
+.branch-group header .parent { color: var(--muted); font-size: 11px; }
+.branch-group.actionable { cursor: pointer; }
+.branch-group.actionable:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
+.branch-group footer { padding: 4px 4px 2px; }
+.branch-group footer button { padding: 3px 10px; font-size: 12px; }
 .card .start { display: flex; margin: 0 11px 9px; padding: 2px 8px; color: var(--accent); font-size: 12px; }
 .card .start svg { width: 12px; height: 12px; }
 
@@ -531,9 +552,9 @@ label.switch:has(:disabled) { opacity: 0.5; }
 #sub-task-dialog h2 { overflow-wrap: anywhere; }
 #sub-task-actions { margin-right: -5px; }
 #sub-task-state { display: flex; align-items: center; flex: none; gap: 8px; line-height: 22px; white-space: nowrap; }
-#sub-task-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; font-size: 12px; line-height: 24px; }
-#sub-task-details dt { color: var(--muted); }
-#sub-task-details dd { margin: 0; color: var(--sub); }
+#sub-task-details, #merge-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 14px; margin: 0; font-size: 12px; line-height: 24px; }
+#sub-task-details dt, #merge-details dt { color: var(--muted); }
+#sub-task-details dd, #merge-details dd { margin: 0; color: var(--sub); }
 :is(#sub-task-description, #sub-task-note) { min-width: 0; overflow-wrap: anywhere; }
 :is(#sub-task-description, #sub-task-note):empty { display: none; }
 :is(#sub-task-description, #sub-task-note) > :last-child { margin-bottom: 0; }

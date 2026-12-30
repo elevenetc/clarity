@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
+	"github.com/elevenetc/clarity/cli/internal/events"
 	"github.com/elevenetc/clarity/cli/internal/git"
 	"github.com/elevenetc/clarity/cli/internal/store"
 )
@@ -386,6 +387,31 @@ func Finish(dir string) error {
 		return stateErr
 	}
 	return nil
+}
+
+// Trigger tries the queued merge of a task right away for the user and reports whether the task branch is finalized.
+// The log shows the attempt and, if the target is still not ready, that the merge keeps waiting.
+func Trigger(dir string) (bool, error) {
+	task, err := store.ReadTask(dir)
+	if err != nil {
+		return false, err
+	}
+	if task["waitingForTarget"] != true {
+		return false, errors.New("Task does not wait for a merge")
+	}
+	_ = events.Record(dir, doc.Doc{"kind": "merge-triggered"})
+	if err := Finish(dir); err != nil {
+		return false, err
+	}
+	after, err := store.ReadTask(dir)
+	if err != nil {
+		return false, err
+	}
+	if after["waitingForTarget"] == true {
+		branch := taskBranchOf(after)
+		record(dir, "merge-queued", doc.Doc{"branch": doc.Str(branch, "name"), "into": doc.Str(branch, "target")})
+	}
+	return doc.Truthy(after["branchFinalized"]), nil
 }
 
 func withoutCommits(task doc.Doc) bool {

@@ -223,7 +223,8 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			return none(s.queue.Retry(dir))
+			merged, err := s.queue.Trigger(dir)
+			return doc.Doc{"merged": merged}, err
 		},
 		"settings": func(params) (any, error) { return store.ReadSettings(s.home) },
 		"update-settings": func(p params) (any, error) {

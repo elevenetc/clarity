@@ -111,6 +111,19 @@
     </form>
   </dialog>
 
+  <dialog id="merge-dialog">
+    <form>
+      <h2>Merge task branch</h2>
+      <p id="merge-status" class="muted"></p>
+      <dl id="merge-details" class="details"></dl>
+      <p class="error"></p>
+      <div class="actions">
+        <button type="button" data-close>Close</button>
+        <button class="primary">Merge</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="sub-task-dialog">
     <form>
       <header>
@@ -131,7 +144,6 @@
       <p class="error"></p>
       <div class="actions">
         <button type="button" data-close>Close</button>
-        <button type="button" id="sub-task-merge" class="primary" hidden>Merge</button>
         <button value="save">Save and close</button>
         <button value="start" class="primary">Implement</button>
         <button value="changes" data-needs-text="text">Request changes</button>

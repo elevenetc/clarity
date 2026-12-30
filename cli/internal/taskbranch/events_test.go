@@ -3,6 +3,7 @@ package taskbranch_test
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/elevenetc/clarity/cli/internal/doc"
@@ -111,6 +112,36 @@ func TestLogsAQueuedMergeOnce(t *testing.T) {
 
 	equalActions(t, s, "task-branch", "merge-queued")
 	equal(t, s.gitEvents()[1]["into"], "feature/PROJ-123")
+}
+
+func TestTriggeredMergeLogsTheUserAndATargetThatIsStillDirty(t *testing.T) {
+	s := newSetup(t)
+	s.implement("one")
+	fixture.WriteFile(t, filepath.Join(s.source, "other"), "local")
+	s.finish()
+	queue := s.mergeQueue()
+
+	merged, err := queue.Trigger(s.dir)
+	fixture.Must(t, err)
+	equal(t, merged, false)
+	equal(t, s.task()["waitingForTarget"], true)
+	equalActions(t, s, "task-branch", "merge-queued", "merge-queued")
+	recorded := must(events.ReadRecorded(s.dir))
+	kinds := []string{}
+	for _, event := range recorded[len(recorded)-2:] {
+		kinds = append(kinds, doc.Str(event, "kind"))
+	}
+	equal(t, strings.Join(kinds, ","), "merge-triggered,git")
+
+	s.commit(s.source, "other", "independent")
+	merged, err = queue.Trigger(s.dir)
+	fixture.Must(t, err)
+	equal(t, merged, true)
+	equal(t, s.task()["branchFinalized"], true)
+	equalActions(t, s, "task-branch", "merge-queued", "merge-queued", "merged")
+
+	_, err = queue.Trigger(s.dir)
+	matches(t, err.Error(), "does not wait")
 }
 
 func TestLogsARenamedFeatureBranchThatIsKept(t *testing.T) {

@@ -157,6 +157,29 @@ func (q *Queue) Retry(dir string) error {
 	return nil
 }
 
+// Trigger merges a waiting task right away for the user and reports whether it merged. Otherwise the task stays queued.
+func (q *Queue) Trigger(dir string) (bool, error) {
+	checked, err := store.CheckedTaskDir(q.projectsDir, dir)
+	if err != nil {
+		return false, err
+	}
+	source, err := store.SourceDirOf(checked)
+	if err != nil {
+		return false, err
+	}
+	q.locker.Lock()
+	merged, err := taskbranch.Trigger(checked)
+	q.locker.Unlock()
+	if err != nil || merged {
+		return merged, err
+	}
+	q.mu.Lock()
+	q.enqueue(source, checked)
+	q.mu.Unlock()
+	q.signal()
+	return false, nil
+}
+
 func (q *Queue) Waiting() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()

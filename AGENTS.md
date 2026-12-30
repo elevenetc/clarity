@@ -104,7 +104,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   events (`action` and its fields) come from `record` in `taskbranch` right after each branch, worktree or merge
   operation, and from `startPullRequest` in the runner for `pull-request` and `pull-request-failed`. `GIT_TEXTS` in the
   renderer names the actions. `merge-failed` is recorded only when the error differs from `mergeError`, because the
-  merge queue retries.
+  merge queue retries. `merge-triggered` comes from `Trigger` in `taskbranch` when the user merges a queued task, followed
+  by `merge-queued` while the target is still not clean.
 - Task branch: `taskbranch` pins the initial branch at first start. The core creates a branch
   `clarity/<task id>/<slug>` and the worktree `worktrees/<slug>` per sub-task and merges it into the task branch. The
   app merges the task locally or keeps its feature branch. `awaitingReview` in `ReadTask` puts a task with done

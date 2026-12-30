@@ -382,14 +382,7 @@ func retryMerge(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	task, err := store.ReadTask(taskDir)
-	if err != nil {
-		return err
-	}
-	if task["waitingForTarget"] != true {
-		return errors.New("Task does not wait for a merge")
-	}
-	if err := taskbranch.Finish(taskDir); err != nil {
+	if _, err := taskbranch.Trigger(taskDir); err != nil {
 		return err
 	}
 	return reportTask(e, taskDir)
