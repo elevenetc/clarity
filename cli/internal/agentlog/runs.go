@@ -24,12 +24,16 @@ func (t *Tokens) Add(other *Tokens) {
 	t.CacheCreation += other.CacheCreation
 }
 
-// ToolCall spans from its tool_use to its tool_result. Times are milliseconds, 0 when the log has none.
+// ToolCall spans from its tool_use to its tool_result. Times are milliseconds, 0 when the log has none. Error and
+// Minor are set only for a failed call, see failureOf.
 type ToolCall struct {
 	Name   string
+	Input  string
 	Start  float64
 	End    float64
 	Failed bool
+	Error  string
+	Minor  bool
 }
 
 // Run is one start of claude, from its init event to its result.
@@ -98,7 +102,7 @@ func (t *toolCalls) use(event doc.Doc) {
 			t.index = map[string]int{}
 		}
 		t.index[keyOf(block["id"])] = len(t.calls)
-		t.calls = append(t.calls, ToolCall{Name: doc.Str(block, "name"), Start: timeOf(event)})
+		t.calls = append(t.calls, ToolCall{Name: doc.Str(block, "name"), Input: inputOf(block), Start: timeOf(event)})
 	}
 }
 
@@ -108,8 +112,12 @@ func (t *toolCalls) result(event doc.Doc) {
 		if block["type"] != "tool_result" || !ok {
 			continue
 		}
-		t.calls[index].End = timeOf(event)
-		t.calls[index].Failed = doc.Truthy(block["is_error"])
+		call := &t.calls[index]
+		call.End = timeOf(event)
+		call.Failed = doc.Truthy(block["is_error"])
+		if call.Failed {
+			call.Error, call.Minor = failureOf(call.Name, resultText(block))
+		}
 	}
 }
 

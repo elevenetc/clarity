@@ -189,11 +189,12 @@ func TestWorkersGetALaneWithTheirRunsAndToolCalls(t *testing.T) {
 	})
 	assertAttrs(t, spanOf(t, trace, "worker:echo"), doc.Doc{
 		"subTaskId": "echo", "title": "Add echo", "state": "done", "outcome": "committed", "restarts": 1.0, "conflicts": 1.0,
-		"cost": 0.75, "agentMs": 25000.0, "turns": 6.0, "failedToolCalls": 1.0,
-		"toolCalls": map[string]any{"Bash": 2.0, "Agent": 1.0, "Grep": 1.0},
-		"tokens":    map[string]any{"input": 20.0, "output": 200.0, "cacheRead": 2000.0, "cacheCreation": 100.0},
-		"checks":    []any{map[string]any{"command": "go test ./...", "passed": true}},
-		"decisions": []any{netHTTP, portFromEnv},
+		"cost": 0.75, "agentMs": 25000.0, "turns": 6.0, "failedToolCalls": 1.0, "minorFailedToolCalls": 0.0,
+		"failedTools": []any{map[string]any{"tool": "Bash", "input": "go test ./...", "error": "output", "minor": false, "at": at(25)}},
+		"toolCalls":   map[string]any{"Bash": 2.0, "Agent": 1.0, "Grep": 1.0},
+		"tokens":      map[string]any{"input": 20.0, "output": 200.0, "cacheRead": 2000.0, "cacheCreation": 100.0},
+		"checks":      []any{map[string]any{"command": "go test ./...", "passed": true}},
+		"decisions":   []any{netHTTP, portFromEnv},
 	})
 	assertAttrs(t, spanOf(t, trace, "planner"), doc.Doc{"cost": 0.5, "toolCalls": map[string]any{"Read": 1.0}})
 	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"cost": 1.25, "agentMs": 34000.0})
@@ -216,10 +217,13 @@ func TestSubagentsOfOlderTasksBecomeWorkerLanes(t *testing.T) {
 	)
 
 	trace := build(t, taskDir)
-	assertAttrs(t, spanOf(t, trace, "planner"), doc.Doc{"toolCalls": map[string]any{"Read": 1.0, "Agent": 1.0}, "failedToolCalls": 0.0})
+	assertAttrs(t, spanOf(t, trace, "planner"), doc.Doc{
+		"toolCalls": map[string]any{"Read": 1.0, "Agent": 1.0}, "failedToolCalls": 0.0, "failedTools": []any{},
+	})
 	assertPeriod(t, spanOf(t, trace, "worker:echo/run-1"), 5, 20)
 	assertAttrs(t, spanOf(t, trace, "worker:echo"), doc.Doc{
 		"toolCalls": map[string]any{"Edit": 1.0}, "failedToolCalls": 1.0, "agentMs": 15000.0, "cost": nil,
+		"failedTools": []any{map[string]any{"tool": "Edit", "input": "/src/echo.go", "error": "output", "minor": false, "at": at(7)}},
 	})
 }
 

@@ -407,6 +407,16 @@ button.lane-title:hover { color: var(--accent); }
 .decisions ul { margin: 6px 0 0; padding-left: 18px; }
 .decisions li { margin: 4px 0; }
 .decisions small { display: block; color: var(--muted); }
+.failed-tools { grid-column: 2; min-width: 0; font-size: 12px; }
+.failed-tools summary { color: var(--muted); cursor: pointer; }
+.failed-tools.has-errors summary { color: var(--error); }
+.failed-tools ul { margin: 6px 0 0; padding-left: 18px; }
+.failed-tools li { margin: 6px 0; }
+.failed-tools .call { display: flex; gap: 8px; min-width: 0; }
+.failed-tools code { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.failed-tools pre { margin: 4px 0 0; padding: 6px 8px; border-radius: 4px; background: var(--hover); color: var(--error); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.failed-tools li.minor, .failed-tools li.minor pre { color: var(--muted); }
+.failed-tools small { display: block; color: var(--muted); }
 
 #tab-actions { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; flex: none; height: 0; padding: 0 16px; }
 #tab-actions button { margin-bottom: 12px; }

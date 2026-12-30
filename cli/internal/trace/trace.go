@@ -21,7 +21,7 @@ import (
 )
 
 // Version changes with the builder, so that older traces are rebuilt.
-const Version = 2
+const Version = 3
 
 // Span follows the shape of OpenTelemetry. Times are milliseconds, nil when unknown.
 type Span struct {
@@ -109,6 +109,8 @@ type totals struct {
 	cost        *float64
 	toolCalls   map[string]float64
 	failedTools float64
+	minorTools  float64
+	failures    []any
 }
 
 func (t *totals) addRun(run agentlog.Run) {
@@ -132,9 +134,16 @@ func (t *totals) addTools(tools []agentlog.ToolCall) {
 	}
 	for _, call := range tools {
 		t.toolCalls[call.Name]++
-		if call.Failed {
-			t.failedTools++
+		if !call.Failed {
+			continue
 		}
+		t.failedTools++
+		if call.Minor {
+			t.minorTools++
+		}
+		t.failures = append(t.failures, doc.Doc{
+			"tool": call.Name, "input": call.Input, "error": call.Error, "minor": call.Minor, "at": timeOrNil(call.End),
+		})
 	}
 }
 
@@ -166,6 +175,8 @@ func (t *totals) add(other totals) {
 		t.toolCalls[name] += count
 	}
 	t.failedTools += other.failedTools
+	t.minorTools += other.minorTools
+	t.failures = append(t.failures, other.failures...)
 }
 
 func (t totals) attrs() doc.Doc {
@@ -180,7 +191,8 @@ func (t totals) attrs() doc.Doc {
 	}
 	return doc.Doc{
 		"agentMs": t.agentMs, "turns": t.turns, "tokens": tokens, "cost": t.cost,
-		"toolCalls": toolCalls, "failedToolCalls": t.failedTools,
+		"toolCalls": toolCalls, "failedToolCalls": t.failedTools, "minorFailedToolCalls": t.minorTools,
+		"failedTools": append([]any{}, t.failures...),
 	}
 }
 

@@ -219,7 +219,9 @@ for the planner and one per sub-task. Each bar is one run of the agent, hatched 
 the lane of a sub-task for its questions and reviews, in the lane of the planner for questions about the spec. Hover
 over a bar for its duration, outcome, cost and tool calls. Below each lane are the time the agent worked, its tokens and
 cost, its tool calls with the failed ones, the checks of its last result, restarts and merge conflicts. Tasks from
-before workers show no tokens or cost per sub-task. **N decisions** lists the choices the worker declared, with why
+before workers show no tokens or cost per sub-task. **N failed tool calls** lists each failed call with its command or
+file and the lines of its error. A shell command that only exited with 1 without an error line, such as `grep` finding
+nothing, counts as minor and is shown muted. **N decisions** lists the choices the worker declared, with why
 and the alternatives. Click the title of a lane to open the sub-task with its log.
 
 The **Result** tab of a project looks the same and is shown once at least one of its tasks is completed: all its

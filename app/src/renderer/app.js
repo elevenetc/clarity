@@ -1081,6 +1081,11 @@ const tokenCount = (tokens) => (tokens ? tokens.input + tokens.output + tokens.c
 
 const toolCallCount = (attrs) => sumOf(Object.values(attrs.toolCalls ?? {}))
 
+function failedText({ failedToolCalls = 0, minorFailedToolCalls = 0 }) {
+  const failed = failedToolCalls - minorFailedToolCalls
+  return [failed && `${failed} failed`, minorFailedToolCalls && `${minorFailedToolCalls} minor`].filter(Boolean).join(', ')
+}
+
 function spanText(span) {
   const { attrs } = span
   const parts = []
@@ -1088,7 +1093,7 @@ function spanText(span) {
   if (span.name === 'wait') parts.unshift(`Waiting for the user (${attrs.reason})`)
   if (attrs.outcome) parts.push(attrs.outcome)
   if (attrs.cost != null) parts.push('$' + attrs.cost.toFixed(2))
-  if (attrs.toolCalls) parts.push(`${toolCallCount(attrs)} tool calls, ${attrs.failedToolCalls} failed`)
+  if (attrs.toolCalls) parts.push(`${toolCallCount(attrs)} tool calls, ${failedText(attrs) || 'none failed'}`)
   return parts.join(' · ')
 }
 
@@ -1107,7 +1112,7 @@ function laneNumbers(attrs) {
   const tokens = tokenCount(attrs.tokens)
   if (tokens !== null) add(formatTokens(tokens), `Tokens: ${attrs.tokens.input} in, ${attrs.tokens.output} out, ${attrs.tokens.cacheRead} cache read, ${attrs.tokens.cacheCreation} cache write`)
   if (attrs.cost != null) add('$' + attrs.cost.toFixed(2), 'Cost')
-  const failed = attrs.failedToolCalls ? ` (${attrs.failedToolCalls} failed)` : ''
+  const failed = attrs.failedToolCalls ? ` (${failedText(attrs)})` : ''
   const tools = Object.entries(attrs.toolCalls ?? {}).map(([name, count]) => `${name}: ${count}`).join('\n')
   add(`${toolCallCount(attrs)} tools${failed}`, tools || 'No tool calls')
   const checks = attrs.checks ?? []
@@ -1135,6 +1140,24 @@ function renderDecisions(decisions) {
   return [element('details', { className: 'decisions' }, element('summary', { textContent: label }), element('ul', {}, ...items))]
 }
 
+function renderFailedTools(failedTools) {
+  if (!failedTools?.length) return []
+  const sorted = [...failedTools.filter(({ minor }) => !minor), ...failedTools.filter(({ minor }) => minor)]
+  const items = sorted.map(({ tool, input, error, minor }) =>
+    element(
+      'li',
+      { className: minor ? 'minor' : '' },
+      element('div', { className: 'call' }, element('strong', { textContent: tool }), element('code', { textContent: input, title: input })),
+      ...(error ? [element('pre', { textContent: error })] : []),
+      ...(minor ? [element('small', { textContent: 'Minor: exited with 1 without an error, such as grep finding nothing' })] : []),
+    ),
+  )
+  const real = sorted.filter(({ minor }) => !minor).length
+  const count = (n, text) => `${n} ${text}${n === 1 ? '' : 's'}`
+  const label = real ? count(real, 'failed tool call') + (real < sorted.length ? `, ${sorted.length - real} minor` : '') : count(sorted.length, 'minor failed tool call')
+  return [element('details', { className: `failed-tools${real ? ' has-errors' : ''}` }, element('summary', { textContent: label }), element('ul', {}, ...items))]
+}
+
 function renderLane(task, lane, spans, root) {
   const subTask = task.subTasks.find(({ id }) => id === lane.attrs.subTaskId)
   const title = lane.name === 'planner' ? 'Planner' : lane.attrs.title ?? lane.attrs.subTaskId
@@ -1145,7 +1168,7 @@ function renderLane(task, lane, spans, root) {
   const waits = spans.filter(({ name, attrs, start, end }) =>
     name === 'wait' && start && end && (attrs.subTaskId ?? null) === (lane.attrs.subTaskId ?? null))
   const track = element('div', { className: 'track' }, ...waits.map((wait) => traceBar(wait, root, 'wait')), ...runs.map((run) => traceBar(run, root, 'run')))
-  return element('li', { className: `lane ${lane.name}` }, label, track, laneNumbers(lane.attrs), ...renderDecisions(lane.attrs.decisions))
+  return element('li', { className: `lane ${lane.name}` }, label, track, laneNumbers(lane.attrs), ...renderFailedTools(lane.attrs.failedTools), ...renderDecisions(lane.attrs.decisions))
 }
 
 function traceSummary(root) {
