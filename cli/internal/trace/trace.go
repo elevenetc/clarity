@@ -21,7 +21,7 @@ import (
 )
 
 // Version changes with the builder, so that older traces are rebuilt.
-const Version = 3
+const Version = 4
 
 // Span follows the shape of OpenTelemetry. Times are milliseconds, nil when unknown.
 type Span struct {
@@ -495,7 +495,7 @@ func Build(taskDir string) (Trace, error) {
 	b.spans[0].Attrs = attrs
 	start, end := b.period("task")
 	if len(taskEvents) > 0 {
-		if first := doc.Num(taskEvents[0], "at"); doc.IsFinite(first) && (start == 0 || first < start) {
+		if first := firstRunStart(taskEvents); doc.IsFinite(first) && (start == 0 || first < start) {
 			start = first
 		}
 		if last := doc.Num(taskEvents[len(taskEvents)-1], "at"); doc.IsFinite(last) {
@@ -504,6 +504,15 @@ func Build(taskDir string) (Trace, error) {
 	}
 	b.spans[0].Start, b.spans[0].End = timeOrNil(start), timeOrNil(end)
 	return Trace{Version: Version, TaskID: doc.Str(state, "id"), Spans: b.spans}, nil
+}
+
+// firstRunStart is the first run-started event, so that the time a task waited as a draft is not part of the trace.
+// Tasks without one start at their first event.
+func firstRunStart(taskEvents []doc.Doc) float64 {
+	if i := slices.IndexFunc(taskEvents, func(event doc.Doc) bool { return doc.Str(event, "kind") == "run-started" }); i >= 0 {
+		return doc.Num(taskEvents[i], "at")
+	}
+	return doc.Num(taskEvents[0], "at")
 }
 
 // firstStart orders the lanes by the first time their sub-task went in progress, those that never did last.

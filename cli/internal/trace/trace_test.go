@@ -198,7 +198,17 @@ func TestWorkersGetALaneWithTheirRunsAndToolCalls(t *testing.T) {
 	})
 	assertAttrs(t, spanOf(t, trace, "planner"), doc.Doc{"cost": 0.5, "toolCalls": map[string]any{"Read": 1.0}})
 	assertAttrs(t, spanOf(t, trace, "task"), doc.Doc{"cost": 1.25, "agentMs": 34000.0})
-	assertPeriod(t, spanOf(t, trace, "task"), 0, 72)
+	assertPeriod(t, spanOf(t, trace, "task"), 1, 72)
+}
+
+func TestTraceStartsAtTheFirstRun(t *testing.T) {
+	taskDir := newTask(t)
+	fixture.AppendEvents(t, taskDir,
+		event(600, "run-started", nil),
+		event(700, "run-finished", nil),
+	)
+
+	assertPeriod(t, spanOf(t, build(t, taskDir), "task"), 600, 700)
 }
 
 func TestSubagentsOfOlderTasksBecomeWorkerLanes(t *testing.T) {
