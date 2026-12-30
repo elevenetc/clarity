@@ -1421,7 +1421,7 @@ function openSubTask(task, subTask) {
   byId('sub-task-actions').replaceChildren()
   renderSubTask(task, subTask)
   subTaskDialog.showModal()
-  // Otherwise a link in the note or the scrollable log takes the initial focus.
+  // Otherwise a link in the brief or note, or the scrollable log takes the initial focus.
   const firstField = form.querySelector('textarea:not([hidden]), #sub-task-questions input')
   const initialFocus = firstField ?? form.querySelector('.actions [data-close]')
   initialFocus.focus()
@@ -1464,7 +1464,7 @@ function renderSubTaskContent(form, subTask, note, isBlocked) {
   const showsDescription = !withLog && !isEditable && subTask.state !== 'review'
   const description = subTask.description ?? ''
   form.querySelector('h2').textContent = subTask.title ?? subTask.id
-  byId('sub-task-description').textContent = showsDescription ? description : ''
+  byId('sub-task-description').innerHTML = showsDescription ? markdown.parse(description, { breaks: true }) : ''
   byId('sub-task-note').innerHTML = markdown.parse(note, { breaks: true })
   renderIfChanged('sub-task-brief', [isEditable, description], () => renderBrief(form.elements.description, isEditable, description))
   renderIfChanged('sub-task-log', withLog, () => {
