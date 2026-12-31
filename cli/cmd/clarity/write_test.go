@@ -103,6 +103,8 @@ func TestRepliesStartsAndClarifiesSubTasks(t *testing.T) {
 	fixture.WriteSubTask(t, taskDir, "port", doc.Doc{"title": "Ask for the port", "state": "clarify"})
 	fixture.WriteSubTask(t, taskDir, "health", doc.Doc{"title": "Add health", "state": "todo", "description": "Old"})
 
+	fail(t, home.Root, "started already", "sub-task", "describe", taskDir, "health", "New", "brief")
+	fixture.Must(t, os.Remove(filepath.Join(taskDir, "sub-task-echo.json")))
 	succeed(t, home.Root, "sub-task", "describe", taskDir, "health", "New", "brief")
 	succeed(t, home.Root, "reply", taskDir, "port", "answer", "Use", "8080")
 	fail(t, home.Root, "Previous reply is not processed yet", "reply", taskDir, "port", "answer", "Again")

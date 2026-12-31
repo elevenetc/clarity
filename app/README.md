@@ -85,8 +85,9 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
    With **Auto start** off it stops after the split and leaves the sub-tasks in `To do`.
    **Start** on a card, or **Implement** in its details, implements that sub-task once its dependencies are done.
    **Implement** in the bottom right corner of the **Board** tab implements all of them and switches the task to auto.
-   The details of a `To do` card show its brief in a text field until a worker picks the sub-task up or a reply is in
-   flight. **Save and close** stores your changes without starting anything, **Implement** stores them and starts the
+   The details of a `To do` card show its brief in a text field until a reply is in flight or any sub-task of the task
+   leaves `To do` for `In progress`, `Review` or `Done`. From then on all briefs are read-only, so that they cannot
+   contradict work already under way. **Save and close** stores your changes without starting anything, **Implement** stores them and starts the
    sub-task, **Close** and `Esc` discard them. The agent implements the edited brief, even if it differs from the spec.
 3. The planner and Clarity write sub-task state to files. The app reads them every second and shows them as cards.
    Click an `In progress` card to follow its worker: the details show its live log. Until a worker starts on the

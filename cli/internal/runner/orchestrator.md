@@ -64,7 +64,8 @@ sub-task `changes-<n>`: treat it like your own sub-tasks. Keep all fields you do
 always write the complete, valid JSON file. Write each change at the moment it happens: the board shows only these
 files.
 
-The user may edit the `description` of a `todo` sub-task in the app at any time. Read the file again right before every
+The user may edit the `description` of a `todo` sub-task in the app until any sub-task of the task is in `in_progress`,
+`review` or `done`. Read the file again right before every
 write to it. Base each change on the `description` you find there, never restore an older one. If it differs from the
 spec, the description wins.
 

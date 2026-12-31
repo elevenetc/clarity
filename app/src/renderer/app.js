@@ -179,8 +179,11 @@ const projectName = (project) => project.path.split('/').at(-1)
 const titleWithProject = (project, task) => `${projectName(project)}: ${task.title}`
 
 const needsUser = (subTask) => ['clarify', 'review'].includes(subTask.state) && !subTask.replyPending
-const isBriefEditable = (subTask) => subTask.state === 'todo' && !subTask.replyPending
-const isStartable = (subTask) => isBriefEditable(subTask) && !subTask.started
+const STARTED_STATES = ['in_progress', 'review', 'done']
+const isTaskStarted = (task) => task.subTasks.some(({ state }) => STARTED_STATES.includes(state))
+const isAwaitingStart = (subTask) => subTask.state === 'todo' && !subTask.replyPending
+const isBriefEditable = (task, subTask) => isAwaitingStart(subTask) && !isTaskStarted(task)
+const isStartable = (subTask) => isAwaitingStart(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
 
 function pendingBranchState(task) {
@@ -1629,8 +1632,9 @@ function renderSubTask(task, subTask) {
   form.querySelector('[value=approve]').textContent = subTaskApprovalLabel(task, subTask)
   const blockers = state === 'todo' ? unmetDependencies(task, subTask) : []
   const note = blockers.length ? blockersNote(blockers) : subTask.note ?? ''
-  renderIfChanged('sub-task-content', [state, content, note, blockers.length], () =>
-    renderSubTaskContent(form, subTask, note, blockers.length > 0))
+  const isEditable = isBriefEditable(task, subTask)
+  renderIfChanged('sub-task-content', [state, content, note, blockers.length, isEditable], () =>
+    renderSubTaskContent(form, subTask, note, blockers.length > 0, isEditable))
   // Added after the dialog is open, otherwise it would take the initial focus.
   if (subTaskDialog.open) {
     renderIfChanged('sub-task-menu', [subTask.worktreeDir], () =>
@@ -1644,9 +1648,8 @@ function renderSubTaskStatus(subTask, displayState, label) {
   renderDuration(JSON.parse(rendered['sub-task-duration'] ?? 'null'))
 }
 
-function renderSubTaskContent(form, subTask, note, isBlocked) {
+function renderSubTaskContent(form, subTask, note, isBlocked, isEditable) {
   const awaited = needsUser(subTask) ? subTask.state : null
-  const isEditable = isBriefEditable(subTask)
   const withLog = showsLog(subTask)
   const showsDescription = !withLog && !isEditable && subTask.state !== 'review'
   const description = subTask.description ?? ''

@@ -85,7 +85,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - Text field of a draft: `renderDraft` in `renderer/app.js` creates it once per opened draft. A refresh must not replace
   it, otherwise the user loses focus, caret and undo history. Render everything else of a draft separately.
 - Brief of a sub-task: `isBriefEditable` in `renderer/app.js` and `DescribeSubTask` in the store must allow it for the same
-  sub-tasks, `todo` without a pending reply. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
+  sub-tasks, `todo` without a pending reply, while no sub-task of the task is `in_progress`, `review` or `done`.
+  `isStartable` does not depend on the other sub-tasks: a manual task needs **Start** after others have started. "Sub-task file" in `orchestrator.md` tells the agent to keep the user's edits.
 - Sub-task popup: each refresh runs `renderSubTask` in `renderer/app.js` on the open popup. While `hasUnsavedInput` is
   true it updates only the state and the dates. Render new parts there, with `sub-task-` keys, which `openSubTask` clears.
 - Task problems: `ReadTask` adds missing dependencies and dependency cycles of sub-tasks that are not done, from

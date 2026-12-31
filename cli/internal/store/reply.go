@@ -38,18 +38,32 @@ func findSubTask(taskDir, subTaskID string) (doc.Doc, error) {
 
 func readJSON(file string) (doc.Doc, error) { return doc.ReadObject(file) }
 
-// DescribeSubTask changes only the description of a todo sub-task without a pending reply.
+func isStartedSubTask(subTask doc.Doc) bool {
+	return slices.Contains([]string{"in_progress", "review", "done"}, doc.Str(subTask, "state"))
+}
+
+// DescribeSubTask changes only the description of a todo sub-task without a pending reply, while no sub-task of the
+// task has started.
 func DescribeSubTask(taskDir, subTaskID, description string) error {
 	text, err := ParseDescription(description)
 	if err != nil {
 		return err
 	}
-	subTask, err := findSubTask(taskDir, subTaskID)
+	task, err := ReadTask(taskDir)
 	if err != nil {
 		return err
 	}
+	subTasks := TaskSubTasks(task)
+	i := slices.IndexFunc(subTasks, func(other doc.Doc) bool { return other["id"] == subTaskID })
+	if i < 0 {
+		return fmt.Errorf("Unknown sub-task: %s", subTaskID)
+	}
+	subTask := subTasks[i]
 	if subTask["state"] != "todo" {
 		return errors.New("Sub-task is not in To do anymore")
+	}
+	if slices.ContainsFunc(subTasks, isStartedSubTask) {
+		return errors.New("Other sub-tasks of this task have started already")
 	}
 	if subTask["replyPending"] == true {
 		return errors.New("Previous reply is not processed yet")

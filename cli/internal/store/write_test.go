@@ -629,7 +629,7 @@ func TestChangesOnlyTheDescriptionOfASubTask(t *testing.T) {
 	equal(t, readState(t, taskDir), state)
 }
 
-func TestDescriptionOfASubTaskCannotBeChangedToBlankAfterTodoOrWhileAReplyIsPending(t *testing.T) {
+func TestDescriptionOfASubTaskCannotBeChangedToBlankAfterTodoAfterTheTaskStartedOrWhileAReplyIsPending(t *testing.T) {
 	taskDir := create(t, fixture.NewHome(t), store.TaskInput{})
 	states := []string{"todo", "clarify", "in_progress", "review", "done"}
 	for _, state := range states {
@@ -641,6 +641,10 @@ func TestDescriptionOfASubTaskCannotBeChangedToBlankAfterTodoOrWhileAReplyIsPend
 	failsWith(t, store.DescribeSubTask(taskDir, "unknown", "New"), "Unknown sub-task")
 	for _, state := range states[1:] {
 		failsWith(t, store.DescribeSubTask(taskDir, state, "New"), "not in To do")
+	}
+	failsWith(t, store.DescribeSubTask(taskDir, "todo", "New"), "started already")
+	for _, state := range states[2:] {
+		fixture.WriteSubTask(t, taskDir, state, doc.Doc{"state": "todo", "description": "Old"})
 	}
 	fixture.Must(t, reply(taskDir, "todo", "start", ""))
 	failsWith(t, store.DescribeSubTask(taskDir, "todo", "New"), "not processed")
