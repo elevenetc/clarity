@@ -2028,13 +2028,15 @@ taskDialog.querySelectorAll('input[role=switch]').forEach((input) =>
 
 const reviewDialog = byId('review-dialog')
 let approval
+let reviewedWorktree = null
+byId('open-in-ide').addEventListener('click', () => runAction(() => window.clarity.openInIde(reviewedWorktree)))
 
-// The IDE opens the file in its project of the same name, so the link works in the source directory and in a
-// checkout of the feature branch alike.
-function ideLink(project, { file, line }) {
+// Opens the file in the IDE window of the task worktree, the only checkout of the reviewed commits.
+function ideLink(worktree, { file, line }) {
   const place = `${file}:${line}`
-  const href = `jetbrains://idea/navigate/reference?project=${encodeURIComponent(project)}&path=${encodeURIComponent(place)}`
-  return element('a', { href, className: 'place', title: 'Open in the IDE' }, place)
+  const link = element('button', { type: 'button', className: 'place', title: 'Open in IntelliJ IDEA' }, place)
+  link.addEventListener('click', () => runAction(() => window.clarity.openInIde(worktree, file, line)))
+  return link
 }
 
 function guideList(title, items, renderItem) {
@@ -2044,7 +2046,7 @@ function guideList(title, items, renderItem) {
 
 // The first round covers the whole change, later rounds only the changes the user requested. Concerns not requested yet
 // get a checkbox for the next request.
-function reviewGuide(task, project) {
+function reviewGuide(task, worktree) {
   const [first] = task.reviews ?? []
   if (first?.status === 'failed') return [element('p', { className: 'error' }, `Agent review failed: ${first.error}`)]
   if (!first?.result) return []
@@ -2058,25 +2060,26 @@ function reviewGuide(task, project) {
     element('p', {}, summary),
     element('p', { className: 'muted' }, last.status === 'failed' ? `The last review failed: ${last.error}`
       : open ? `The review found ${open} open concern${open === 1 ? '' : 's'}.` : 'The review found no open concerns.'),
-    ...guideList('Surface', surface, (item) => [`${SURFACE_KINDS[item.kind] ?? item.kind}: ${item.what} `, ideLink(project, item)]),
-    ...guideList('Read these', hotspots, (item) => [ideLink(project, item), ` ${item.symbol ?? ''} `, muted(`${item.category}: `), item.why]),
     ...guideList('Concerns', concerns, (item) => [
       item.requested
         ? muted('Requested ')
         : element('input', { type: 'checkbox', name: 'concern', value: `${item.round}:${item.index}`, checked: true, ariaLabel: 'Request a fix' }),
-      ' ', element('strong', {}, item.title), ' ', ideLink(project, item),
+      ' ', element('strong', {}, item.title), ' ', ideLink(worktree, item),
       element('div', {}, item.problem), element('div', { className: 'muted' }, `Fix: ${item.fix}`),
     ]),
+    ...guideList('Surface', surface, (item) => [`${SURFACE_KINDS[item.kind] ?? item.kind}: ${item.what} `, ideLink(worktree, item)]),
+    ...guideList('Read these', hotspots, (item) => [ideLink(worktree, item), ` ${item.symbol ?? ''} `, muted(`${item.category}: `), item.why]),
     ...guideList('Safe to skip', skipped, (item) => [`${item.what}, ${item.files} file${item.files === 1 ? '' : 's'}: `, muted(item.reason)]),
   ]
 }
 
-const projectOfTask = (task) => projects.find(({ tasks }) => tasks.some(({ dir }) => dir === task.dir))
 
 const openTaskReview = (task) => runAction(async () => {
   const { tip, initial, diff } = await window.clarity.taskDiff(task.dir)
   approval = { dir: task.dir, tip, initial }
-  const guide = reviewGuide(task, projectName(projectOfTask(task)))
+  reviewedWorktree = task.taskWorktreeDir
+  byId('open-in-ide').hidden = !reviewedWorktree
+  const guide = reviewGuide(task, reviewedWorktree)
   reviewDialog.querySelector('form').reset()
   reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
   reviewDialog.querySelector('.primary').textContent = approvalLabel(task)

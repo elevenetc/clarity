@@ -1,4 +1,5 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require('electron')
+const { execFile } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -45,6 +46,22 @@ async function openPath(target) {
   if (error) throw new Error(error)
 }
 
+const IDE_APPLICATION = 'IntelliJ IDEA'
+
+// The IDE opens the directory as a project, in a new window or the one it already has open, and then the file at the
+// line in that window.
+function openInIde(directory, file, line) {
+  if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)
+  const args = ['-na', IDE_APPLICATION, '--args', directory]
+  if (file) {
+    const target = path.resolve(directory, file)
+    if (path.relative(directory, target).startsWith('..')) throw new Error(`Not in the worktree: ${file}`)
+    args.push('--line', String(Number(line) || 1), target)
+  }
+  return new Promise((resolve, reject) =>
+    execFile('open', args, (error, _, stderr) => (error ? reject(new Error(stderr.trim() || error.message)) : resolve())))
+}
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
@@ -56,10 +73,10 @@ function createWindow() {
   })
   window.webContents.on('will-navigate', (event, url) => {
     event.preventDefault()
-    if (/^(https?|jetbrains):/.test(url)) shell.openExternal(url)
+    if (/^https?:/.test(url)) shell.openExternal(url)
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^(https?|jetbrains):/.test(url)) shell.openExternal(url)
+    if (/^https?:/.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   window.loadFile(path.join(__dirname, 'renderer/index.html'))
@@ -73,6 +90,7 @@ function registerHandlers() {
     return filePaths[0] ?? null
   })
   handle('copy-text', (text) => clipboard.writeText(String(text)))
+  handle('open-in-ide', openInIde)
   handle('open-directory', (directory) => {
     if (!fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Not a directory: ${directory}`)
     return openPath(directory)

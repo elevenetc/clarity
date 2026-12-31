@@ -527,11 +527,12 @@ label.switch:has(:disabled) { opacity: 0.5; }
 #review-dialog { width: min(1000px, 94vw); }
 #review-dialog pre { margin: 0; padding: 12px; max-height: 60vh; overflow: auto; border: 1px solid var(--border); user-select: text; }
 #review-dialog p { overflow-wrap: anywhere; }
-#review-dialog .review-guide { max-height: 50vh; overflow: auto; user-select: text; }
+#review-dialog .review-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#review-dialog .review-guide { user-select: text; }
 #review-dialog .review-guide h3 { margin: 12px 0 4px; font-size: 13px; }
 #review-dialog .review-guide ul { margin: 0; padding-left: 18px; }
 #review-dialog .review-guide li { margin: 4px 0; overflow-wrap: anywhere; }
-#review-dialog .place { font-family: ui-monospace, monospace; font-size: 12px; }
+#review-dialog .place { font: 12px ui-monospace, monospace; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
 #review-dialog details summary { cursor: pointer; margin: 8px 0; }
 #review-dialog textarea { width: 100%; margin-top: 8px; }
 #task-dialog { anchor-name: --task-dialog; }

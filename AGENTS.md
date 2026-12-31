@@ -131,7 +131,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   it. `request-changes` calls `RequestChanges` in the store, which writes a started sub-task `changes-<n>` with
   `AddSubTask`, the only sub-tasks the core creates. `boardState` in `renderer/app.js` keeps merged sub-tasks of such a task in progress until the branch is
   finalized. `reviewGuide` renders the guide and the
-  concern checkboxes in the review dialog with `jetbrains://` links, which `main.js` opens externally. `review-started`
+  concern checkboxes in the review dialog. Its places and **Open in IntelliJ** call `open-in-ide` of `main.js` with the
+  task worktree, which opens it as a project in IntelliJ IDEA and the file at the line. `review-started`
   (`round`) and `review-finished` (`round`, `status`, `concerns`, `error`) are task events.
 - Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in
   `renderer/app.js` disable its switch. Only the core pushes and calls `gh`, after the branch is finalized. It writes
@@ -148,7 +149,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 - View of all projects: `ALL_PROJECTS` in `renderer/app.js` takes the place of a project directory in
   `selectedProjectDir`. It is not a directory: never pass it to `window.clarity`.
 - IPC channels: `preload.js`, `CORE_CHANNELS` in `main.js` and the methods in `cli/internal/rpc`. `main.js` answers
-  only the channels that need Electron: dialogs, the clipboard and opening files. Pasted files cross as base64.
+  only the channels that need Electron: dialogs, the clipboard, opening files and the IDE. Pasted files cross as base64.
 - Log format: the runner writes the `claude` event stream of the planner to `agent.log` and of each worker to
   `workers/<id>.log`, `agentlog` parses them. `trace` reads only what `agentlog` returns. Raise `trace.Version` when
   the trace changes, so that cached `trace.json` files are built again. Tasks from before workers have subagents in `agent.log`, matched to

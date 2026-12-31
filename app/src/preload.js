@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('clarity', {
   taskDiff: (dir) => call('task-diff', dir),
   approveTask: (dir, approval) => call('approve-task', dir, approval),
   requestChanges: (dir, request) => call('request-changes', dir, request),
+  openInIde: (directory, file, line) => call('open-in-ide', directory, file, line),
   createPullRequest: (dir) => call('create-pull-request', dir),
   describeDraft: (taskDir, description) => call('describe-draft', taskDir, description),
   attachToDraft: (taskDir, attachments) => call('attach-to-draft', taskDir, attachments),

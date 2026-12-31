@@ -57,9 +57,9 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
      the task shows **Reviewing**. Merged sub-tasks stay in **In progress** until you approve, so cards only move forward.
      Sub-tasks whose worker asks for a review do not stop on the way: the reviewer gets
      their reasons. Then the task and its cards enter **Review** together. **Review task** in the header shows what the
-     reviewer found: the changed surface, such as endpoints, queries and configuration, the places worth reading, its
-     concerns and what is safe to skip. Each place links to the file and line in the JetBrains IDE that has the project
-     open, through the Toolbox `jetbrains://` link. The combined diff is folded below. Check the concerns to fix and
+     reviewer found: its concerns, the changed surface, such as endpoints, queries and configuration, the places worth
+     reading and what is safe to skip. **Open in IntelliJ** opens the task worktree, the checkout of the reviewed commits,
+     as a project in IntelliJ IDEA, and each place opens its file at the line in that window. The combined diff is folded below. Check the concerns to fix and
      describe further changes, then **Request changes**: a worker makes them in the started sub-task **Requested
      changes**, the reviewer checks the fix, and the task returns to **Review**. Or **Approve and merge**, **Approve and
      keep branch** or **Approve and create PR**. A review that fails shows its error and leaves the decision to you.
