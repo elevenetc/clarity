@@ -54,7 +54,8 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
      cause and press **Create PR** there. A creation interrupted by closing the app continues at the next start. Without
      **Create PR**, or if the task changed nothing, Clarity pushes nothing.
    - With **Require review** on, a reviewer agent reads the finished task branch first, without changing anything, and
-     the task shows **Reviewing**. Sub-tasks whose worker asks for a review do not stop on the way: the reviewer gets
+     the task shows **Reviewing**. Merged sub-tasks stay in **In progress** until you approve, so cards only move forward.
+     Sub-tasks whose worker asks for a review do not stop on the way: the reviewer gets
      their reasons. Then the task and its cards enter **Review** together. **Review task** in the header shows what the
      reviewer found: the changed surface, such as endpoints, queries and configuration, the places worth reading, its
      concerns and what is safe to skip. Each place links to the file and line in the JetBrains IDE that has the project

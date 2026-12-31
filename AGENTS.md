@@ -129,7 +129,8 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   `result`, `error`, `requested` indices of its concerns, `changes` the sub-task requested after it). A stopped round runs
   again, a failed one does not hold the task. `review-result.schema.json` defines the result, `reviewer.md` how to fill
   it. `request-changes` calls `RequestChanges` in the store, which writes a started sub-task `changes-<n>` with
-  `AddSubTask`, the only sub-tasks the core creates. `reviewGuide` in `renderer/app.js` renders the guide and the
+  `AddSubTask`, the only sub-tasks the core creates. `boardState` in `renderer/app.js` keeps merged sub-tasks of such a task in progress until the branch is
+  finalized. `reviewGuide` renders the guide and the
   concern checkboxes in the review dialog with `jetbrains://` links, which `main.js` opens externally. `review-started`
   (`round`) and `review-finished` (`round`, `status`, `concerns`, `error`) are task events.
 - Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in

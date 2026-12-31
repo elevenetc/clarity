@@ -192,9 +192,14 @@ function pendingBranchState(task) {
   return null
 }
 
+// A task that requires review keeps its merged sub-tasks in progress until the user approves the whole task, so cards
+// only move forward.
+const holdsMerged = (task) => task.requireReview && task.taskBranch && !task.branchFinalized
+const boardState = (task, subTask) => subTask.state === 'done' && holdsMerged(task) ? 'in_progress' : subTask.state
+
 function taskState(task) {
   return pendingBranchState(task)
-    ?? TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => subTask.state === state))
+    ?? TASK_STATE_PRIORITY.find((state) => task.subTasks.some((subTask) => boardState(task, subTask) === state))
     ?? 'clarify'
 }
 
@@ -415,7 +420,7 @@ function boardProgress(tasks) {
   let total = 0
   for (const task of tasks) {
     total += task.subTasks.length
-    if (!pendingBranchState(task)) done += task.subTasks.filter(({ state }) => state === 'done').length
+    if (!pendingBranchState(task)) done += task.subTasks.filter((subTask) => boardState(task, subTask) === 'done').length
   }
   return {
     running: tasks.some((task) => task.subTasks.some((subTask) => isWorkedOn(task, subTask))),
@@ -1029,7 +1034,7 @@ const cardsIn = (state, { tasks, showTaskNames }) =>
     const branchState = pendingBranchState(task)
     if (branchState) return branchState === state ? [renderBranchGroup(task, showTaskNames)] : []
     return task.subTasks
-      .filter((subTask) => subTask.state === state)
+      .filter((subTask) => boardState(task, subTask) === state)
       .map((subTask) => renderCard(task, subTask, showTaskNames))
   })
 
@@ -1626,7 +1631,7 @@ function openSubTask(task, subTask) {
 function renderSubTask(task, subTask) {
   const form = subTaskDialog.querySelector('form')
   const { state, createdAt, updatedAt, ...content } = subTask
-  const label = pendingBranchState(task) ? 'Merged into task branch' : COLUMN_NAMES[state]
+  const label = pendingBranchState(task) || boardState(task, subTask) !== state ? 'Merged into task branch' : COLUMN_NAMES[state]
   renderIfChanged('sub-task-status', [state, label, createdAt, updatedAt], () => renderSubTaskStatus(subTask, state, label))
   if (hasUnsavedInput(form)) return
   form.querySelector('[value=approve]').textContent = subTaskApprovalLabel(task, subTask)
