@@ -102,10 +102,16 @@
     <form>
       <h2>Review task</h2>
       <p class="muted"></p>
-      <pre></pre>
+      <section class="review-guide"></section>
+      <details>
+        <summary>Diff</summary>
+        <pre></pre>
+      </details>
+      <textarea name="changes" rows="3" aria-label="Changes" placeholder="Changes to request, in addition to the checked concerns"></textarea>
       <p class="error"></p>
       <div class="actions">
         <button type="button" data-close>Close</button>
+        <button value="changes">Request changes</button>
         <button class="primary">Approve and merge</button>
       </div>
     </form>
@@ -166,7 +172,7 @@
       </label>
       <label class="switch">
         <input type="checkbox" role="switch" name="requireReview" data-setting>
-        <span>Require review<small class="muted">Wait for approval before finishing a task.</small></span>
+        <span>Require review<small class="muted">Wait for approval before finishing a task. An agent reviews the change first and points out what to read.</small></span>
       </label>
       <label class="switch">
         <input type="checkbox" role="switch" name="featureBranch" data-setting>

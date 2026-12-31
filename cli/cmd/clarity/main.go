@@ -33,7 +33,8 @@ Commands:
       --project DIR                      Source directory, defaults to the current one
       --draft                            Keeps the task as a draft
       --auto=BOOL                        Starts sub-tasks without asking, defaults to the setting
-      --review=BOOL                      Waits for a review before the merge, defaults to the setting
+      --review=BOOL                      Waits for a review before the merge, which an agent prepares, defaults to
+                                         the setting
       --feature-branch=BOOL              Keeps a feature branch instead of merging, defaults to the setting
       --create-pr=BOOL                   Pushes the feature branch and opens a GitHub pull request with gh, needs a
                                          feature branch, defaults to the setting

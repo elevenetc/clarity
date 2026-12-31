@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "surface", "hotspots", "skipped", "concerns"],
+  "properties": {
+    "summary": {"type": "string"},
+    "surface": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "file", "line", "what"],
+        "properties": {
+          "kind": {"enum": ["endpoint", "db-query", "migration", "schema", "public-api", "message", "config", "permission", "dependency"]},
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "what": {"type": "string"}
+        }
+      }
+    },
+    "hotspots": {
+      "type": "array",
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "category", "why"],
+        "properties": {
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "symbol": {"type": "string"},
+          "category": {"enum": ["business-logic", "algorithm", "data", "concurrency", "security", "error-handling"]},
+          "why": {"type": "string"}
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "files", "reason"],
+        "properties": {
+          "what": {"type": "string"},
+          "files": {"type": "integer", "minimum": 1},
+          "reason": {"type": "string"}
+        }
+      }
+    },
+    "concerns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "file", "line", "problem", "fix"],
+        "properties": {
+          "title": {"type": "string"},
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "problem": {"type": "string"},
+          "fix": {"type": "string"}
+        }
+      }
+    }
+  }
+}

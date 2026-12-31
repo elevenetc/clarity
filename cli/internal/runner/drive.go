@@ -57,6 +57,11 @@ func (r *Runner) step(taskDir string) error {
 		if err := r.schedule(taskDir); err != nil {
 			return err
 		}
+		if !r.isDriving(taskDir) && state["stopReason"] == nil {
+			if err := r.review(taskDir); err != nil {
+				return err
+			}
+		}
 	}
 	r.recordChanges(taskDir)
 	if !r.isDriving(taskDir) {
@@ -270,14 +275,14 @@ func (r *Runner) applyResult(taskDir, subTaskID string, result doc.Doc) error {
 	summary := doc.Str(result, "summary")
 	switch result["outcome"] {
 	case "committed":
-		if result["needsReview"] == true {
-			note := summary
-			if reason := doc.Str(result, "reviewReason"); reason != "" {
-				note += " " + reason
-			}
+		note := summary
+		if reason := doc.Str(result, "reviewReason"); result["needsReview"] == true && reason != "" {
+			note += " " + reason
+		}
+		if result["needsReview"] == true && !reviewsAtTheEnd(taskDir) {
 			return store.UpdateSubTask(taskDir, subTaskID, doc.Doc{"state": "review", "note": note})
 		}
-		return r.merge(taskDir, subTaskID, summary)
+		return r.merge(taskDir, subTaskID, note)
 	case "nothing-to-build":
 		if err := taskbranch.DropSubTask(taskDir, subTaskID); err != nil {
 			return err
@@ -343,6 +348,13 @@ func (r *Runner) merge(taskDir, subTaskID string, note any) error {
 		change["note"] = note
 	}
 	return store.UpdateSubTask(taskDir, subTaskID, change)
+}
+
+// reviewsAtTheEnd: a task that requires review gets one review of the whole task branch, with the reasons of the
+// workers that asked for one, instead of a stop at each such sub-task.
+func reviewsAtTheEnd(taskDir string) bool {
+	state, err := store.ReadState(taskDir)
+	return err == nil && state["requireReview"] == true && doc.Truthy(state["taskBranch"])
 }
 
 func taskBranchName(state doc.Doc) string {

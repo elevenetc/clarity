@@ -75,6 +75,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, home: home, fake: filepath.Join(home.Root, "fake")}
 	fixture.Must(t, os.MkdirAll(e.fake, 0o755))
 	t.Setenv("FAKE_CLAUDE_DIR", e.fake)
+	e.reviewerScript(workerDone(reviewed()))
 	e.taskDir = e.createTask(store.TaskInput{Description: "Echo service"})
 	e.runner = e.newRunner()
 	return e

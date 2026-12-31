@@ -289,6 +289,24 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			}
 			return none(s.runner.Approve(dir, approval))
 		},
+		"request-changes": func(p params) (any, error) {
+			dir, err := p.text(0)
+			if err != nil {
+				return nil, err
+			}
+			var request store.ChangeRequest
+			if err := p.decode(1, &request); err != nil {
+				return nil, err
+			}
+			checked, err := store.CheckedTaskDir(s.projectsDir, dir)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := store.RequestChanges(checked, request, store.NowMs()); err != nil {
+				return nil, err
+			}
+			return none(s.start(checked))
+		},
 		"create-pull-request": func(p params) (any, error) {
 			dir, err := p.text(0)
 			if err != nil {

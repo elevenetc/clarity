@@ -40,6 +40,7 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
 | `cli/internal/runner`         | Starts, resumes and stops `claude`, drives a task in `drive.go`                   |
 | `cli/internal/runner/orchestrator.md` | System prompt of the planner. `{{NAME}}` placeholders are filled in `prompt.go` |
 | `cli/internal/runner/worker.md` | System prompt of the worker of one sub-task, filled in `worker.go`           |
+| `cli/internal/runner/reviewer.md` | System prompt of the reviewer of a finished task, filled in `reviewer.go`  |
 | `cli/internal/store`          | All reads and writes of state files and attachments, validation of user input     |
 | `cli/internal/events`         | Records the events of a task in `events.jsonl` and reads them                     |
 | `cli/internal/agentlog`       | Reads `agent.log` of the planner and `workers/<id>.log` of the workers            |
@@ -119,6 +120,17 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   branches from `tasksToFold`. `ReadState` maps old `autoMerge` to the inverse `requireReview`. Tasks without
   either field predate task branches. For feature branches, the planner writes `branch-name.txt`. The app applies the
   name before final review and keeps the generated name if the suggestion is invalid or unavailable.
+- Agent review: `requireReview` makes `review` in `runner/reviewer.go` run the reviewer once all sub-tasks are done,
+  before `awaitingReview`, in the slot of the planner in `runs`, logging to `reviewer.log`. `reviewsAtTheEnd` in
+  `drive.go` merges the sub-tasks of such a task even if their worker asked for review, `reviewerMessage` passes the
+  reasons on. `reviewDue` picks the round and its range from `ReviewRange` in `taskbranch`: the whole task branch first,
+  then each change the user requested. `reviews` in `state.json` holds the rounds (`round`, `status`, `from`, `tip`,
+  `result`, `error`, `requested` indices of its concerns, `changes` the sub-task requested after it). A stopped round runs
+  again, a failed one does not hold the task. `review-result.schema.json` defines the result, `reviewer.md` how to fill
+  it. `request-changes` calls `RequestChanges` in the store, which writes a started sub-task `changes-<n>` with
+  `AddSubTask`, the only sub-tasks the core creates. `reviewGuide` in `renderer/app.js` renders the guide and the
+  concern checkboxes in the review dialog with `jetbrains://` links, which `main.js` opens externally. `review-started`
+  (`round`) and `review-finished` (`round`, `status`, `concerns`, `error`) are task events.
 - Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in
   `renderer/app.js` disable its switch. Only the core pushes and calls `gh`, after the branch is finalized. It writes
   `pullRequestUrl` or `pullRequestError` to `state.json`. A finished feature branch with a `featureCommit` and neither

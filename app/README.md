@@ -53,9 +53,15 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
      then a link to the pull request. If it fails, the header shows the error and the branch stays: fix the
      cause and press **Create PR** there. A creation interrupted by closing the app continues at the next start. Without
      **Create PR**, or if the task changed nothing, Clarity pushes nothing.
-   - With **Require review** on, the task and its cards enter **Review** together. Open **Review task**
-     in the header to inspect the combined diff, then **Approve and merge**, **Approve and keep branch** or
-     **Approve and create PR**.
+   - With **Require review** on, a reviewer agent reads the finished task branch first, without changing anything, and
+     the task shows **Reviewing**. Sub-tasks whose worker asks for a review do not stop on the way: the reviewer gets
+     their reasons. Then the task and its cards enter **Review** together. **Review task** in the header shows what the
+     reviewer found: the changed surface, such as endpoints, queries and configuration, the places worth reading, its
+     concerns and what is safe to skip. Each place links to the file and line in the JetBrains IDE that has the project
+     open, through the Toolbox `jetbrains://` link. The combined diff is folded below. Check the concerns to fix and
+     describe further changes, then **Request changes**: a worker makes them in the started sub-task **Requested
+     changes**, the reviewer checks the fix, and the task returns to **Review**. Or **Approve and merge**, **Approve and
+     keep branch** or **Approve and create PR**. A review that fails shows its error and leaves the decision to you.
      Closing the dialog leaves the task in review. The sub-tasks of a task in final review form one group with a
      **Review** button and need no individual approval.
      Cards marked **Review changes** still need an individual decision. Approving one merges only into the task branch.
@@ -305,7 +311,7 @@ would need a prompt is denied. Use it on code you trust.
 |------------------------|------------|--------------------------------------------------------------------|
 | Root `state.json`      | app        | Settings: **Auto**, **Require review**, **Feature branch**, **Create PR**, **Hide completed**, **Hide sub-task details**, **Hide empty columns**, log height and folding |
 | Project `state.json`   | app        | Source path, collapsed or not, project spec status, task created for a new project, tasks folded into the project spec |
-| Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, createPullRequest, task branch and outcome, pull request URL or error, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
+| Task `state.json`      | app        | Description, attachment names, auto, requireReview, featureBranch, createPullRequest, review rounds, task branch and outcome, pull request URL or error, session, run status, stop reason, replies, stopped and deleted sub-tasks, sub-task creation times |
 | `events.jsonl`         | app        | Runs, sub-task state changes, spec changes and git operations, one event per line |
 | `branch-name.txt`      | agent      | Suggested name for a completed feature branch                     |
 | `title.txt`            | agent      | Short task name, replaces the first line of the description        |
@@ -316,6 +322,7 @@ would need a prompt is denied. Use it on code you trust.
 | `task-worktree/`         | app        | Task worktree, removed when the task finishes                       |
 | `worktrees/<slug>/`    | agent      | Removed after merge, or by the app with a deleted sub-task         |
 | `agent.log`            | app        | Raw output of `claude`                                             |
+| `reviewer.log`         | app        | Raw output of the reviewer agent                                   |
 | `run.lock`             | app, CLI   | Held by the process that runs the agent of the task or project     |
 | `requests/`            | app, CLI   | Requests of other processes to the one that runs the agent         |
 

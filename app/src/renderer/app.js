@@ -64,6 +64,8 @@ const EVENT_ENTRIES = {
   'tool-failed': toolFailedEntry,
   decision: decisionEntry,
   git: gitEntry,
+  'review-started': ({ round }) => ({ who: 'Agent', text: round > 1 ? 'Started to review the fix' : 'Started to review the change' }),
+  'review-finished': reviewFinishedEntry,
 }
 const ref = (value) => ({ ref: value ?? '?' })
 const shortCommit = (commit) => (commit ? ` at ${commit.slice(0, 7)}` : '')
@@ -85,6 +87,15 @@ const GIT_TEXTS = {
   'merge-failed': () => 'Cannot finish the task branch',
   'pull-request': () => 'Opened a pull request',
   'pull-request-failed': () => 'Cannot open a pull request',
+}
+function reviewFinishedEntry({ status, concerns, error }) {
+  if (status === 'failed') return { who: 'Agent', text: 'Review failed', detail: error, failed: true }
+  if (status === 'stopped') return { who: 'Agent', text: 'Review stopped' }
+  return { who: 'Agent', text: concerns ? `Review found ${concerns} concern${concerns === 1 ? '' : 's'}` : 'Review found no concerns' }
+}
+const SURFACE_KINDS = {
+  endpoint: 'Endpoint', 'db-query': 'DB query', migration: 'Migration', schema: 'Schema', 'public-api': 'Public API',
+  message: 'Message', config: 'Config', permission: 'Permission', dependency: 'Dependency',
 }
 // A failed planner is shown by run-failed, with its error.
 const PLANNER_ENDS = { finished: 'The planner finished', stopped: 'The planner stopped' }
@@ -188,6 +199,7 @@ const isDraft = (task) => task.status === 'draft'
 
 function statusText(task) {
   if (isDraft(task)) return 'Draft'
+  if (task.status === 'running' && task.reviews?.at(-1)?.status === 'running') return 'Reviewing'
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
   if (task.waitingForTarget) return WAITING_FOR_TARGET
@@ -2008,17 +2020,72 @@ taskDialog.querySelectorAll('input[role=switch]').forEach((input) =>
 
 const reviewDialog = byId('review-dialog')
 let approval
+
+// The IDE opens the file in its project of the same name, so the link works in the source directory and in a
+// checkout of the feature branch alike.
+function ideLink(project, { file, line }) {
+  const place = `${file}:${line}`
+  const href = `jetbrains://idea/navigate/reference?project=${encodeURIComponent(project)}&path=${encodeURIComponent(place)}`
+  return element('a', { href, className: 'place', title: 'Open in the IDE' }, place)
+}
+
+function guideList(title, items, renderItem) {
+  if (!items?.length) return []
+  return [element('h3', {}, title), element('ul', {}, ...items.map((item) => element('li', {}, ...renderItem(item))))]
+}
+
+// The first round covers the whole change, later rounds only the changes the user requested. Concerns not requested yet
+// get a checkbox for the next request.
+function reviewGuide(task, project) {
+  const [first] = task.reviews ?? []
+  if (first?.status === 'failed') return [element('p', { className: 'error' }, `Agent review failed: ${first.error}`)]
+  if (!first?.result) return []
+  const { summary, surface, hotspots, skipped } = first.result
+  const concerns = task.reviews.flatMap(({ round, result, requested }) =>
+    (result?.concerns ?? []).map((concern, index) => ({ ...concern, round, index, requested: requested?.includes(index) })))
+  const last = task.reviews.at(-1)
+  const muted = (text) => element('span', { className: 'muted' }, text)
+  const open = concerns.filter(({ requested }) => !requested).length
+  return [
+    element('p', {}, summary),
+    element('p', { className: 'muted' }, last.status === 'failed' ? `The last review failed: ${last.error}`
+      : open ? `The review found ${open} open concern${open === 1 ? '' : 's'}.` : 'The review found no open concerns.'),
+    ...guideList('Surface', surface, (item) => [`${SURFACE_KINDS[item.kind] ?? item.kind}: ${item.what} `, ideLink(project, item)]),
+    ...guideList('Read these', hotspots, (item) => [ideLink(project, item), ` ${item.symbol ?? ''} `, muted(`${item.category}: `), item.why]),
+    ...guideList('Concerns', concerns, (item) => [
+      item.requested
+        ? muted('Requested ')
+        : element('input', { type: 'checkbox', name: 'concern', value: `${item.round}:${item.index}`, checked: true, ariaLabel: 'Request a fix' }),
+      ' ', element('strong', {}, item.title), ' ', ideLink(project, item),
+      element('div', {}, item.problem), element('div', { className: 'muted' }, `Fix: ${item.fix}`),
+    ]),
+    ...guideList('Safe to skip', skipped, (item) => [`${item.what}, ${item.files} file${item.files === 1 ? '' : 's'}: `, muted(item.reason)]),
+  ]
+}
+
+const projectOfTask = (task) => projects.find(({ tasks }) => tasks.some(({ dir }) => dir === task.dir))
+
 const openTaskReview = (task) => runAction(async () => {
   const { tip, initial, diff } = await window.clarity.taskDiff(task.dir)
   approval = { dir: task.dir, tip, initial }
+  const guide = reviewGuide(task, projectName(projectOfTask(task)))
+  reviewDialog.querySelector('form').reset()
   reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
   reviewDialog.querySelector('.primary').textContent = approvalLabel(task)
+  reviewDialog.querySelector('.review-guide').replaceChildren(...guide)
+  reviewDialog.querySelector('details').open = guide.length === 0
   reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
   reviewDialog.querySelector('.error').textContent = ''
   reviewDialog.showModal()
 })
 byId('review-task').addEventListener('click', () => openTaskReview(selectedTask(projectInView())))
-submitWith(reviewDialog, () => window.clarity.approveTask(approval.dir, approval))
+const concernRef = (value) => {
+  const [round, index] = value.split(':').map(Number)
+  return { round, index }
+}
+submitWith(reviewDialog, (data, submitter) => submitter?.value === 'changes'
+  ? window.clarity.requestChanges(approval.dir, { concerns: data.getAll('concern').map(concernRef), text: data.get('changes') })
+  : window.clarity.approveTask(approval.dir, approval))
 
 byId('create-pull-request').addEventListener('click', () =>
   runAction(() => window.clarity.createPullRequest(selectedTaskDir)))

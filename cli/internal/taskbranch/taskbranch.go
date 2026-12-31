@@ -449,3 +449,29 @@ func finish(task doc.Doc) error {
 	}
 	return nil
 }
+
+// ReviewRange is the change of a task branch to review: from its base, or from where it left its target in a
+// repository that had no commit yet, to its tip. Both are empty for tasks without a task branch or without commits.
+func ReviewRange(task doc.Doc) (from, tip string, err error) {
+	branch := taskBranchOf(task)
+	if branch == nil || withoutCommits(task) {
+		return "", "", nil
+	}
+	source, err := store.SourceDirOf(doc.Str(task, "dir"))
+	if err != nil {
+		return "", "", err
+	}
+	if tip, err = head(source, doc.Str(branch, "name")); err != nil {
+		return "", "", err
+	}
+	from = doc.Str(branch, "base")
+	if from == "" {
+		if from, err = git.Run(source, "merge-base", doc.Str(branch, "target"), tip); err != nil {
+			return "", "", err
+		}
+	}
+	if from == tip {
+		return "", "", nil
+	}
+	return from, tip, nil
+}

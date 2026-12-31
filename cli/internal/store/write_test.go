@@ -1116,3 +1116,28 @@ func TestSubTasksThatCanNeverStartAreProblemsOfTheTask(t *testing.T) {
 		"Sub-task c depends on itself through its dependencies.",
 	})
 }
+
+func TestTheCoreAddsASubTaskAfterTheOthersOnceAndNeverADeletedOne(t *testing.T) {
+	taskDir := create(t, fixture.NewHome(t), store.TaskInput{})
+	fixture.WriteSubTask(t, taskDir, "a", doc.Doc{"state": "done", "priority": 3})
+	fixture.Must(t, store.AddSubTask(taskDir, "fix", doc.Doc{"title": "Fix", "description": "First"}))
+	fixture.Must(t, store.AddSubTask(taskDir, "fix", doc.Doc{"title": "Fix", "description": "Second"}))
+	added := subTasks(t, taskDir)[1]
+	equal(t, []any{added["id"], added["state"], added["priority"], added["description"]}, []any{"fix", "todo", float64(4), "First"})
+	equal(t, added["dependsOn"], []any{})
+	equal(t, added["createdAt"] != nil, true)
+
+	fixture.UpdateState(t, taskDir, doc.Doc{"deletedSubTasks": []any{"gone"}})
+	fixture.Must(t, store.AddSubTask(taskDir, "gone", doc.Doc{"title": "Gone"}))
+	equal(t, len(subTasks(t, taskDir)), 2)
+}
+
+func TestReviewRoundsAreAddedAndUpdatedByTheirNumber(t *testing.T) {
+	taskDir := create(t, fixture.NewHome(t), store.TaskInput{})
+	must(store.UpdateReview(taskDir, 1, doc.Doc{"status": store.ReviewRunning, "tip": "a"}))
+	must(store.UpdateReview(taskDir, 1, doc.Doc{"status": store.ReviewFinished}))
+	must(store.UpdateReview(taskDir, 2, doc.Doc{"status": store.ReviewStopped}))
+	reviews := store.Reviews(readState(t, taskDir))
+	equal(t, reviews, []doc.Doc{{"round": float64(1), "status": "finished", "tip": "a"}, {"round": float64(2), "status": "stopped"}})
+	equal(t, []bool{store.IsReviewOver(reviews[0]), store.IsReviewOver(reviews[1])}, []bool{true, false})
+}

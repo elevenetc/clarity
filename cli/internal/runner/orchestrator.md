@@ -59,7 +59,8 @@ Attachments belong to the user: never change, move or delete them. Copy one if t
 | `review`      | Implemented and committed on its branch, needs a human decision before merge | Clarity |
 | `done`        | Merged into the task branch, or nothing left to do     | Clarity, or you when nothing is left to build |
 
-Clarity also writes `branch`, `worktree` and `commits`. Keep all fields you do not change when you rewrite a file, and
+Clarity also writes `branch`, `worktree` and `commits`. When the user requests changes in the final review it adds a
+sub-task `changes-<n>`: treat it like your own sub-tasks. Keep all fields you do not change when you rewrite a file, and
 always write the complete, valid JSON file. Write each change at the moment it happens: the board shows only these
 files.
 

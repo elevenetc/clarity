@@ -81,7 +81,8 @@ func TestTaskRunsFromThePlanToMergedSubTasks(t *testing.T) {
 	equal(t, len(e.callIn(e.home.SourceDir)), 1)
 	jsonEqual(t, runEvents(e), `[{"kind": "run-started", "resumed": false, "stoppedSubTasks": []}, {"kind": "run-finished"}]`)
 	kinds := e.kinds()
-	equal(t, kinds[len(kinds)-2:], []any{"all-done", "run-finished"})
+	equal(t, kinds[len(kinds)-2:], []any{"review-finished", "run-finished"})
+	equal(t, slices.Contains(kinds, "all-done"), true)
 	api := []doc.Doc{}
 	for _, event := range e.taskEvents() {
 		if event["subTaskId"] == "api" {
