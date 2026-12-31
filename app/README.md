@@ -49,20 +49,27 @@ with `clarity run` in a terminal show up on the board too: replies, stops and de
      and shows **Ready to push** with the branch name. The initial branch stays unchanged.
    - **Create PR** is available while **Feature branch** is on. Clarity then pushes the finished feature branch, never
      with force, to the remote of the initial branch or else to `origin`, and opens a pull request against the initial
-     branch with the GitHub CLI. This needs `gh`, installed and logged in. The header of the task shows the progress and
-     then a link to the pull request. If it fails, the header shows the error and the branch stays: fix the
-     cause and press **Create PR** there. A creation interrupted by closing the app continues at the next start. Without
+     branch with the GitHub CLI. This needs `gh`, installed and logged in. Until it is created the cards stay in **In
+     progress** as one group, **Creating pull request…**, and the task is not done yet. Then the header shows a link to
+     the pull request. If it fails, the group returns to **Review** as **Pull request failed**, the header shows the
+     error and the branch stays: fix the cause and press **Retry PR** on the group or **Create PR** in the header. A creation interrupted by closing the app continues at the next start. Without
      **Create PR**, or if the task changed nothing, Clarity pushes nothing.
    - With **Require review** on, a reviewer agent reads the finished task branch first, without changing anything, and
      the task shows **Reviewing**. Merged sub-tasks stay in **In progress** until you approve, so cards only move forward.
      Sub-tasks whose worker asks for a review do not stop on the way: the reviewer gets
      their reasons. Then the task and its cards enter **Review** together. **Review task** in the header shows what the
-     reviewer found: its concerns, the changed surface, such as endpoints, queries and configuration, the places worth
-     reading and what is safe to skip. **Open in IntelliJ** opens the task worktree, the checkout of the reviewed commits,
-     as a project in IntelliJ IDEA, and each place opens its file at the line in that window. The combined diff is folded below. Check the concerns to fix and
-     describe further changes, then **Request changes**: a worker makes them in the started sub-task **Requested
-     changes**, the reviewer checks the fix, and the task returns to **Review**. Or **Approve and merge**, **Approve and
-     keep branch** or **Approve and create PR**. A review that fails shows its error and leaves the decision to you.
+     reviewer found: its findings, labelled such as `R1-2` for the second
+     finding of the first review round and marked high, medium or low, with a proposed fix each and a button that copies them, the changed surface, such as endpoints, queries and
+     configuration, the places worth reading and what is safe to skip. **Open in IntelliJ** opens the task worktree, the
+     checkout of the reviewed commits, as a project in IntelliJ IDEA, and each place opens its file at the line in that
+     window. The combined diff is folded below, with the number of added and removed lines. The dialog has one button,
+     named after what it does: check the fixes to apply, the fixes of high findings are checked already, and describe further changes for **Apply proposed fixes**,
+     **Request changes** or both. A worker makes them in the started sub-task **Requested changes**, the reviewer checks
+     them, and the task returns to **Review**. With nothing checked or described the button is **Mark as Done**: it merges
+     the task or keeps its feature branch. For a feature branch, **Create PR** next to it decides whether the core pushes
+     it and opens a pull request, starting from the choice made when the task was created. It is only available for
+     **Mark as Done**: requested changes come back to review first. A review that fails shows its error and leaves the
+     decision to you.
      Closing the dialog leaves the task in review. The sub-tasks of a task in final review form one group with a
      **Review** button and need no individual approval.
      Cards marked **Review changes** still need an individual decision. Approving one merges only into the task branch.

@@ -534,6 +534,18 @@ label.switch:has(:disabled) { opacity: 0.5; }
 #review-dialog .review-guide li { margin: 4px 0; overflow-wrap: anywhere; }
 #review-dialog .place { font: 12px ui-monospace, monospace; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
 #review-dialog details summary { cursor: pointer; margin: 8px 0; }
+#review-dialog .review-guide code { font: 12px ui-monospace, monospace; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, currentColor 12%, transparent); }
+#review-dialog .review-guide li .icon-button { vertical-align: middle; margin: 0 2px; }
+#review-dialog .finding-label { font: 12px ui-monospace, monospace; opacity: 0.7; }
+#review-dialog .severity { font-size: 11px; padding: 0 5px; border-radius: 8px; border: 1px solid currentColor; }
+#review-dialog .severity.high { color: var(--error); }
+#review-dialog .severity.medium { color: var(--attention); }
+#review-dialog .severity.low { opacity: 0.7; }
+#review-dialog .create-pull-request { display: flex; align-items: center; gap: 6px; }
+#review-dialog .create-pull-request:has(:disabled) { opacity: 0.5; }
+#review-dialog .fix { display: flex; gap: 6px; align-items: baseline; margin-top: 4px; cursor: pointer; }
+#review-dialog .added { color: var(--success); }
+#review-dialog .removed { color: var(--error); }
 #review-dialog textarea { width: 100%; margin-top: 8px; }
 #task-dialog { anchor-name: --task-dialog; }
 #current-branch { margin: -6px 0 0; padding: 0 10px; font-size: 12px; overflow-wrap: anywhere; }

@@ -130,14 +130,18 @@ things out, `CLARITY_BIN` to use another `clarity` binary.
   again, a failed one does not hold the task. `review-result.schema.json` defines the result, `reviewer.md` how to fill
   it. `request-changes` calls `RequestChanges` in the store, which writes a started sub-task `changes-<n>` with
   `AddSubTask`, the only sub-tasks the core creates. `boardState` in `renderer/app.js` keeps merged sub-tasks of such a task in progress until the branch is
-  finalized. `reviewGuide` renders the guide and the
-  concern checkboxes in the review dialog. Its places and **Open in IntelliJ** call `open-in-ide` of `main.js` with the
+  finalized. `reviewGuide` renders the guide in the review dialog,
+  concerns as findings labelled `R<round>-<n>` like `Label` of `ConcernRef` in the store, which the
+  sub-task `changes-<n>` uses too, with their `severity` and a checkbox next to their fix, checked for `high`, `reviewDecision` names its single button after the checked fixes
+  and the text. Only **Mark as Done** approves, and its **Create PR** checkbox sends `createPullRequest` of `Approval` in
+  `taskbranch`, which replaces the choice of a task with a feature branch. Its places and **Open in IntelliJ** call `open-in-ide` of `main.js` with the
   task worktree, which opens it as a project in IntelliJ IDEA and the file at the line. `review-started`
   (`round`) and `review-finished` (`round`, `status`, `concerns`, `error`) are task events.
 - Pull request: `createPullRequest` counts only with `featureBranch`. The store drops it otherwise, both dialogs in
   `renderer/app.js` disable its switch. Only the core pushes and calls `gh`, after the branch is finalized. It writes
   `pullRequestUrl` or `pullRequestError` to `state.json`. A finished feature branch with a `featureCommit` and neither
-  field is pending, see `IsPullRequestPending` in `taskbranch` and `pullRequestText` in `renderer/app.js`. The core
+  field is pending, see `IsPullRequestPending` in `taskbranch` and `pullRequestState` in `renderer/app.js`, which holds
+  the cards in progress as one group while pending and in review while failed, so the task is done only with a pull request. The core
   continues pending ones at the next start. `create-pull-request` clears the error and tries again.
 - Completed tasks: `isCompleted` in `renderer/app.js` decides which tasks the **Result** tab of a project and of all
   projects lists and whether the tab is shown. `readProjectResults` reads them again only when their data changed or the

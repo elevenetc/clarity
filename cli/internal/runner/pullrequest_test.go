@@ -160,6 +160,22 @@ func TestDeletingATaskCancelsItsPullRequest(t *testing.T) {
 	equal(t, len(e.warnings), 0)
 }
 
+func TestTheApprovalDecidesOnThePullRequest(t *testing.T) {
+	for _, create := range []bool{false, true} {
+		e, github := newPullRequestEnv(t, store.TaskInput{RequireReview: true})
+		fixture.UpdateState(t, e.taskDir, doc.Doc{"createPullRequest": !create})
+		e.run()
+		diff, err := taskbranch.TaskDiff(e.home.ProjectsDir, e.taskDir)
+		fixture.Must(t, err)
+		diff.Approval.CreatePullRequest = &create
+		fixture.Must(t, e.runner.Approve(e.taskDir, &diff.Approval))
+		e.finished()
+		equal(t, e.state()["branchFinalized"], true)
+		equal(t, e.state()["createPullRequest"], create)
+		equal(t, len(github.Calls()) > 0, create)
+	}
+}
+
 func TestTheOptionOffCreatesNoPullRequest(t *testing.T) {
 	e, github := newPullRequestEnv(t, store.TaskInput{})
 	fixture.UpdateState(t, e.taskDir, doc.Doc{"createPullRequest": false})

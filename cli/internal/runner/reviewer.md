@@ -35,7 +35,13 @@ All paths are relative to the worktree root, `line` is the 1-based line in the f
   review. `why` says what to check there, not what the code does. Leave out what `surface` already names.
 - `skipped`: groups of files a human can skip, with their count and the reason: tests, generated code, fixtures,
   wiring, controllers that only pass calls on, plain data types, formatting, renames.
-- `concerns`: defects you are confident about, each with the place, the `problem` and a concrete `fix`. The user decides
-  which ones a worker fixes. Leave the list empty when you found none. Never invent concerns to fill it.
+- `concerns`: defects you are confident about, each with the place, the `problem`, a concrete `fix` and its `severity`,
+  most severe first. The user decides which ones a worker fixes. Leave the list empty when you found none. Never invent
+  concerns to fill it.
+  - `high`: wrong behaviour on a path users take, data loss or corruption, a security hole, a broken contract with
+    callers. The app proposes these fixes by default.
+  - `medium`: wrong behaviour in an edge case, missing error handling with consequences, a spec requirement only partly
+    met.
+  - `low`: a missing test of risky code, a misleading name or message, a small inconsistency.
 
 {{ROUND}}

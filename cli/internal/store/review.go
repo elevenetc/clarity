@@ -107,10 +107,15 @@ type ChangeRequest struct {
 	Text     string       `json:"text"`
 }
 
-func ConcernList(concerns []doc.Doc) string {
+// Label names a concern the way the app shows it: R<round>-<position in the list>.
+func (ref ConcernRef) Label() string {
+	return fmt.Sprintf("R%d-%d", ref.Round, ref.Index+1)
+}
+
+func ConcernList(refs []ConcernRef, concerns []doc.Doc) string {
 	items := make([]string, len(concerns))
 	for i, concern := range concerns {
-		items[i] = fmt.Sprintf("%d. %s (%s:%v)\n%s\nFix: %s", i+1, doc.Str(concern, "title"), doc.Str(concern, "file"),
+		items[i] = fmt.Sprintf("%s. %s (%s:%v)\n%s\nFix: %s", refs[i].Label(), doc.Str(concern, "title"), doc.Str(concern, "file"),
 			concern["line"], doc.Str(concern, "problem"), doc.Str(concern, "fix"))
 	}
 	return strings.Join(items, "\n\n")
@@ -151,7 +156,7 @@ func RequestChanges(taskDir string, request ChangeRequest, now float64) (string,
 	}
 	if len(concerns) > 0 {
 		parts = append(parts, "Problems a review found, which the user wants fixed. Check each one first and say in the "+
-			"summary which ones you left and why:\n\n"+ConcernList(concerns))
+			"summary which ones you left and why:\n\n"+ConcernList(request.Concerns, concerns))
 	}
 	id := freeSubTaskID(taskDir, task, "changes")
 	if err := AddSubTask(taskDir, id, doc.Doc{"title": "Requested changes", "description": strings.Join(parts, "\n\n"), "complexity": "mid", "note": nil}); err != nil {

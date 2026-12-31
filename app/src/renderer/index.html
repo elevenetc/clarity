@@ -104,18 +104,17 @@
         <h2>Review task</h2>
         <button type="button" id="open-in-ide">Open in IntelliJ</button>
       </header>
-      <p class="muted"></p>
       <section class="review-guide"></section>
       <details>
-        <summary>Diff</summary>
+        <summary>Diff <span class="added"></span> <span class="removed"></span></summary>
         <pre></pre>
       </details>
-      <textarea name="changes" rows="3" aria-label="Changes" placeholder="Changes to request, in addition to the checked concerns"></textarea>
+      <textarea name="changes" rows="3" aria-label="Changes" placeholder="Changes to request, in addition to the checked fixes"></textarea>
       <p class="error"></p>
       <div class="actions">
         <button type="button" data-close>Close</button>
-        <button value="changes">Request changes</button>
-        <button class="primary">Approve and merge</button>
+        <label class="create-pull-request"><input type="checkbox" name="createPullRequest"> Create PR</label>
+        <button class="primary">Mark as Done</button>
       </div>
     </form>
   </dialog>

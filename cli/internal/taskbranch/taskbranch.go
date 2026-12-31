@@ -171,6 +171,8 @@ func reviewTask(projectsDir, dir string) (doc.Doc, error) {
 type Approval struct {
 	Tip     string `json:"tip"`
 	Initial string `json:"initial"`
+	// CreatePullRequest, when set, replaces the choice made at the creation of a task with a feature branch.
+	CreatePullRequest *bool `json:"createPullRequest,omitempty"`
 }
 
 type Diff struct {
@@ -341,6 +343,12 @@ func Approve(projectsDir, dir string, approval *Approval) error {
 	current, err := takeSnapshot(task)
 	if err != nil {
 		return err
+	}
+	if approval.CreatePullRequest != nil && doc.Truthy(task["featureBranch"]) {
+		task["createPullRequest"] = *approval.CreatePullRequest
+		if _, err := store.SetState(dir, doc.Doc{"createPullRequest": *approval.CreatePullRequest}); err != nil {
+			return err
+		}
 	}
 	return finalize(task, current, approval)
 }

@@ -186,8 +186,16 @@ const isBriefEditable = (task, subTask) => isAwaitingStart(subTask) && !isTaskSt
 const isStartable = (subTask) => isAwaitingStart(subTask) && !subTask.started
 const isDone = (task) => task.subTasks.length > 0 && task.subTasks.every(({ state }) => state === 'done')
 
+// Like IsPullRequestPending of taskbranch: the branch is finished, the pull request neither created nor failed.
+const pullRequestState = (task) => !task.featureBranch || !task.branchFinalized || !task.createPullRequest || !task.featureCommit
+  ? null
+  : task.pullRequestUrl ? 'created' : task.pullRequestError ? 'failed' : 'creating'
+
+// A pull request is part of finishing the task: cards stay in progress while it is created and return to review when it
+// fails.
 function pendingBranchState(task) {
-  if (task.waitingForTarget || task.awaitingReview) return 'review'
+  if (task.waitingForTarget || task.awaitingReview || pullRequestState(task) === 'failed') return 'review'
+  if (pullRequestState(task) === 'creating') return 'in_progress'
   if (task.taskBranch && !task.branchFinalized && isDone(task)) return 'in_progress'
   return null
 }
@@ -211,7 +219,8 @@ function statusText(task) {
   if (task.status === 'running') return task.subTasks.length ? 'Running' : 'Writing spec'
   if (task.status === 'failed') return 'Failed'
   if (task.waitingForTarget) return WAITING_FOR_TARGET
-  if (task.awaitingReview) return 'Needs you'
+  if (task.awaitingReview || pullRequestState(task) === 'failed') return 'Needs you'
+  if (pullRequestState(task) === 'creating') return 'Creating PR'
   if (isDone(task) && (!task.taskBranch || task.branchFinalized)) return 'Done'
   if (canStartAll(task)) return 'Ready to start'
   if (task.status === 'idle' && task.subTasks.some(needsUser)) return 'Needs you'
@@ -438,11 +447,6 @@ function pullRequestText(task) {
   if (!task.createPullRequest) return 'Ready to push'
   if (task.pullRequestUrl) return 'Pull request created'
   return task.pullRequestError ? 'Pull request failed' : 'Creating pull request…'
-}
-
-function approvalLabel({ featureBranch, createPullRequest }) {
-  if (!featureBranch) return 'Approve and merge'
-  return createPullRequest ? 'Approve and create PR' : 'Approve and keep branch'
 }
 
 function subTaskApprovalLabel(task, subTask) {
@@ -980,6 +984,8 @@ const branchRoute = ({ taskBranch: { name, target }, featureBranch }) => feature
 function branchGroupStatus(task) {
   if (task.waitingForTarget) return WAITING_FOR_TARGET
   if (task.awaitingReview) return 'Awaiting task review'
+  if (pullRequestState(task) === 'creating') return 'Creating pull request…'
+  if (pullRequestState(task) === 'failed') return 'Pull request failed'
   return 'Finishing task branch'
 }
 
@@ -988,6 +994,10 @@ function branchGroupAction(task) {
     return { label: 'Merge', open: () => openMergeDialog(task), run: ({ currentTarget }) => runAction(() => triggerMerge(task.dir, currentTarget)) }
   }
   if (task.awaitingReview) return { label: 'Review', open: () => openTaskReview(task), run: () => openTaskReview(task) }
+  if (pullRequestState(task) === 'failed') {
+    const retry = () => runAction(() => window.clarity.createPullRequest(task.dir))
+    return { label: 'Retry PR', open: () => selectTask(task.dir), run: retry }
+  }
   return null
 }
 
@@ -2039,13 +2049,22 @@ function ideLink(worktree, { file, line }) {
   return link
 }
 
+// Agents quote code in backticks: show it as code, the rest stays plain text.
+const withCode = (text) => String(text ?? '').split(/`([^`]+)`/)
+  .map((part, index) => index % 2 ? element('code', {}, part) : part)
+
 function guideList(title, items, renderItem) {
   if (!items?.length) return []
   return [element('h3', {}, title), element('ul', {}, ...items.map((item) => element('li', {}, ...renderItem(item))))]
 }
 
 // The first round covers the whole change, later rounds only the changes the user requested. Concerns not requested yet
-// get a checkbox for the next request.
+// get a checkbox next to their fix for the next request, checked for high severity. The UI calls them findings.
+const SEVERITIES = ['high', 'medium', 'low']
+const findingLabel = ({ round, index }) => `R${round}-${index + 1}`
+const findingText = (item) =>
+  `${findingLabel(item)}${item.severity ? ` (${item.severity})` : ''} ${item.title}\n${item.file}:${item.line}\n\n${item.problem}\n\nProposed fix: ${item.fix}\n`
+
 function reviewGuide(task, worktree) {
   const [first] = task.reviews ?? []
   if (first?.status === 'failed') return [element('p', { className: 'error' }, `Agent review failed: ${first.error}`)]
@@ -2057,35 +2076,68 @@ function reviewGuide(task, worktree) {
   const muted = (text) => element('span', { className: 'muted' }, text)
   const open = concerns.filter(({ requested }) => !requested).length
   return [
-    element('p', {}, summary),
+    element('p', {}, ...withCode(summary)),
     element('p', { className: 'muted' }, last.status === 'failed' ? `The last review failed: ${last.error}`
-      : open ? `The review found ${open} open concern${open === 1 ? '' : 's'}.` : 'The review found no open concerns.'),
-    ...guideList('Concerns', concerns, (item) => [
+      : open ? `The review found ${open} open finding${open === 1 ? '' : 's'}.` : 'The review found nothing open.'),
+    ...guideList('Findings', concerns, (item) => [
+      element('span', { className: 'finding-label' }, findingLabel(item)), ' ',
+      ...(SEVERITIES.includes(item.severity) ? [element('span', { className: `severity ${item.severity}` }, item.severity), ' '] : []),
+      element('strong', {}, ...withCode(item.title)),
+      headerButton('copy', 'Copy finding', () => window.clarity.copyText(findingText(item))), ' ', ideLink(worktree, item),
+      element('div', {}, ...withCode(item.problem)),
       item.requested
-        ? muted('Requested ')
-        : element('input', { type: 'checkbox', name: 'concern', value: `${item.round}:${item.index}`, checked: true, ariaLabel: 'Request a fix' }),
-      ' ', element('strong', {}, item.title), ' ', ideLink(worktree, item),
-      element('div', {}, item.problem), element('div', { className: 'muted' }, `Fix: ${item.fix}`),
+        ? element('div', { className: 'muted' }, 'Fix requested: ', ...withCode(item.fix))
+        : element('label', { className: 'fix' },
+          element('input', { type: 'checkbox', name: 'concern', value: `${item.round}:${item.index}`, checked: item.severity === 'high' }),
+          element('span', {}, 'Apply the proposed fix: ', ...withCode(item.fix))),
     ]),
-    ...guideList('Surface', surface, (item) => [`${SURFACE_KINDS[item.kind] ?? item.kind}: ${item.what} `, ideLink(worktree, item)]),
-    ...guideList('Read these', hotspots, (item) => [ideLink(worktree, item), ` ${item.symbol ?? ''} `, muted(`${item.category}: `), item.why]),
-    ...guideList('Safe to skip', skipped, (item) => [`${item.what}, ${item.files} file${item.files === 1 ? '' : 's'}: `, muted(item.reason)]),
+    ...guideList('Surface', surface, (item) => [`${SURFACE_KINDS[item.kind] ?? item.kind}: `, ...withCode(item.what), ' ', ideLink(worktree, item)]),
+    ...guideList('Read these', hotspots, (item) => [ideLink(worktree, item), ` ${item.symbol ?? ''} `, muted(`${item.category}: `), ...withCode(item.why)]),
+    ...guideList('Safe to skip', skipped, (item) => [...withCode(item.what), `, ${item.files} file${item.files === 1 ? '' : 's'}: `, element('span', { className: 'muted' }, ...withCode(item.reason))]),
   ]
 }
 
+function diffStats(diff) {
+  const lines = (diff ?? '').split('\n')
+  const count = (sign) => lines.filter((line) => line.startsWith(sign) && !line.startsWith(sign.repeat(3) + ' ')).length
+  return { added: count('+'), removed: count('-') }
+}
+
+// One button: what it does follows from the checked fixes and the text, and its label says so. Only marking the task as
+// done may create a pull request, changes come back to review first.
+function reviewDecision(form) {
+  const fixes = form.querySelectorAll('[name=concern]:checked').length
+  const text = form.changes.value.trim() !== ''
+  const apply = fixes === 1 ? 'Apply proposed fix' : 'Apply proposed fixes'
+  if (fixes && text) return { requestsChanges: true, label: `${apply} and request changes` }
+  if (fixes) return { requestsChanges: true, label: apply }
+  if (text) return { requestsChanges: true, label: 'Request changes' }
+  return { requestsChanges: false, label: 'Mark as Done' }
+}
+const updateReviewDecision = () => {
+  const { requestsChanges, label } = reviewDecision(reviewDialog.querySelector('form'))
+  reviewDialog.querySelector('.primary').textContent = label
+  reviewDialog.querySelector('[name=createPullRequest]').disabled = requestsChanges
+}
+reviewDialog.querySelector('form').addEventListener('input', updateReviewDecision)
 
 const openTaskReview = (task) => runAction(async () => {
   const { tip, initial, diff } = await window.clarity.taskDiff(task.dir)
-  approval = { dir: task.dir, tip, initial }
+  approval = { dir: task.dir, tip, initial, featureBranch: Boolean(task.featureBranch) }
   reviewedWorktree = task.taskWorktreeDir
   byId('open-in-ide').hidden = !reviewedWorktree
   const guide = reviewGuide(task, reviewedWorktree)
   reviewDialog.querySelector('form').reset()
-  reviewDialog.querySelector('.muted').textContent = taskBranchLabel(task)
-  reviewDialog.querySelector('.primary').textContent = approvalLabel(task)
+  reviewDialog.querySelector('textarea').hidden = !task.reviews?.length
+  reviewDialog.querySelector('.create-pull-request').hidden = !task.featureBranch
+  reviewDialog.querySelector('[name=createPullRequest]').checked = Boolean(task.createPullRequest)
   reviewDialog.querySelector('.review-guide').replaceChildren(...guide)
   reviewDialog.querySelector('details').open = guide.length === 0
   reviewDialog.querySelector('pre').textContent = diff || 'No file changes'
+  const { added, removed } = diffStats(diff)
+  reviewDialog.querySelector('.added').textContent = `+${added}`
+  reviewDialog.querySelector('.removed').textContent = `−${removed}`
+  updateReviewDecision()
   reviewDialog.querySelector('.error').textContent = ''
   reviewDialog.showModal()
 })
@@ -2094,9 +2146,12 @@ const concernRef = (value) => {
   const [round, index] = value.split(':').map(Number)
   return { round, index }
 }
-submitWith(reviewDialog, (data, submitter) => submitter?.value === 'changes'
+submitWith(reviewDialog, (data) => reviewDecision(reviewDialog.querySelector('form')).requestsChanges
   ? window.clarity.requestChanges(approval.dir, { concerns: data.getAll('concern').map(concernRef), text: data.get('changes') })
-  : window.clarity.approveTask(approval.dir, approval))
+  : window.clarity.approveTask(approval.dir, {
+    tip: approval.tip, initial: approval.initial,
+    ...(approval.featureBranch ? { createPullRequest: data.has('createPullRequest') } : {}),
+  }))
 
 byId('create-pull-request').addEventListener('click', () =>
   runAction(() => window.clarity.createPullRequest(selectedTaskDir)))

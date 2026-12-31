@@ -10,7 +10,7 @@ import (
 	"github.com/elevenetc/clarity/cli/internal/store"
 )
 
-var concern = doc.Doc{"title": "Empty echo crashes", "file": "api.txt", "line": 1, "problem": "An empty body panics", "fix": "Return 400"}
+var concern = doc.Doc{"title": "Empty echo crashes", "severity": "high", "file": "api.txt", "line": 1, "problem": "An empty body panics", "fix": "Return 400"}
 
 func reviewed(concerns ...any) doc.Doc {
 	return doc.Doc{
@@ -65,7 +65,7 @@ func TestTheReviewerPreparesTheFinalReviewOfATaskThatRequiresIt(t *testing.T) {
 	equal(t, len(reviews), 1)
 	equal(t, reviews[0]["status"], store.ReviewFinished)
 	equal(t, reviews[0]["tip"], e.git("rev-parse", e.taskBranch()))
-	jsonEqual(t, doc.List(reviews[0]["result"].(doc.Doc), "concerns"), `[{"title": "Empty echo crashes", "file": "api.txt", "line": 1, "problem": "An empty body panics", "fix": "Return 400"}]`)
+	jsonEqual(t, doc.List(reviews[0]["result"].(doc.Doc), "concerns"), `[{"title": "Empty echo crashes", "severity": "high", "file": "api.txt", "line": 1, "problem": "An empty body panics", "fix": "Return 400"}]`)
 	calls := e.reviewerCalls()
 	equal(t, len(calls), 1)
 	equal(t, calls[0].arg("--disallowedTools"), "Edit Write NotebookEdit")
@@ -96,7 +96,7 @@ func TestRequestedChangesGoToAWorkerAndTheirFixIsReviewed(t *testing.T) {
 	equal(t, id, "changes-1")
 	fix := e.subTask("changes-1")
 	equal(t, fix["state"], "done")
-	matches(t, fix["description"], `(?s)<request>\nAlso log it\n</request>.*1\. Empty echo crashes \(api\.txt:1\)\nAn empty body panics\nFix: Return 400`)
+	matches(t, fix["description"], `(?s)<request>\nAlso log it\n</request>.*R1-1\. Empty echo crashes \(api\.txt:1\)\nAn empty body panics\nFix: Return 400`)
 	reviews := store.Reviews(e.state())
 	equal(t, len(reviews), 2)
 	equal(t, reviews[0]["changes"], "changes-1")
