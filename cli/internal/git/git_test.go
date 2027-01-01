@@ -49,6 +49,65 @@ func TestADirectoryWithoutARepositoryHasNoCurrentBranch(t *testing.T) {
 	}
 }
 
+func TestTheDefaultBranchIsTheHeadOfTheRemote(t *testing.T) {
+	remote := initRepository(t, "trunk")
+	commit(t, remote)
+	clone := t.TempDir()
+	fixture.Git(t, clone, "clone", "--quiet", remote, ".")
+	fixture.Git(t, clone, "checkout", "--quiet", "-b", "feature/PROJ-123")
+	if branch := DefaultBranch(clone); branch != "trunk" {
+		t.Fatalf("branch %q", branch)
+	}
+}
+
+func TestOriginNamesTheDefaultBranchBeforeOtherRemotes(t *testing.T) {
+	directory := initRepository(t, "trunk")
+	commit(t, directory)
+	fixture.Git(t, directory, "branch", "develop")
+	fixture.Git(t, directory, "update-ref", "refs/remotes/fork/develop", "HEAD")
+	fixture.Git(t, directory, "update-ref", "refs/remotes/origin/trunk", "HEAD")
+	fixture.Git(t, directory, "remote", "add", "fork", directory)
+	fixture.Git(t, directory, "remote", "add", "origin", directory)
+	fixture.Git(t, directory, "symbolic-ref", "refs/remotes/fork/HEAD", "refs/remotes/fork/develop")
+	fixture.Git(t, directory, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+	if branch := DefaultBranch(directory); branch != "trunk" {
+		t.Fatalf("branch %q", branch)
+	}
+}
+
+func TestWithoutARemoteTheDefaultBranchIsTheConfiguredOneIfItExists(t *testing.T) {
+	directory := initRepository(t, "trunk")
+	commit(t, directory)
+	fixture.Git(t, directory, "config", "init.defaultBranch", "trunk")
+	if branch := DefaultBranch(directory); branch != "trunk" {
+		t.Fatalf("branch %q", branch)
+	}
+	fixture.Git(t, directory, "config", "init.defaultBranch", "develop")
+	if branch := DefaultBranch(directory); branch != "" {
+		t.Fatalf("missing branch %q", branch)
+	}
+}
+
+func TestOnlyADirectoryInsideARepositoryIsARepository(t *testing.T) {
+	directory := initRepository(t, "trunk")
+	if !IsRepository(directory) || !IsRepository(filepath.Join(directory, ".git")) {
+		t.Fatal("repository not recognized")
+	}
+	for _, directory := range []string{t.TempDir(), filepath.Join(t.TempDir(), "missing"), ""} {
+		if IsRepository(directory) {
+			t.Fatalf("%q is a repository", directory)
+		}
+	}
+}
+
+func TestAMissingDirectoryOrNoPathHasNoDefaultBranch(t *testing.T) {
+	for _, directory := range []string{filepath.Join(t.TempDir(), "missing"), t.TempDir(), ""} {
+		if branch := DefaultBranch(directory); branch != "" {
+			t.Fatalf("%q: branch %q", directory, branch)
+		}
+	}
+}
+
 func TestAMissingDirectoryOrNoPathHasNoCurrentBranch(t *testing.T) {
 	for _, directory := range []string{filepath.Join(t.TempDir(), "missing"), ""} {
 		if branch := CurrentBranch(directory); branch != "" {

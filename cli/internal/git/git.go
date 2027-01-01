@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -57,6 +58,48 @@ func CurrentBranch(directory string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(output))
+}
+
+func IsRepository(directory string) bool {
+	if directory == "" {
+		return false
+	}
+	_, err := Run(directory, "rev-parse", "--git-dir")
+	return err == nil
+}
+
+// DefaultBranch is the branch the HEAD of a remote points to, origin first, otherwise the local branch named by
+// init.defaultBranch. Empty when neither is known: a repository without a clone or that setting has no default branch.
+func DefaultBranch(directory string) string {
+	if directory == "" {
+		return ""
+	}
+	for _, remote := range remotes(directory) {
+		prefix := "refs/remotes/" + remote + "/"
+		if ref, err := Run(directory, "symbolic-ref", "--quiet", prefix+"HEAD"); err == nil && strings.HasPrefix(ref, prefix) {
+			return strings.TrimPrefix(ref, prefix)
+		}
+	}
+	name, err := Run(directory, "config", "init.defaultBranch")
+	if err != nil || name == "" {
+		return ""
+	}
+	if _, err := Run(directory, "rev-parse", "--verify", "--quiet", "refs/heads/"+name); err != nil {
+		return ""
+	}
+	return name
+}
+
+func remotes(directory string) []string {
+	output, err := Run(directory, "remote")
+	if err != nil || output == "" {
+		return nil
+	}
+	names := strings.Fields(output)
+	if index := slices.Index(names, "origin"); index > 0 {
+		names = append([]string{"origin"}, slices.Delete(names, index, index+1)...)
+	}
+	return names
 }
 
 // Run returns the output without trailing whitespace. Its error has the stderr of git, in the C locale.

@@ -549,6 +549,23 @@ label.switch:has(:disabled) { opacity: 0.5; }
 #review-dialog textarea { width: 100%; margin-top: 8px; }
 #task-dialog { anchor-name: --task-dialog; }
 #current-branch { margin: -6px 0 0; padding: 0 10px; font-size: 12px; overflow-wrap: anywhere; }
+#current-branch .not-default { position: relative; color: var(--attention); }
+#current-branch .not-default:hover::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  translate: -50%;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
+#current-branch .not-default .icon { width: 12px; height: 12px; vertical-align: -1px; }
 #dialog-drop-overlay { position-anchor: --task-dialog; }
 #tab-content { anchor-name: --tab-content; }
 #draft-drop-overlay { position-anchor: --tab-content; }

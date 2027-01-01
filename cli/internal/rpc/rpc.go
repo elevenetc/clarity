@@ -255,6 +255,20 @@ func (s *Server) methods() map[string]func(params) (any, error) {
 			}
 			return nil, nil
 		},
+		"read-branches": func(p params) (any, error) {
+			dir, err := p.text(0)
+			if err != nil {
+				return nil, err
+			}
+			branches := doc.Doc{"repository": git.IsRepository(dir)}
+			if branch := git.CurrentBranch(dir); branch != "" {
+				branches["branch"] = branch
+			}
+			if branch := git.DefaultBranch(dir); branch != "" {
+				branches["defaultBranch"] = branch
+			}
+			return branches, nil
+		},
 		"create-task": func(p params) (any, error) {
 			var input store.TaskInput
 			if err := p.decode(0, &input); err != nil {

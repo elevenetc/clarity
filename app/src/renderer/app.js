@@ -1987,14 +1987,22 @@ function renderPaths(paths) {
   renderCurrentBranch()
 }
 
+function branchLine({ repository, branch, defaultBranch }) {
+  if (!repository) return ['Not git repo']
+  if (!branch) return ['Branch: detached HEAD']
+  if (!defaultBranch || branch === defaultBranch) return [`Branch: ${branch}`]
+  const label = `Not the default branch ${defaultBranch}`
+  return [`Branch: ${branch} `, element('span', { className: 'not-default', role: 'img', ariaLabel: label }, symbolIcon('alert'))]
+}
+
 async function renderCurrentBranch() {
   const directory = sourceDirSelect.value
   const line = byId('current-branch')
-  line.hidden = true
-  const branch = await window.clarity.readCurrentBranch(directory)
+  line.replaceChildren('Branch: ')
+  if (!directory) return
+  const branches = await window.clarity.readBranches(directory)
   if (directory !== sourceDirSelect.value) return
-  line.textContent = branch ?? ''
-  line.hidden = !branch
+  line.replaceChildren(...branchLine(branches))
 }
 
 sourceDirSelect.addEventListener('change', renderCurrentBranch)

@@ -128,6 +128,9 @@ func TestAnswersWithTheValueOrTheErrorOfTheCore(t *testing.T) {
 	if branch, message := c.call("read-current-branch", home.SourceDir); branch != nil || message != "" {
 		t.Fatalf("branch %v %q", branch, message)
 	}
+	if branches := c.must("read-branches", home.SourceDir).(doc.Doc); len(branches) != 1 || branches["repository"] != false {
+		t.Fatalf("branches %v", branches)
+	}
 }
 
 func TestDraftsGetPastedDataAsBase64(t *testing.T) {
